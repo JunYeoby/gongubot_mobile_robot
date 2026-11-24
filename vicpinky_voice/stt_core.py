@@ -6,6 +6,7 @@
 import argparse
 import collections
 import queue
+import re
 import time
 
 import numpy as np
@@ -20,6 +21,56 @@ DEFAULT_PROMPT = '핑키야, A구역으로 가. B구역으로 가. 대기 위치
 
 # 조용할 때 Whisper가 지어내는 대표 문장들
 HALLUCINATIONS = ('시청해주셔서', '구독', '좋아요', 'MBC 뉴스', '자막')
+
+# 호출어. Whisper가 비슷하게 잘못 적는 경우도 같이 받는다
+WAKE_WORDS = ('핑키야', '핑키', '핑끼야', '핑기야', '핑키아', '빙키야', '핑크야')
+_IGNORE = re.compile(r'[\s,.!?~·…]')
+
+
+def split_wake(text, words=WAKE_WORDS):
+    """문장이 호출어로 시작하면 (True, 나머지 문장), 아니면 (False, 원문)."""
+    norm = _IGNORE.sub('', text)
+    for w in sorted(words, key=len, reverse=True):
+        if norm.startswith(w):
+            n = 0
+            for i, ch in enumerate(text):
+                if not _IGNORE.match(ch):
+                    n += 1
+                if n == len(w):
+                    rest = text[i + 1:]
+                    return True, rest.lstrip(' ,.!?~·…').strip()
+    return False, text
+
+
+class WakeGate:
+    """호출어를 들은 명령만 통과시킨다.
+
+    - "핑키야 A구역으로 가"  → "A구역으로 가"
+    - "핑키야" 다음 window초 안에 "A구역으로 가" → "A구역으로 가"
+    - 호출어 없이 한 말 → None
+    """
+
+    def __init__(self, window=5.0, words=WAKE_WORDS):
+        self.window = window
+        self.words = words
+        self.armed_until = 0.0
+
+    @property
+    def armed(self):
+        return time.time() < self.armed_until
+
+    def feed(self, text):
+        has, rest = split_wake(text, self.words)
+        if has:
+            if rest:
+                self.armed_until = 0.0
+                return rest
+            self.armed_until = time.time() + self.window
+            return None
+        if self.armed:
+            self.armed_until = 0.0
+            return text
+        return None
 
 
 class Recorder:
@@ -103,8 +154,10 @@ class Recorder:
 
 
 class Transcriber:
-    def __init__(self, model='small', device='cpu', compute_type='int8',
+    def __init__(self, model='small', device='cpu', compute_type='',
                  language='ko', prompt=DEFAULT_PROMPT):
+        if not compute_type:
+            compute_type = 'float16' if device == 'cuda' else 'int8'
         self.model = WhisperModel(model, device=device, compute_type=compute_type)
         self.language = language
         self.prompt = prompt or None
@@ -126,7 +179,10 @@ def main():
     ap = argparse.ArgumentParser(description='한국어 STT 단독 테스트')
     ap.add_argument('--list', action='store_true', help='마이크 목록 보기')
     ap.add_argument('--mic', type=int, default=None, help='마이크 번호 (--list 참고)')
-    ap.add_argument('--model', default='small', help='tiny / base / small / medium')
+    ap.add_argument('--model', default='small',
+                    help='tiny / base / small / medium / large-v3-turbo')
+    ap.add_argument('--device', default='cpu', help='cpu 또는 cuda (NVIDIA GPU)')
+    ap.add_argument('--wake', action='store_true', help='호출어("핑키야")를 들은 명령만 출력')
     args = ap.parse_args()
 
     if args.list:
@@ -134,7 +190,8 @@ def main():
         return
 
     print(f'모델 불러오는 중: {args.model} (처음 한 번은 다운로드합니다)')
-    stt = Transcriber(model=args.model)
+    stt = Transcriber(model=args.model, device=args.device)
+    gate = WakeGate() if args.wake else None
     rec = Recorder(device=args.mic)
     print(f'마이크 샘플레이트: {rec.in_sr} Hz' + ('' if rec.in_sr == SR else f' → {SR} Hz로 변환'))
     print('주변 소음 측정 중... 1초간 조용히 해 주세요')
@@ -146,7 +203,17 @@ def main():
             t0 = time.time()
             text = stt(audio)
             dt = time.time() - t0
-            print(f'[{len(audio) / SR:.1f}s 녹음, {dt:.1f}s 변환] {text or "(인식 안 됨)"}')
+            head = f'[{len(audio) / SR:.1f}s 녹음, {dt:.1f}s 변환]'
+            if gate is None or not text:
+                print(f'{head} {text or "(인식 안 됨)"}')
+                continue
+            cmd = gate.feed(text)
+            if cmd:
+                print(f'{head} {text}  →  [명령] {cmd}')
+            elif gate.armed:
+                print(f'{head} {text}  →  (호출됨, {gate.window:.0f}초 안에 명령하세요)')
+            else:
+                print(f'{head} {text}  →  (호출어 없음, 무시)')
     except KeyboardInterrupt:
         pass
     finally:

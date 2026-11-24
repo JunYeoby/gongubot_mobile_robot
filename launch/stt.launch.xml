@@ -2,9 +2,13 @@
 <launch>
   <arg name="model" default="small"/>
   <arg name="mic_device" default="-1"/>
+  <arg name="device" default="cpu"/>
+  <arg name="require_wake" default="true"/>
 
   <node pkg="vicpinky_voice" exec="stt_node" name="stt_node" output="screen">
     <param name="model" value="$(var model)"/>
     <param name="mic_device" value="$(var mic_device)"/>
+    <param name="device" value="$(var device)"/>
+    <param name="require_wake" value="$(var require_wake)"/>
   </node>
 </launch>
