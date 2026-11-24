@@ -153,9 +153,37 @@ class Recorder:
         self.stream.close()
 
 
+def _preload_cuda_libs():
+    """pip로 설치한 cuBLAS·cuDNN을 미리 불러 둔다 (LD_LIBRARY_PATH 설정 없이 GPU 사용)."""
+    import ctypes
+    import glob
+    import os
+    dirs = []
+    for mod in ('nvidia.cublas.lib', 'nvidia.cudnn.lib'):
+        try:
+            m = __import__(mod, fromlist=['_'])
+            dirs.append(os.path.dirname(m.__file__) if m.__file__ else list(m.__path__)[0])
+        except ImportError:
+            pass
+    libs = [f for d in dirs for f in sorted(glob.glob(os.path.join(d, 'lib*.so*')))]
+    # 서로 의존하는 순서가 있어서 될 때까지 몇 번 돌린다
+    for _ in range(3):
+        left = []
+        for f in libs:
+            try:
+                ctypes.CDLL(f, mode=ctypes.RTLD_GLOBAL)
+            except OSError:
+                left.append(f)
+        if not left:
+            break
+        libs = left
+
+
 class Transcriber:
     def __init__(self, model='small', device='cpu', compute_type='',
                  language='ko', prompt=DEFAULT_PROMPT):
+        if device == 'cuda':
+            _preload_cuda_libs()
         if not compute_type:
             compute_type = 'float16' if device == 'cuda' else 'int8'
         self.model = WhisperModel(model, device=device, compute_type=compute_type)
