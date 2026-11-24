@@ -3,22 +3,21 @@
 빅핑키 음성 명령 패키지. 작업장 노트북에서 실행합니다 (ROS_DOMAIN_ID 52).
 
 ## 1. 설치 (노트북에서 한 번)
-이 프로젝트 전용 venv를 씁니다. `--system-site-packages`는 ROS 2(rclpy)와 시스템 numpy를 venv 안에서 쓰기 위한 옵션입니다.
+이 프로젝트 전용 venv `~/venvs/mobile_robot`을 씁니다. `--system-site-packages`는 ROS 2(rclpy)와 시스템 numpy를 venv 안에서 쓰기 위한 옵션입니다.
+`~/.local`에 같은 패키지가 있으면 venv가 그걸 대신 써 버리니, `pip install --user`로는 설치하지 않습니다.
 ```bash
 sudo apt install -y libportaudio2 python3-venv
-cd ~/vicpinky_ws
-python3 -m venv --system-site-packages venv
-touch venv/COLCON_IGNORE                 # colcon이 venv 안을 뒤지지 않게
-source venv/bin/activate
-pip install -r src/vicpinky_voice/requirements.txt
-pip install -r src/vicpinky_voice/requirements-gpu.txt   # GPU 쓸 때만
+python3 -m venv --system-site-packages ~/venvs/mobile_robot
+source ~/venvs/mobile_robot/bin/activate
+pip install -r ~/vicpinky_ws/src/vicpinky_voice/requirements.txt
+pip install -r ~/vicpinky_ws/src/vicpinky_voice/requirements-gpu.txt   # GPU 쓸 때만
 ```
 
 ## 2. 빌드
 venv를 켠 상태에서 `python -m colcon`으로 빌드해야 실행 파일이 venv의 파이썬을 씁니다.
 ```bash
 source /opt/ros/jazzy/setup.bash
-source ~/vicpinky_ws/venv/bin/activate
+source ~/venvs/mobile_robot/bin/activate
 cd ~/vicpinky_ws
 python -m colcon build --packages-select vicpinky_voice
 source install/setup.bash
