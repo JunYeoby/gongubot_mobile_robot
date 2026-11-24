@@ -34,13 +34,26 @@ class Recorder:
         self.preroll = collections.deque(maxlen=int(preroll_sec * SR / BLOCK))
         self.threshold = min_rms
         self.q = queue.Queue()
-        self.stream = sd.InputStream(samplerate=SR, channels=1, dtype='float32',
-                                     blocksize=BLOCK, device=device,
+        # USB 마이크를 hw 장치로 직접 열면 16 kHz를 지원하지 않을 수 있다.
+        # 그때는 마이크 기본 샘플레이트로 열고 16 kHz로 바꿔서 쓴다.
+        try:
+            sd.check_input_settings(device=device, channels=1, samplerate=SR)
+            self.in_sr = SR
+        except Exception:
+            self.in_sr = int(sd.query_devices(device, 'input')['default_samplerate'])
+        in_block = int(round(BLOCK * self.in_sr / SR))
+        self._x_in = np.linspace(0.0, 1.0, in_block, endpoint=False)
+        self._x_out = np.linspace(0.0, 1.0, BLOCK, endpoint=False)
+        self.stream = sd.InputStream(samplerate=self.in_sr, channels=1, dtype='float32',
+                                     blocksize=in_block, device=device,
                                      callback=self._cb)
         self.stream.start()
 
     def _cb(self, indata, frames, t, status):
-        self.q.put(indata[:, 0].copy())
+        x = indata[:, 0]
+        if self.in_sr != SR:
+            x = np.interp(self._x_out, self._x_in, x).astype(np.float32)
+        self.q.put(x.copy())
 
     def _clear(self):
         while not self.q.empty():
@@ -123,6 +136,7 @@ def main():
     print(f'모델 불러오는 중: {args.model} (처음 한 번은 다운로드합니다)')
     stt = Transcriber(model=args.model)
     rec = Recorder(device=args.mic)
+    print(f'마이크 샘플레이트: {rec.in_sr} Hz' + ('' if rec.in_sr == SR else f' → {SR} Hz로 변환'))
     print('주변 소음 측정 중... 1초간 조용히 해 주세요')
     print(f'시작 기준 RMS = {rec.calibrate():.4f}')
     print('말해 보세요. 끝내려면 Ctrl+C')
