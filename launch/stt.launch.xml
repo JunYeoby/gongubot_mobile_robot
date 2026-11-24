@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<launch>
+  <arg name="model" default="small"/>
+  <arg name="mic_device" default="-1"/>
+
+  <node pkg="vicpinky_voice" exec="stt_node" name="stt_node" output="screen">
+    <param name="model" value="$(var model)"/>
+    <param name="mic_device" value="$(var mic_device)"/>
+  </node>
+</launch>
