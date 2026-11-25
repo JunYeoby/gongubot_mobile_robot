@@ -1,0 +1,124 @@
+# vicpinky_voice 인계 문서 (음성 명령 / STT)
+
+마지막 갱신: 2026-11-25 · 담당: 이준엽 (GitHub `JunYeoby`)
+
+이 문서는 다른 세션의 AI가 음성 부분 작업을 바로 이어받을 수 있게 정리한 것이다.
+코드보다 이 문서를 먼저 읽고, 세부는 `stt_core.py`, `stt_node.py`, `README.md`를 본다.
+
+---
+
+## 0. 작업 규칙 (사용자 요청)
+- 존댓말로, 짧고 직관적으로 설명한다. 틀리면 사용자가 바로 지적하니 정정은 그대로 받아들인다.
+- **커밋 작성자는 `JunYeoby <leeswallow7277@icloud.com>`**. `Co-Authored-By: Claude` 같은 줄을 넣지 않는다 (GitHub Contributors에 Claude가 뜨지 않게).
+- 터미널 명령을 줄 때 **어디서 실행하는지 표시**한다: `[노트북]` / `[빅핑키]` (`ssh vic1`) / `[5090 서버]` (`ssh gpu5090`).
+- 코드를 고쳐 push했으면 `git pull` → 빌드 → 실행까지 한 번에 안내한다.
+- 사용자 컴퓨터에서 명령을 직접 실행할 수는 없다. 명령을 주고 출력을 받아서 판단한다.
+
+## 1. 전체 그림
+팀 파이널 프로젝트 "공장 작업 보조 로봇"에서 사용자는 **모바일 로봇(빅핑키 + OMX 팔)** 담당.
+작업자가 "핑키야, ~" 하고 말하면 로봇이 알아듣고 움직이는 것이 음성 부분의 목표.
+
+```
+[무선 마이크] → stt_node → /voice/command ("A구역으로 가")
+                         → (다음 단계) 명령 해석 노드 → Nav2 이동 / 손 든 사람 찾기
+```
+
+## 2. 장비와 실행 위치
+| 장비 | 내용 |
+|---|---|
+| 노트북 (`yeob`) | MSI Bravo 17, RTX 4060 8 GB, Ubuntu 24.04, ROS 2 Jazzy. **빅핑키 상판 뒤쪽에 올려서 씀.** STT와 카메라 인식은 여기서 돌린다 |
+| 마이크 | MATA STUDIO Wireless (USB-C 무선 수신기). `arecord -l`에서 card 4, **sounddevice 번호 10**, 입력 1채널, **48 kHz만 지원** (코드에서 16 kHz로 변환) |
+| 빅핑키 | `ssh vic1` (vic1.local = 192.168.0.6, 사용자 `vic`). 모터·라이다 |
+| 5090 서버 | `ssh gpu5090` (100.125.82.4, Tailscale, 사용자 `team_b`). LLM·학습용 예정. LLM 설치 여부는 아직 확인 안 함 |
+
+ROS_DOMAIN_ID는 52 (노트북·빅핑키 같아야 함. 아직 양쪽 확인 안 함).
+
+## 3. 저장소
+- GitHub: `JunYeoby/vicpinky_voice` (Private). 이름은 나중에 `mobile_robot`으로 바꿀 수도 있음
+- 노트북 위치: `~/vicpinky_ws/src/vicpinky_voice` (vic_pinky 원본 `~/vicpinky_ws/src/vic_pinky`와 나란히, 원본은 수정하지 않음)
+
+```
+vicpinky_voice/            ← 저장소 루트 (패키지 여러 개)
+├── vicpinky_voice/        음성 (이 문서)
+├── vicpinky_perception/   손 든 사람 인식 (YOLO-pose)
+├── vicpinky_follow/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
+└── vicpinky_interfaces/   메시지 (PersonTarget)
+```
+
+## 4. 파이썬 환경 (중요, 여기서 시간을 많이 썼음)
+- 전용 venv: **`~/venvs/mobile_robot`** (`python3 -m venv --system-site-packages`)
+  - `--system-site-packages`: rclpy와 시스템 numpy 1.26을 쓰기 위해 필요
+  - 주의: 이 옵션이면 **`~/.local`의 패키지도 venv에 보인다.** 그래서 `pip install --user`는 절대 쓰지 않는다. 처음에 `--user`로 깔았다가 venv에 아무것도 안 들어가는 문제가 있었고, `~/.local`에서 전부 지웠다
+- 설치: `pip install -r vicpinky_voice/requirements.txt -r vicpinky_voice/requirements-gpu.txt`
+  - `numpy<2` 고정 (ROS 2 Jazzy가 numpy 1.x 기준)
+  - `brotli>=1.2`, `zstandard`: 우분투 기본 brotli 1.1.0이 새 huggingface_hub(httpx2)와 안 맞아 모델 다운로드 중 `TypeError: process() takes no keyword arguments`가 났음
+  - GPU: `nvidia-cublas-cu12`, `nvidia-cudnn-cu12==9.*`. `LD_LIBRARY_PATH` 설정 대신 `stt_core._preload_cuda_libs()`가 ctypes로 미리 불러온다
+- 빌드: venv를 켠 상태에서 **`python -m colcon build`** (그래야 실행 파일 shebang이 venv 파이썬이 됨. 그러면 `ros2 run` 때는 venv를 안 켜도 됨)
+```bash
+# [노트북]
+source /opt/ros/jazzy/setup.bash
+source ~/venvs/mobile_robot/bin/activate
+cd ~/vicpinky_ws
+python -m colcon build --packages-select vicpinky_voice
+source install/setup.bash
+```
+
+## 5. 코드 구조
+| 파일 | 내용 |
+|---|---|
+| `stt_core.py` | ROS 없는 핵심. `Recorder`(마이크 녹음, 소리 크기로 문장 시작·끝 판단), `Transcriber`(faster-whisper), `split_wake`/`WakeGate`(호출어), `main()` = `stt_test` 단독 테스트 |
+| `stt_node.py` | ROS 2 노드. 녹음·변환은 별도 스레드, 결과를 토픽으로 |
+| `launch/stt.launch.xml` | 노드 실행. 기본 GPU + large-v3-turbo |
+
+동작 세부
+- 녹음: 시작 1초 동안 주변 소음 측정 → 그 3배(`start_ratio`)보다 크면 녹음 시작, 0.8초 조용하면 끝, 최대 8초. 시작 전 0.3초도 같이 붙임
+- 마이크가 16 kHz를 못 열면 기본 샘플레이트(48 kHz)로 열고 `np.interp`로 16 kHz 변환
+- Whisper: `language='ko'`, `beam_size=1`, `vad_filter=True`, `initial_prompt=DEFAULT_PROMPT`
+- `DEFAULT_PROMPT = '핑키야, A구역으로 가. B구역으로 가. 대기 위치로 가. 충전하러 가. 멈춰.'` — 인식 힌트
+- 조용할 때 지어내는 문장("시청해주셔서 감사합니다" 등)은 버림 (`HALLUCINATIONS`)
+- 호출어 `WAKE_WORDS = 핑키야, 핑키, 핑끼야, 핑기야, 핑키아, 빙키야, 핑크야` (Whisper 오인식 포함)
+  - "핑키야, A구역으로 가" → `A구역으로 가`
+  - "핑키야" 후 5초(`wake_window`) 안에 "A구역으로 가" → `A구역으로 가`
+  - 호출어 없는 말 → 무시
+
+토픽
+| 토픽 | 타입 | 내용 |
+|---|---|---|
+| `/voice/text` | std_msgs/String | 들린 문장 전부 (디버깅) |
+| `/voice/command` | std_msgs/String | 호출어를 들은 명령만, 호출어는 뗀 문장 |
+
+## 6. 테스트 결과
+| 조건 | 결과 |
+|---|---|
+| CPU + small | 변환 1.3~1.6초. "A구역으로 가", "B구역으로 가", "멈춰" 정확 |
+| 위와 같음, 힌트에 없는 문장 | 엉망. "공구 보관함 앞으로 가 줘" → "공공공원 한 마뿔음으로 가죠" |
+| **GPU(4060) + large-v3-turbo** | **사용자 확인: 잘 됨.** 이걸 기본으로 씀 |
+| 호출어 | 코드 구현·단위 테스트 완료. 실제 마이크로 `--wake` 테스트 결과는 아직 못 받음 |
+
+실행 예
+```bash
+# [노트북]
+ros2 run vicpinky_voice stt_test --mic 10 --device cuda --model large-v3-turbo --wake
+ros2 launch vicpinky_voice stt.launch.xml mic_device:=10
+ros2 topic echo /voice/command
+```
+
+## 7. 결정 사항
+- **STT는 노트북 GPU에서** (마이크가 노트북에 꽂힘, 지연 최소). 무거운 LLM·학습은 5090 서버
+- **Silero VAD로 바꾸지 않음** (사용자 결정. 지금의 소리 크기 기준으로 충분)
+- **호출어 사용** (사용자 결정)
+- LLM은 5090 서버에서 돌리고, **서버 응답이 없으면 규칙 기반 해석으로 대체**할 계획
+- 첫 단계 LLM은 **이동 명령만** 해석 (`{"action": "go", "target": "A구역"}`). 공구 명령(가져와줘·반납·받쳐줘)은 OMX 모방학습 뒤로 미룸
+
+## 8. 다음 할 일
+1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)
+2. **장소 등록**: 로봇을 세워 두고 현재 위치(`/amcl_pose` 등)를 이름("A구역")으로 저장하는 도구. 저장된 장소 이름을 **Whisper `prompt`에 자동으로 넣기** (힌트에 없는 단어 인식이 약했던 문제 해결용)
+3. **명령 해석 노드**: `/voice/command` → (5090 LLM 또는 규칙) → 등록된 장소인지 확인 → Nav2 `NavigateToPose`. 모르는 장소면 무시하거나 되묻기
+4. **"핑키야, 이리 와" 연결**: 명령 해석 노드가 `/person/select`(std_srvs/Trigger, vicpinky_perception) 호출 → 손 든 사람 대상 지정 → `vicpinky_follow`의 `/follow/enable` 켜기
+5. 5090 서버에 LLM(Ollama 등)이 있는지 확인 (`ssh gpu5090`, 사용자 말로는 다른 팀원이 venv를 만들어 뒀다고 함)
+
+## 9. 참고: 다른 패키지 상태 (요약)
+- `vicpinky_perception`: YOLO11n-pose + ByteTrack. 점수 = (어깨 높이 − 손목 높이) / 어깨 너비, 0.3 초과가 1초 중 70% 이상이면 확정. `/person/target`(PersonTarget) 발행, `/person/select`·`/person/reset` 서비스. 책상 테스트 완료
+- `vicpinky_follow` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
+  - 남은 확인: `Ctrl+C` 때 정지 명령이 안 가던 문제를 고침(SignalHandlerOptions.NO) — 재확인 필요. 노드를 꺼도 로봇이 조금씩 움직였는데, 빅핑키 bringup에 0.5초 cmd_vel 타임아웃이 있으므로 **다른 노드가 `/cmd_vel`을 보내고 있었을 가능성** (`ros2 topic info /cmd_vel -v`로 확인 필요, ROS_DOMAIN_ID 충돌 의심)
+- 빅핑키 사실: `/cmd_vel`, `/scan_filtered`, 라이다는 base_link 기준 x=0.185에 **yaw 180°로 뒤집혀** 장착(TF로 처리), 최고 0.25 m/s, 가속 제한 0.4 m/s²

@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <launch>
-  <arg name="model" default="small"/>
+  <arg name="model" default="large-v3-turbo"/>
   <arg name="mic_device" default="-1"/>
-  <arg name="device" default="cpu"/>
+  <arg name="device" default="cuda"/>
   <arg name="require_wake" default="true"/>
 
   <node pkg="vicpinky_voice" exec="stt_node" name="stt_node" output="screen">

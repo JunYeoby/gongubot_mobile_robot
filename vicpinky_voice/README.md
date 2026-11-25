@@ -1,6 +1,8 @@
 # vicpinky_voice
 
-빅핑키 음성 명령 패키지. 작업장 노트북에서 실행합니다 (ROS_DOMAIN_ID 52).
+빅핑키 음성 명령 패키지. 로봇 위 노트북에서 실행합니다 (ROS_DOMAIN_ID 52).
+
+다른 세션·다른 AI에게 넘길 때는 [HANDOFF.md](HANDOFF.md)를 먼저 읽게 하세요.
 
 ## 1. 설치 (노트북에서 한 번)
 이 프로젝트 전용 venv `~/venvs/mobile_robot`을 씁니다. `--system-site-packages`는 ROS 2(rclpy)와 시스템 numpy를 venv 안에서 쓰기 위한 옵션입니다.
@@ -43,7 +45,8 @@ ros2 run vicpinky_voice stt_test --mic 10 --wake
 
 ## 4. ROS 2 노드
 ```bash
-ros2 launch vicpinky_voice stt.launch.xml mic_device:=3
+ros2 launch vicpinky_voice stt.launch.xml mic_device:=10      # 기본: GPU + large-v3-turbo
+ros2 launch vicpinky_voice stt.launch.xml mic_device:=10 device:=cpu model:=small   # GPU 없을 때
 ros2 topic echo /voice/command   # 다른 터미널에서 확인
 ```
 
@@ -54,8 +57,8 @@ ros2 topic echo /voice/command   # 다른 터미널에서 확인
 
 | 파라미터 | 기본값 | 설명 |
 |---|---|---|
-| model | small | Whisper 모델 크기 |
-| device | cpu | cpu 또는 cuda |
+| model | small (런치: large-v3-turbo) | Whisper 모델 크기 |
+| device | cpu (런치: cuda) | cpu 또는 cuda |
 | require_wake | true | 호출어가 있어야 /voice/command로 보냄 |
 | wake_window | 5.0 | "핑키야"만 말한 뒤 명령을 기다리는 시간(초) |
 | mic_device | -1 | 마이크 번호 (-1 = 기본) |
