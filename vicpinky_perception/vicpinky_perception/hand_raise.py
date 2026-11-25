@@ -1,11 +1,11 @@
 """손 든 사람 판단 로직. 카메라·YOLO·ROS와 무관한 순수 계산만 둔다 (테스트 쉽게).
 
-COCO 키포인트 번호: 0 코, 5/6 왼/오른 어깨, 7/8 팔꿈치, 9/10 손목
+COCO 키포인트 번호: 5/6 왼/오른 어깨, 9/10 왼/오른 손목
 """
 import collections
 import math
 
-NOSE, L_SH, R_SH, L_WR, R_WR = 0, 5, 6, 9, 10
+L_SH, R_SH, L_WR, R_WR = 5, 6, 9, 10
 
 
 def body_scale(kp, conf, box_h, min_conf=0.5):
@@ -18,24 +18,22 @@ def body_scale(kp, conf, box_h, min_conf=0.5):
 
 
 def raise_score(kp, conf, box_h, min_conf=0.5):
-    """손목이 코보다 얼마나 위에 있는지, 어깨 너비 단위로. 양팔 중 큰 값. 판단 불가면 None.
+    """손목이 같은 쪽 어깨보다 얼마나 위에 있는지, 어깨 너비 단위로. 양팔 중 큰 값. 판단 불가면 None.
 
-    0   : 손목이 코 높이
-    1.0 : 코보다 어깨 너비만큼 위 (팔을 쭉 든 상태는 보통 1.0 이상)
+    0    : 손목이 어깨 높이
+    0.3  : 얼굴 옆까지 가볍게 든 정도 (기본 기준)
+    1.0+ : 머리 위로 쭉 든 정도
+
+    음성 명령("핑키야, 이리 와") 뒤에만 대상을 고르기 때문에, 머리 긁기 같은 동작이
+    가끔 걸려도 괜찮다고 보고 기준을 낮게 잡았다. 자연스럽게 손을 드는 게 더 중요하다.
     """
     scale = body_scale(kp, conf, box_h, min_conf)
     best = None
     for sh, wr in ((L_SH, L_WR), (R_SH, R_WR)):
-        if conf[wr] < min_conf:
+        if conf[sh] < min_conf or conf[wr] < min_conf:
             continue
-        if conf[NOSE] >= min_conf:
-            ref_y = kp[NOSE][1]
-        elif conf[sh] >= min_conf:
-            ref_y = kp[sh][1] - 0.8 * scale      # 코가 안 보이면 어깨 기준으로 코 높이 추정
-        else:
-            continue
-        s = (ref_y - kp[wr][1]) / scale         # 이미지 y는 아래로 갈수록 커짐
-        best = s if best is None else max(best, s)
+        sc = (kp[sh][1] - kp[wr][1]) / scale     # 이미지 y는 아래로 갈수록 커짐
+        best = sc if best is None else max(best, sc)
     return best
 
 

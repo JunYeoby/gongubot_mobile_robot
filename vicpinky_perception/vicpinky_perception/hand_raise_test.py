@@ -28,7 +28,7 @@ def main():
     ap.add_argument('--model', default='yolo11n-pose.pt', help='yolo11n-pose.pt / yolo11s-pose.pt')
     ap.add_argument('--device', default='0', help='GPU 번호 또는 cpu')
     ap.add_argument('--threshold', type=float, default=0.3,
-                    help='손 든 것으로 볼 점수 (손목이 코보다 어깨너비×값 만큼 위)')
+                    help='손 든 것으로 볼 점수 (손목이 어깨보다 어깨너비×값 만큼 위)')
     ap.add_argument('--hfov', type=float, default=70.0, help='카메라 수평 화각(도)')
     args = ap.parse_args()
 
