@@ -12,6 +12,8 @@
 - 대상이 0.5초 넘게 안 보이면 정지
 - 라이다가 0.5초 넘게 안 오면 전진하지 않음 (회전만)
 - 앞 통로에 stop_distance보다 가까운 물체가 있으면 전진 정지
+- 속도: 멀리서 0.15 m/s, 1.0 m부터 감속해 0.5 m 앞에서 0.05 m/s로 정지, 회전 최대 0.4 rad/s
+  (빅핑키 bringup의 가속 제한 0.4 m/s² 도 같이 걸려서 출발·정지가 부드럽다)
 - 빅핑키 bringup에 cmd_vel 0.5초 타임아웃이 있어서, 이 노드가 죽어도 로봇은 선다
 """
 import math
@@ -48,10 +50,12 @@ class ApproachNode(Node):
         self.cam_y = p('camera_y', 0.0).value
         self.cam_yaw = math.radians(p('camera_yaw_deg', 0.0).value)
         self.stop_dist = p('stop_distance', 0.5).value        # 사람 앞 정지 거리 [m]
-        self.max_lin = p('max_linear', 0.20).value
-        self.max_ang = p('max_angular', 0.6).value
-        self.k_lin = p('k_linear', 0.5).value
-        self.k_ang = p('k_angular', 1.5).value
+        # 사람에게 다가가는 속도 (SR-17: 1.0 m부터 감속, 0.5 m 정지)
+        self.max_lin = p('max_linear', 0.15).value        # 멀리 있을 때 [m/s]
+        self.min_lin = p('min_linear', 0.05).value        # 정지 직전 [m/s]
+        self.slow_dist = p('slow_distance', 1.0).value    # 이 거리부터 감속 [m]
+        self.max_ang = p('max_angular', 0.4).value        # [rad/s]
+        self.k_ang = p('k_angular', 1.2).value
         self.turn_first = math.radians(p('turn_first_deg', 20.0).value)  # 이보다 틀어져 있으면 제자리 회전만
         self.timeout = p('timeout', 0.5).value
         scan_topic = p('scan_topic', '/scan_filtered').value
@@ -159,7 +163,11 @@ class ApproachNode(Node):
             self.set_state(f'TURN dist={dist:.2f}m heading={math.degrees(heading):+.0f}°')
             self.publish(0.0, ang)
             return
-        lin = clamp(self.k_lin * gap, 0.0, self.max_lin)
+        # 1.0 m 밖: max_linear / 1.0 m ~ 0.5 m: min_linear까지 서서히 감속
+        slow_zone = max(self.slow_dist - self.stop_dist, 1e-3)
+        lin = self.min_lin + (self.max_lin - self.min_lin) * clamp(gap / slow_zone, 0.0, 1.0)
+        # 방향이 틀어져 있을수록 더 천천히 (회전하면서 사람 쪽으로 쏠리지 않게)
+        lin *= math.cos(heading)
         if clear < self.stop_dist:
             lin = 0.0                                 # 앞에 다른 물체가 너무 가까움
         self.set_state(f'APPROACH dist={dist:.2f}m heading={math.degrees(heading):+.0f}°')
