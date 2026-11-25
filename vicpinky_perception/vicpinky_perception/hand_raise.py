@@ -1,11 +1,11 @@
 """손 든 사람 판단 로직. 카메라·YOLO·ROS와 무관한 순수 계산만 둔다 (테스트 쉽게).
 
-COCO 키포인트 번호: 5/6 왼/오른 어깨, 9/10 왼/오른 손목
+COCO 키포인트 번호: 5/6 어깨, 9/10 손목, 11/12 골반 (왼/오른)
 """
 import collections
 import math
 
-L_SH, R_SH, L_WR, R_WR = 5, 6, 9, 10
+L_SH, R_SH, L_WR, R_WR, L_HIP, R_HIP = 5, 6, 9, 10, 11, 12
 
 
 def body_scale(kp, conf, box_h, min_conf=0.5):
@@ -85,6 +85,14 @@ class RaiseTracker:
 
     def reset(self):
         self.target = None
+
+
+def torso_x(kp, conf, box, min_conf=0.5):
+    """몸통 중심의 화면 x. 어깨·골반 키포인트 평균. 박스 중심은 든 팔 때문에 한쪽으로 쏠릴 수 있다."""
+    xs = [kp[i][0] for i in (L_SH, R_SH, L_HIP, R_HIP) if conf[i] >= min_conf]
+    if xs:
+        return sum(xs) / len(xs)
+    return (box[0] + box[2]) / 2
 
 
 def bearing_deg(cx, img_w, hfov_deg):

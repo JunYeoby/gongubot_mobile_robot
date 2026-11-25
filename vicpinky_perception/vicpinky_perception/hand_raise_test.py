@@ -15,7 +15,7 @@ import time
 import cv2
 from ultralytics import YOLO
 
-from .hand_raise import RaiseTracker, bearing_deg, raise_score
+from .hand_raise import RaiseTracker, bearing_deg, raise_score, torso_x
 
 GREEN, YELLOW, GRAY = (0, 220, 0), (0, 220, 255), (160, 160, 160)
 
@@ -64,13 +64,13 @@ def main():
             confs = res.keypoints.conf.cpu().numpy()
             for pid, box, kp, cf in zip(ids, boxes, kps, confs):
                 s = raise_score(kp, cf, box[3] - box[1])
-                people.append((pid, box, kp, s))
+                people.append((pid, box, kp, cf, s))
 
         confirmed, target = tracker.update(
-            [(pid, s is not None and s > args.threshold) for pid, _, _, s in people], now)
+            [(pid, s is not None and s > args.threshold) for pid, _, _, _, s in people], now)
 
         out = res.plot(boxes=False)    # 뼈대만 그림
-        for pid, box, kp, s in people:
+        for pid, box, kp, cf, s in people:
             x1, y1, x2, y2 = map(int, box)
             if pid == target:
                 color, tag = GREEN, 'TARGET'
@@ -83,7 +83,9 @@ def main():
             cv2.putText(out, f'#{pid} s={score} r={tracker.ratio_of(pid):.1f} {tag}',
                         (x1, max(y1 - 6, 14)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
             if pid == target:
-                ang = bearing_deg((x1 + x2) / 2, w_img, args.hfov)
+                tx = torso_x(kp, cf, box)
+                ang = bearing_deg(tx, w_img, args.hfov)
+                cv2.line(out, (int(tx), y1), (int(tx), y2), GREEN, 1)
                 cv2.putText(out, f'bearing {ang:+.1f} deg', (x1, y2 + 18),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, GREEN, 2)
 
