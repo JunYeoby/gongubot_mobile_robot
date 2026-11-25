@@ -21,6 +21,7 @@ import time
 
 import rclpy
 from geometry_msgs.msg import Twist
+from rclpy.signals import SignalHandlerOptions
 from rclpy.duration import Duration
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
@@ -175,18 +176,20 @@ class ApproachNode(Node):
 
 
 def main():
-    rclpy.init()
+    # 기본 설정이면 Ctrl+C를 누르는 순간 rclpy가 먼저 통신을 끊어 버려서,
+    # 마지막 정지 명령이 로봇에 못 간다. 그래서 Ctrl+C를 직접 받아 정지 명령을 보낸 뒤 끈다.
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = ApproachNode()
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     finally:
-        node.publish(0.0, 0.0)
+        node.enabled = False
+        for _ in range(5):                 # 한 번은 유실될 수 있으니 여러 번
+            node.publish(0.0, 0.0)
+            time.sleep(0.05)
+        node.get_logger().info('정지 명령 보내고 종료')
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
-
-
-if __name__ == '__main__':
-    main()
