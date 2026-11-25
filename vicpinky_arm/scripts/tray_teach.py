@@ -1,0 +1,264 @@
+#!/usr/bin/env python3
+"""tray_teach.py v2 - OMX 받침 트레이 떼기/붙이기 (LeRobot v0.4.4, 웨이포인트 티칭 & 재생)
+
+  python tray_teach.py teach cycle           # 떼기~붙이기 전체를 한 경로로 저장 (이름은 자유)
+  python tray_teach.py teach pick            # 리더로 움직이며 웨이포인트를 순서대로 저장 (떼기 경로)
+        Enter      = 지금 자세를 다음 웨이포인트로 저장 (보통 속도로 이동)
+        s + Enter  = 저장 + 이 점까지는 천천히 이동 (거치대 근처 구간)
+        u + Enter  = 마지막 웨이포인트 취소
+        q + Enter  = 끝내고 파일에 저장
+  python tray_teach.py list                  # 저장된 경로 보기
+  python tray_teach.py play pick [--step] [--speed 0.5]      # 떼기
+  python tray_teach.py play place [--step] [--speed 0.5]     # 붙이기 (따로 teach 안 했으면 pick 을 거꾸로)
+  python tray_teach.py play pick place       # 떼기 → (Enter) → 붙이기 한 번에 (트레이 든 채 재연결 금지)
+  python tray_teach.py go pick 3             # pick 의 3번 웨이포인트로 이동
+  python tray_teach.py nudge pick 3 wrist_flex 4   # 3번 점을 고쳐서 이동+저장
+  python tray_teach.py teach cycle --keep 6  # 1~6번은 두고 7번부터 다시 저장
+  python tray_teach.py retake cycle 5        # 5번 점을 리더로 다시 잡기
+  python tray_teach.py add cycle 5           # 5번 뒤에 새 점 넣기 (리더로)
+  python tray_teach.py del cycle 5           # 5번 점 지우기
+  python tray_teach.py slow cycle 5 on       # 5번 점까지 천천히 (off 면 보통)
+  python tray_teach.py off                   # 팔 힘 빼기 (팔이 떨어지니 손으로 받칠 것)
+
+Ctrl+C, play 종료, teach 종료: 팔 힘을 뺀다 (팔이 떨어지니 마지막 점은 home 처럼 안전한 자세로).
+go / nudge 는 자세를 확인할 수 있게 힘을 유지한다.
+
+값 단위는 lerobot-teleoperate 기본값: 팔 -100~100 (1 ≈ 1.8°), 그리퍼 0~100.
+lerobot-teleoperate 가 켜져 있으면 포트가 겹치므로 끄고 실행한다.
+"""
+import argparse
+import json
+import math
+import os
+import queue
+import sys
+import threading
+import time
+
+from lerobot.robots.omx_follower import OmxFollower, OmxFollowerConfig
+
+FILE = os.path.expanduser('~/tray_seq.json')
+MOTORS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper']
+ARM = MOTORS[:-1]
+VEL_NORMAL, VEL_FINE = 20.0, 5.0             # 단위/초 (약 36°/s, 9°/s), 가장 많이 움직이는 모터 기준
+HZ = 50
+
+
+def load():
+    if os.path.exists(FILE):
+        with open(FILE) as f:
+            return json.load(f)
+    return {}
+
+
+def save(d):
+    with open(FILE, 'w') as f:
+        json.dump(d, f, indent=1, ensure_ascii=False)
+
+
+def path(d, name):
+    """[(자세, 천천히?)...]  place 가 없으면 pick 을 거꾸로 (구간 속도도 같이 뒤집음)."""
+    if name in d:
+        return [(w['q'], w['slow']) for w in d[name]]
+    if name == 'place' and 'pick' in d:
+        w = d['pick'][::-1]
+        return [(w[0]['q'], False)] + [(w[i]['q'], w[i - 1]['slow']) for i in range(1, len(w))]
+    sys.exit(f'저장된 경로가 없습니다: {name}')
+
+
+def follower(a):
+    # 끝나거나 Ctrl+C 해도 팔이 힘을 유지 (트레이를 든 채 떨어지지 않게)
+    r = OmxFollower(OmxFollowerConfig(port=a.follower_port, id=a.follower_id, disable_torque_on_disconnect=False))
+    r.connect()
+    return r
+
+
+def release(r):
+    """팔 힘을 빼고 연결 종료."""
+    for _ in range(3):                                 # Ctrl+C 가 통신 중간에 끊었을 수 있어 몇 번 재시도
+        try:
+            r.bus.disable_torque()
+            break
+        except Exception as e:
+            print('  힘 빼기 재시도:', e)
+            time.sleep(0.1)
+    try:
+        r.config.disable_torque_on_disconnect = True
+        r.disconnect()
+    except Exception:
+        pass
+    print('팔 힘 OFF')
+
+
+def now(r):
+    o = r.get_observation()
+    return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
+
+
+def move(r, target, vel, speed):
+    cur = now(r)
+    d = max(abs(target[m] - cur[m]) for m in ARM)
+    sec = max(0.6, d / vel) / speed
+    n = max(1, int(sec * HZ))
+    print(f'  {sec:.1f}s (최대 {d:.1f} 단위 ≈ {d * 1.8:.0f}°)')
+    for i in range(1, n + 1):
+        s = 0.5 - 0.5 * math.cos(math.pi * i / n)          # 부드럽게 출발/정지
+        r.send_action({f'{m}.pos': cur[m] + (target[m] - cur[m]) * s for m in MOTORS})
+        time.sleep(1.0 / HZ)
+    time.sleep(0.2)
+
+
+def teach(a, d):
+    from lerobot.teleoperators.omx_leader import OmxLeader, OmxLeaderConfig
+    name = a.args[0]
+    pts = d.get(name, [])[:a.keep] if a.keep else []
+    if a.keep:
+        print(f'[{name}] 1~{len(pts)}번은 그대로 두고 {len(pts) + 1}번부터 새로 저장합니다.')
+    r = follower(a)
+    t = OmxLeader(OmxLeaderConfig(port=a.leader_port, id=a.leader_id))
+    t.connect()
+    q = queue.Queue()
+    threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
+    print(f'[{name}] Enter=저장  s=저장(천천히 구간)  u=취소  q=끝. 첫 점은 시작 자세(home)로.')
+    try:
+        while True:
+            r.send_action(t.get_action())
+            try:
+                k = q.get_nowait()
+            except queue.Empty:
+                time.sleep(1.0 / HZ)
+                continue
+            if k == 'q':
+                break
+            if k == 'u':
+                if len(pts) > a.keep:                  # --keep 으로 남긴 점은 지우지 않음
+                    pts.pop()
+                print(f'  취소 → {len(pts)}개')
+                continue
+            pts.append({'q': now(r), 'slow': k == 's'})
+            print(f'  {len(pts)}번 저장{" (천천히)" if k == "s" else ""}: {pts[-1]["q"]}')
+    except KeyboardInterrupt:
+        print('\nCtrl+C')
+    finally:
+        t.disconnect()
+        release(r)                                     # teach 를 끝내면 lerobot-teleoperate 처럼 힘을 뺀다
+    if pts:
+        d[name] = pts
+        save(d)
+        print(f'[{name}] {len(pts)}개 웨이포인트 저장 → {FILE}')
+
+
+def capture(a, msg):
+    """리더로 원격조작하다가 Enter(보통)/s(천천히) 를 누른 순간의 자세 하나를 돌려준다. q 면 None."""
+    from lerobot.teleoperators.omx_leader import OmxLeader, OmxLeaderConfig
+    r = follower(a)
+    t = OmxLeader(OmxLeaderConfig(port=a.leader_port, id=a.leader_id))
+    t.connect()
+    q = queue.Queue()
+    threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
+    print(msg + '  Enter=저장  s=저장(천천히)  q=취소')
+    got = None
+    try:
+        while True:
+            r.send_action(t.get_action())
+            try:
+                k = q.get_nowait()
+            except queue.Empty:
+                time.sleep(1.0 / HZ)
+                continue
+            if k != 'q':
+                got = {'q': now(r), 'slow': k == 's'}
+            break
+    except KeyboardInterrupt:
+        print('\nCtrl+C')
+    finally:
+        t.disconnect()
+        release(r)
+    return got
+
+
+def edit(a, d):
+    name, i = a.args[0], int(a.args[1])
+    pts = d[name]
+    if a.cmd == 'retake':
+        w = capture(a, f'[{name}] {i}번을 다시 잡습니다.')
+        if w:
+            pts[i - 1] = w
+    elif a.cmd == 'add':
+        w = capture(a, f'[{name}] {i}번 뒤에 새 점을 넣습니다.')
+        if w:
+            pts.insert(i, w)
+    elif a.cmd == 'del':
+        pts.pop(i - 1)
+    elif a.cmd == 'slow':
+        pts[i - 1]['slow'] = a.args[2] == 'on'
+    save(d)
+    print(f'[{name}] {len(pts)}개:')
+    for j, w in enumerate(pts, 1):
+        print(f'  {j}{" (천천히)" if w["slow"] else ""} {w["q"]}')
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('cmd', choices=['teach', 'list', 'go', 'nudge', 'play', 'off', 'retake', 'add', 'del', 'slow'])
+    ap.add_argument('args', nargs='*')
+    ap.add_argument('--step', action='store_true', help='웨이포인트마다 Enter 를 눌러야 다음으로 진행')
+    ap.add_argument('--keep', type=int, default=0, help='teach: 앞의 N개 점은 남기고 그 뒤부터 새로 저장')
+    ap.add_argument('--speed', type=float, default=1.0, help='속도 배율 (0.5 = 두 배 느리게)')
+    ap.add_argument('--follower-port', default='/dev/omx_follower')
+    ap.add_argument('--follower-id', default='omx_follower_arm')
+    ap.add_argument('--leader-port', default='/dev/omx_leader')
+    ap.add_argument('--leader-id', default='omx_leader_arm')
+    a = ap.parse_args()
+    d = load()
+
+    if a.cmd == 'list':
+        for k, v in d.items():
+            print(f'{k}: {len(v)}개')
+            for i, w in enumerate(v, 1):
+                print(f'  {i}{" (천천히)" if w["slow"] else ""} {w["q"]}')
+        return
+    if a.cmd == 'teach':
+        teach(a, d)
+        return
+    if a.cmd in ('retake', 'add', 'del', 'slow'):
+        edit(a, d)
+        return
+    if a.cmd == 'play':
+        paths = [path(d, n) for n in a.args]          # 없으면 여기서 먼저 멈춤
+
+    r = follower(a)
+    if a.cmd == 'off':
+        release(r)
+        return
+    try:
+        if a.cmd == 'go':
+            move(r, d[a.args[0]][int(a.args[1]) - 1]['q'], VEL_NORMAL, a.speed)
+        elif a.cmd == 'nudge':
+            name, i, m, delta = a.args[0], int(a.args[1]) - 1, a.args[2], float(a.args[3])
+            d[name][i]['q'][m] = round(d[name][i]['q'][m] + delta, 2)
+            move(r, d[name][i]['q'], VEL_FINE, a.speed)
+            save(d)
+            print('수정+저장:', name, i + 1, d[name][i]['q'])
+        elif a.cmd == 'play':
+            for k, (name, p) in enumerate(zip(a.args, paths)):
+                if k > 0:
+                    input(f'[{name}] 시작하려면 Enter ')
+                for i, (q, slow) in enumerate(p, 1):
+                    if a.step:
+                        input(f'[{name} {i}/{len(p)}] Enter (멈추려면 Ctrl+C) ')
+                    print(f'→ {name} {i}/{len(p)}{" 천천히" if slow else ""}')
+                    move(r, q, VEL_FINE if slow else VEL_NORMAL, a.speed)
+                print(f'{name} 완료')
+    except KeyboardInterrupt:
+        print('\nCtrl+C → 정지')
+        release(r)
+        return
+    if a.cmd == 'play':
+        release(r)                                     # play 가 끝나면 힘을 뺀다
+    else:
+        r.disconnect()                                 # go / nudge: 자세 확인용으로 힘 유지
+
+
+if __name__ == '__main__':
+    main()

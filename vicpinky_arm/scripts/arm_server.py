@@ -1,0 +1,185 @@
+#!/usr/bin/env python3
+"""arm_server.py - OMX 받침 트레이 동작 서버 (LeRobot venv ~/venv/il 에서 실행, ROS 없음)
+
+왜 따로 도는가
+- LeRobot venv 는 Python 3.10, ROS 2 Jazzy(rclpy)는 Python 3.12 라서 한 프로세스에 못 넣는다.
+- 그래서 팔은 이 서버가 맡고, ROS 쪽 arm_bridge 노드가 127.0.0.1 소켓으로 명령만 보낸다.
+- 팔로워 연결을 계속 유지한다. LeRobot 은 연결할 때마다 팔 힘을 잠깐 빼므로,
+  트레이를 든 채 다시 연결하면 위험하다.
+
+동작 (tray_teach.py 로 저장한 경로 하나를 둘로 나눔)
+  support (받쳐줘): 1 ~ support_end 번 점   → 트레이를 들고 내민 채 힘 유지
+  done    (됐어)  : support_end+1 ~ 끝 번 점 → 거치대에 돌려놓고 home, 끝나면 팔 힘 OFF
+  stop    (멈춰)  : 지금 자리에서 멈추고 힘 유지
+  status          : 상태 확인
+
+상태: idle(home, 힘 OFF) → moving_support → supporting → moving_done → idle
+      stop 을 받으면 stopped. stopped / error 에서는 support(처음부터) / done(돌려놓기) 둘 다 받는다.
+
+프로토콜: TCP 127.0.0.1:5577, 한 줄 JSON
+  요청 {"cmd": "support" | "done" | "stop" | "status"}
+  응답 {"ok": true/false, "state": "...", "msg": "..."}
+
+Ctrl+C: 멈추고 팔 힘 OFF (tray_teach 와 같음. 트레이를 들고 있으면 손으로 받칠 것)
+"""
+import argparse
+import json
+import math
+import os
+import socketserver
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 형식을 같이 쓴다)
+
+
+class Arm:
+    def __init__(self, a):
+        d = tt.load()
+        if a.seq not in d:
+            sys.exit(f'{tt.FILE} 에 경로 "{a.seq}" 가 없습니다. 먼저 tray_teach.py teach {a.seq}')
+        pts = d[a.seq]
+        n = a.support_end
+        if not 1 <= n < len(pts):
+            sys.exit(f'--support-end 는 1 ~ {len(pts) - 1} 사이여야 합니다 (경로 점 {len(pts)}개)')
+        self.support_path = [(w['q'], w['slow']) for w in pts[:n]]
+        self.done_path = [(w['q'], w['slow']) for w in pts[n:]]
+        self.speed = a.speed
+        self.release_at_home = not a.hold_at_home
+        self.lock = threading.Lock()
+        self.stop_evt = threading.Event()
+        self.worker = None
+        self.state = 'idle'
+        self.msg = ''
+        self.r = tt.follower(a)
+        if self.release_at_home:
+            self.torque(False)
+        print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
+
+    # ---------- 저수준 ----------
+    def torque(self, on):
+        if on:
+            # 목표 위치를 지금 자세로 먼저 써 둔다. 안 그러면 힘이 들어가는 순간 예전 목표로 튄다.
+            cur = tt.now(self.r)
+            self.r.send_action({f'{m}.pos': v for m, v in cur.items()})
+            self.r.bus.enable_torque()
+        else:
+            self.r.bus.disable_torque()
+
+    def hold_here(self):
+        cur = tt.now(self.r)
+        self.r.send_action({f'{m}.pos': v for m, v in cur.items()})
+
+    def move(self, target, vel):
+        """tray_teach.move 와 같고, stop 이 오면 중간에 멈춘다. 멈췄으면 False."""
+        cur = tt.now(self.r)
+        d = max(abs(target[m] - cur[m]) for m in tt.ARM)
+        sec = max(0.6, d / vel) / self.speed
+        n = max(1, int(sec * tt.HZ))
+        for i in range(1, n + 1):
+            if self.stop_evt.is_set():
+                self.hold_here()
+                return False
+            s = 0.5 - 0.5 * math.cos(math.pi * i / n)
+            self.r.send_action({f'{m}.pos': cur[m] + (target[m] - cur[m]) * s for m in tt.MOTORS})
+            time.sleep(1.0 / tt.HZ)
+        time.sleep(0.2)
+        return True
+
+    def run(self, path, moving, after):
+        try:
+            self.torque(True)
+            for i, (q, slow) in enumerate(path, 1):
+                if not self.move(q, tt.VEL_FINE if slow else tt.VEL_NORMAL):
+                    self.set('stopped', f'{moving} {i}/{len(path)} 에서 멈춤')
+                    return
+            if after == 'idle' and self.release_at_home:
+                self.torque(False)
+            self.set(after, '')
+        except Exception as e:                      # 모터 에러 등. 힘은 그대로 두고 상태만 알린다
+            self.set('error', repr(e))
+
+    def set(self, state, msg):
+        self.state, self.msg = state, msg
+        print(f'[arm] {state} {msg}')
+
+    # ---------- 명령 ----------
+    def handle(self, cmd):
+        with self.lock:
+            busy = self.worker is not None and self.worker.is_alive()
+            if cmd == 'status':
+                return True, ''
+            if cmd == 'stop':
+                if busy:
+                    self.stop_evt.set()
+                    return True, '멈추는 중'
+                return True, '움직이는 중이 아님'
+            if busy:
+                return False, '아직 움직이는 중'
+            if cmd == 'support':
+                if self.state not in ('idle', 'stopped', 'error'):
+                    return False, f'지금({self.state})은 받쳐줘를 할 수 없음'
+                path, moving, after = self.support_path, 'moving_support', 'supporting'
+            elif cmd == 'done':
+                if self.state not in ('supporting', 'stopped', 'error'):
+                    return False, f'지금({self.state})은 됐어를 할 수 없음'
+                path, moving, after = self.done_path, 'moving_done', 'idle'
+            else:
+                return False, f'모르는 명령: {cmd}'
+            self.stop_evt.clear()
+            self.set(moving, '')
+            self.worker = threading.Thread(target=self.run, args=(path, moving, after), daemon=True)
+            self.worker.start()
+            return True, '시작'
+
+    def shutdown(self):
+        self.stop_evt.set()
+        if self.worker is not None:
+            self.worker.join(timeout=2.0)
+        tt.release(self.r)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--seq', default='cycle', help='tray_teach.py 로 저장한 경로 이름')
+    ap.add_argument('--support-end', type=int, default=6, help='받쳐줘가 끝나는 점 번호 (그 뒤가 됐어)')
+    ap.add_argument('--speed', type=float, default=1.5)
+    ap.add_argument('--hold-at-home', action='store_true', help='됐어 뒤 home 에서도 힘 유지')
+    ap.add_argument('--host', default='127.0.0.1')
+    ap.add_argument('--port', type=int, default=5577)
+    ap.add_argument('--follower-port', default='/dev/omx_follower')
+    ap.add_argument('--follower-id', default='omx_follower_arm')
+    a = ap.parse_args()
+
+    arm = Arm(a)
+
+    class Handler(socketserver.StreamRequestHandler):
+        def handle(self):
+            for line in self.rfile:
+                try:
+                    cmd = json.loads(line).get('cmd', '')
+                except ValueError:
+                    cmd = ''
+                ok, msg = arm.handle(cmd)
+                if cmd != 'status':
+                    print(f'[arm] 요청 {cmd!r} → {"OK" if ok else "거절"} {msg}')
+                out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg}
+                self.wfile.write((json.dumps(out, ensure_ascii=False) + '\n').encode())
+
+    socketserver.ThreadingTCPServer.allow_reuse_address = True
+    srv = socketserver.ThreadingTCPServer((a.host, a.port), Handler)
+    srv.daemon_threads = True
+    print(f'[arm] 대기 중 {a.host}:{a.port}  (Ctrl+C = 멈추고 팔 힘 OFF)')
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        print('\n[arm] Ctrl+C')
+    finally:
+        srv.server_close()
+        arm.shutdown()
+
+
+if __name__ == '__main__':
+    main()

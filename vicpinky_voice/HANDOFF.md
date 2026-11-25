@@ -1,6 +1,6 @@
 # vicpinky_voice 인계 문서 (음성 명령 / STT)
 
-마지막 갱신: 2026-11-25 · 담당: 이준엽 (GitHub `JunYeoby`)
+마지막 갱신: 2026-11-25 (받쳐줘 추가) · 담당: 이준엽 (GitHub `JunYeoby`)
 
 이 문서는 다른 세션의 AI가 음성 부분 작업을 바로 이어받을 수 있게 정리한 것이다.
 코드보다 이 문서를 먼저 읽고, 세부는 `stt_core.py`, `stt_node.py`, `README.md`를 본다.
@@ -42,6 +42,7 @@ vicpinky_voice/            ← 저장소 루트 (패키지 여러 개)
 ├── vicpinky_voice/        음성 (이 문서)
 ├── vicpinky_perception/   손 든 사람 인식 (YOLO-pose)
 ├── vicpinky_follow/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
+├── vicpinky_arm/          OMX 받침 트레이 "받쳐줘"/"됐어" (웨이포인트 재생)
 └── vicpinky_interfaces/   메시지 (PersonTarget)
 ```
 
@@ -74,7 +75,7 @@ source install/setup.bash
 - 녹음: 시작 1초 동안 주변 소음 측정 → 그 3배(`start_ratio`)보다 크면 녹음 시작, 0.8초 조용하면 끝, 최대 8초. 시작 전 0.3초도 같이 붙임
 - 마이크가 16 kHz를 못 열면 기본 샘플레이트(48 kHz)로 열고 `np.interp`로 16 kHz 변환
 - Whisper: `language='ko'`, `beam_size=1`, `vad_filter=True`, `initial_prompt=DEFAULT_PROMPT`
-- `DEFAULT_PROMPT = '핑키야, A구역으로 가. B구역으로 가. 대기 위치로 가. 충전하러 가. 멈춰.'` — 인식 힌트
+- `DEFAULT_PROMPT = '핑키야, A구역으로 가. B구역으로 가. 대기 위치로 가. 충전하러 가. 멈춰. 받쳐줘. 됐어.'` — 인식 힌트
 - 조용할 때 지어내는 문장("시청해주셔서 감사합니다" 등)은 버림 (`HALLUCINATIONS`)
 - 호출어 `WAKE_WORDS = 핑키야, 핑키, 핑끼야, 핑기야, 핑키아, 빙키야, 핑크야` (Whisper 오인식 포함)
   - "핑키야, A구역으로 가" → `A구역으로 가`
@@ -108,9 +109,11 @@ ros2 topic echo /voice/command
 - **Silero VAD로 바꾸지 않음** (사용자 결정. 지금의 소리 크기 기준으로 충분)
 - **호출어 사용** (사용자 결정)
 - LLM은 5090 서버에서 돌리고, **서버 응답이 없으면 규칙 기반 해석으로 대체**할 계획
-- 첫 단계 LLM은 **이동 명령만** 해석 (`{"action": "go", "target": "A구역"}`). 공구 명령(가져와줘·반납·받쳐줘)은 OMX 모방학습 뒤로 미룸
+- 첫 단계 LLM은 **이동 명령만** 해석 (`{"action": "go", "target": "A구역"}`). 공구 명령(가져와줘·반납)은 OMX 모방학습 뒤로 미룸
+- **받쳐줘는 모방학습 대신 웨이포인트 재생**으로 먼저 구현 (2026-11-25, `vicpinky_arm`). 사용자가 리더 팔로 경로 `cycle`(11점)을 찍음: **1~6번 = 받쳐줘**(home → 거치대에서 떼기 → 내밀기), **7번~ = 됐어**(거치대에 돌려놓기 → home). 재생은 잘 된다고 확인함
 
 ## 8. 다음 할 일
+0. **받쳐줘/됐어 실제 확인**: `vicpinky_arm/README.md`의 실행 순서대로 arm_server + arm_bridge + stt 를 켜고 "핑키야, 받쳐줘" → "핑키야, 됐어"
 1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)
 2. **장소 등록**: 로봇을 세워 두고 현재 위치(`/amcl_pose` 등)를 이름("A구역")으로 저장하는 도구. 저장된 장소 이름을 **Whisper `prompt`에 자동으로 넣기** (힌트에 없는 단어 인식이 약했던 문제 해결용)
 3. **명령 해석 노드**: `/voice/command` → (5090 LLM 또는 규칙) → 등록된 장소인지 확인 → Nav2 `NavigateToPose`. 모르는 장소면 무시하거나 되묻기
@@ -118,6 +121,14 @@ ros2 topic echo /voice/command
 5. 5090 서버에 LLM(Ollama 등)이 있는지 확인 (`ssh gpu5090`, 사용자 말로는 다른 팀원이 venv를 만들어 뒀다고 함)
 
 ## 9. 참고: 다른 패키지 상태 (요약)
+- `vicpinky_arm`: 자세한 건 `vicpinky_arm/README.md`
+  - LeRobot venv(`~/venv/il`, Python 3.10)와 ROS(Python 3.12)가 달라서 **`arm_server.py`(LeRobot, 팔로워 연결 유지) + `arm_bridge`(ROS 노드)를 소켓(127.0.0.1:5577)으로** 연결
+  - LeRobot 팔 명령은 `lerobot-teleoperate`와 같은 `--robot.type=omx_follower --robot.port=/dev/omx_follower --robot.id=omx_follower_arm`. 값 단위 팔 -100~100(1 ≈ 1.8°), 그리퍼 0~100
+  - 경로 파일 `~/tray_seq.json`, 도구 `tray_teach.py` (teach / play / retake / add / del / slow / nudge / off, `teach --keep N`)
+  - Ctrl+C·재생 종료 = 팔 힘 OFF (사용자 요청). 단 arm_server 는 받쳐줘 뒤 힘을 유지하고, 됐어로 home 에 온 뒤에만 힘을 뺀다
+  - `/voice/command`에서 받쳐줘·됐어·멈춰를 직접 들음(`listen_voice`). 명령 해석 노드가 생기면 `listen_voice:=false`로 두고 `/arm/support`·`/arm/done`·`/arm/stop` 서비스를 부르게 바꾼다
+  - **아직 실제 로봇에서 arm_server/arm_bridge 실행 확인 안 함** (가짜 로봇으로 상태 전이·소켓만 테스트)
+  - 겪은 일: 13번 모터(elbow) "Missing motor IDs" → 과부하 보호로 꺼진 것으로 보고 12V 전원 재투입 안내. 받침 트레이는 한 번에 뽑으면 브릿지가 실처럼 처져서 본체+아래 프레임 2조각으로 나눠 순간접착제로 붙임
 - `vicpinky_perception`: YOLO11n-pose + ByteTrack. 점수 = (어깨 높이 − 손목 높이) / 어깨 너비, 0.3 초과가 1초 중 70% 이상이면 확정. `/person/target`(PersonTarget) 발행, `/person/select`·`/person/reset` 서비스. 책상 테스트 완료
 - `vicpinky_follow` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
   - 남은 확인: `Ctrl+C` 때 정지 명령이 안 가던 문제를 고침(SignalHandlerOptions.NO) — 재확인 필요. 노드를 꺼도 로봇이 조금씩 움직였는데, 빅핑키 bringup에 0.5초 cmd_vel 타임아웃이 있으므로 **다른 노드가 `/cmd_vel`을 보내고 있었을 가능성** (`ros2 topic info /cmd_vel -v`로 확인 필요, ROS_DOMAIN_ID 충돌 의심)
