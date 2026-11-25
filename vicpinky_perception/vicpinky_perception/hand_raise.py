@@ -52,8 +52,11 @@ class RaiseTracker:
         self.last_seen = {}
         self.target = None
 
-    def update(self, people, now):
-        """people: [(track_id, raised: bool)]. 반환: (확정된 ID 집합, 대상 ID 또는 None)"""
+    def update(self, people, now, allow_new=True):
+        """people: [(track_id, raised: bool)]. 반환: (확정된 ID 집합, 대상 ID 또는 None)
+
+        allow_new=False 이면 새 대상을 고르지 않는다 (음성 명령 전에는 아무도 안 따라감).
+        """
         for pid, raised in people:
             h = self.hist.setdefault(pid, collections.deque())
             h.append((now, raised))
@@ -75,7 +78,7 @@ class RaiseTracker:
 
         if self.target is not None and self.target not in self.last_seen:
             self.target = None
-        if self.target is None and confirmed:
+        if self.target is None and confirmed and allow_new:
             self.target = max(confirmed, key=confirmed.get)
         return set(confirmed), self.target
 

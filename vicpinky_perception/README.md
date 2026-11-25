@@ -21,3 +21,30 @@ ros2 run vicpinky_perception hand_raise_test --cam 0 --threshold 0.6   # 더 높
 ros2 run vicpinky_perception hand_raise_test --cam 0 --model yolo11s-pose.pt   # 더 정확, 조금 느림
 ```
 키: `q` 종료, `r` 대상 초기화
+
+## ROS 2 노드
+```
+usb_cam ──/camera/image_raw──▶ raised_hand_node ──/person/target──▶ (따라가기 노드, 나중에)
+                                      └──/person/debug_image/compressed (확인·관제용, 5 Hz)
+```
+```bash
+sudo apt install -y ros-jazzy-usb-cam ros-jazzy-rqt-image-view
+ros2 launch vicpinky_perception raised_hand.launch.xml
+ros2 topic echo /person/target                  # 다른 터미널
+ros2 run rqt_image_view rqt_image_view /person/debug_image/compressed
+```
+
+음성 명령과 연결할 때는 `select_window:=8.0`으로 실행하고, 음성 노드가 `/person/select`를 부른 뒤 8초 안에 손 든 사람만 대상으로 잡습니다.
+```bash
+ros2 service call /person/select std_srvs/srv/Trigger    # 음성 명령 흉내
+ros2 service call /person/reset std_srvs/srv/Trigger     # 대상 해제
+```
+
+| 파라미터 | 기본값 | 설명 |
+|---|---|---|
+| threshold | 0.3 | 손 든 것으로 볼 점수 |
+| hfov_deg | 70.0 | 카메라 수평 화각 (방향 계산용) |
+| select_window | 0.0 | /person/select 뒤 대상을 고르는 시간(초). 0이면 항상 |
+| window / ratio | 1.0 / 0.7 | 최근 window초 중 ratio 이상 들어야 확정 |
+| debug_rate | 5.0 | 디버그 영상 주기(Hz). 보는 사람이 없으면 안 보냄 |
+| model | yolo11n-pose.pt | YOLO-pose 모델 |

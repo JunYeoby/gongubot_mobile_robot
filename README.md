@@ -4,6 +4,7 @@
 |---|---|
 | [vicpinky_voice](vicpinky_voice) | 음성 명령: 한국어 STT(faster-whisper), 호출어 "핑키야" |
 | [vicpinky_perception](vicpinky_perception) | 손 든 사람 인식 (YOLO-pose) |
+| [vicpinky_interfaces](vicpinky_interfaces) | 메시지 정의 (PersonTarget) |
 
 ## 공통 환경
 - Ubuntu 24.04, ROS 2 Jazzy, ROS_DOMAIN_ID 52
@@ -23,6 +24,6 @@ venv를 켠 상태에서 `python -m colcon`으로 빌드해야 실행 파일이 
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/mobile_robot/bin/activate
 cd ~/vicpinky_ws
-python -m colcon build --packages-select vicpinky_voice vicpinky_perception
+python -m colcon build --packages-select vicpinky_interfaces vicpinky_voice vicpinky_perception
 source install/setup.bash
 ```
