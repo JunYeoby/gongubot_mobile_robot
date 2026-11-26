@@ -35,8 +35,8 @@ source install/setup.bash
 빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켜고, 노트북은 이것 하나로 팔 서버(LeRobot venv) + 브리지 + 음성(듣기·해석·말하기)까지 켭니다.
 ```bash
 source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash
-ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10                                  # 책상: 팔 + 음성
-ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false     # 로봇 위: "이리 와"까지
+ros2 launch mobile_robot_bringup robot.launch.xml                                  # 책상: 팔 + 음성
+ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false     # 로봇 위: "이리 와"까지
 ```
 - Ctrl+C 한 번이면 전부 꺼지고 팔 힘도 빠집니다 (트레이를 들고 있으면 손으로 받칠 것)
 - 옵션: `arm:=false`(팔 없이), `tts_engine:=espeak`, `stt_device:=cpu stt_model:=small`, `arm_speed:=1.2`, `support_end:=6`

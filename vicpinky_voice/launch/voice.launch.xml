@@ -2,7 +2,7 @@
 <!-- 음성 전체: 듣기(stt) + 해석(command) + 말하기(tts) -->
 <launch>
   <arg name="mic_device" default="-1"/>
-  <arg name="mic_name" default=""/>
+  <arg name="mic_name" default="MATA"/>
   <arg name="model" default="large-v3-turbo"/>
   <arg name="device" default="cuda"/>
   <arg name="tts_engine" default="edge"/>

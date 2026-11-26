@@ -69,8 +69,8 @@ source install/setup.bash
 ### 한 번에 실행 (2026-11-26 추가, 실제 실행 확인 전)
 ```bash
 # [노트북]
-ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10                               # 팔 + 음성
-ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false  # + 이리 와 (로봇 위)
+ros2 launch mobile_robot_bringup robot.launch.xml                               # 팔 + 음성
+ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false  # + 이리 와 (로봇 위)
 ```
 arm_server 는 launch 안에서 `~/venv/il/bin/python -I`로 실행 (`-I`: ROS 의 PYTHONPATH(3.12)가 3.10 venv 에 섞이지 않게)
 

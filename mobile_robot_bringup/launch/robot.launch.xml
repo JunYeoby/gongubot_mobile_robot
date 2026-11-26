@@ -2,12 +2,12 @@
 <!-- 노트북 쪽 전부 한 번에: 팔(서버+브리지) + 음성(듣기·해석·말하기) [+ 손 든 사람 인식·다가가기]
      빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켠다.
 
-     ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10                       책상: 팔 + 음성
-     ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false   로봇 위: 이리 와 까지 -->
+     ros2 launch mobile_robot_bringup robot.launch.xml                       책상: 팔 + 음성
+     ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false   로봇 위: 이리 와 까지 -->
 <launch>
   <!-- 음성 -->
   <arg name="mic_device" default="-1"/>
-  <arg name="mic_name" default=""/>
+  <arg name="mic_name" default="MATA"/>
   <arg name="stt_device" default="cuda"/>
   <arg name="stt_model" default="large-v3-turbo"/>
   <arg name="tts_engine" default="edge"/>
