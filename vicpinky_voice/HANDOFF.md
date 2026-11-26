@@ -130,6 +130,7 @@ ros2 topic echo /voice/command
   - LeRobot 팔 명령은 `lerobot-teleoperate`와 같은 `--robot.type=omx_follower --robot.port=/dev/omx_follower --robot.id=omx_follower_arm`. 값 단위 팔 -100~100(1 ≈ 1.8°), 그리퍼 0~100
   - 경로 파일 `~/tray_seq.json`, 도구 `tray_teach.py` (teach / play / retake / add / del / slow / nudge / off, `teach --keep N`)
   - Ctrl+C·재생 종료 = 팔 힘 OFF (사용자 요청). 단 arm_server 는 받쳐줘 뒤 힘을 유지하고, 됐어로 home 에 온 뒤에만 힘을 뺀다
+  - arm_server 는 팔(USB·12V)을 나중에 꽂거나 중간에 뺐다 꽂아도 2초마다 다시 연결 (`offline` 상태). 사용자가 서버를 먼저 켜고 팔을 꽂아서 안 움직였던 문제 대응 (2026-11-26)
   - 음성은 `command_node`가 해석해서 `/arm/support`·`/arm/done`·`/arm/stop` 서비스로 부름. arm_bridge 의 `listen_voice`는 기본 false (둘 다 켜면 명령이 두 번 들어감)
   - **실제 로봇으로 확인 완료, 받쳐줘 모듈은 끝** (2026-11-26)
   - 받쳐줘의 역할 정의 (사용자): 작업자 옆에 서서 공구를 받아 주는 **보조(서브)** 역할. 트레이를 든 채 이동하는 경우는 없음

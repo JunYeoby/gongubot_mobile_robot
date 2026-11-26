@@ -14,6 +14,8 @@
   status          : 상태 확인
 
 상태: idle(home, 힘 OFF) → moving_support → supporting → moving_done → idle
+      offline: 팔이 아직 연결 안 됨. 2초마다 다시 연결을 시도하므로 서버를 먼저 켜고 팔을 나중에 꽂아도 된다.
+               쉬던 중(idle)에 빠졌으면 다시 꽂았을 때 idle, 움직이거나 받치던 중이었으면 stopped 로 돌아온다
       stop 을 받으면 stopped. stopped / error 에서는 support(처음부터) / done(돌려놓기) 둘 다 받는다.
 
 프로토콜: TCP 127.0.0.1:5577, 한 줄 JSON
@@ -51,12 +53,58 @@ class Arm:
         self.lock = threading.Lock()
         self.stop_evt = threading.Event()
         self.worker = None
-        self.state = 'idle'
+        self.a = a
+        self.r = None
+        self.state = 'offline'
         self.msg = ''
-        self.r = tt.follower(a)
-        if self.release_at_home:
-            self.torque(False)
+        self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
+        self.last_err = None
         print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
+        # 팔(USB·12V)을 나중에 꽂아도, 중간에 빠졌다 다시 꽂아도 알아서 연결한다
+        threading.Thread(target=self.watchdog, daemon=True).start()
+
+    # ---------- 연결 관리 ----------
+    def connect(self):
+        try:
+            r = tt.follower(self.a)
+        except Exception as e:
+            if repr(e) != self.last_err:
+                print(f'[arm] 팔 연결 대기 중 (USB·12V 전원 확인): {e}')
+                self.last_err = repr(e)
+            return False
+        self.r, self.last_err = r, None
+        if self.resume == 'idle' and self.release_at_home:
+            self.torque(False)
+        self.set(self.resume, '팔 연결됨')
+        return True
+
+    def drop(self, e):
+        print(f'[arm] 팔 연결 끊김: {e}')
+        if self.r is not None:
+            try:
+                self.r.disconnect()
+            except Exception:
+                pass
+        self.r = None
+        # 쉬던 중이었으면 그대로 idle, 아니면 다시 연결된 뒤 받쳐줘/됐어 둘 다 받도록 stopped
+        self.resume = 'idle' if self.state == 'idle' else 'stopped'
+        self.set('offline', '팔 연결 끊김')
+
+    def busy(self):
+        return self.worker is not None and self.worker.is_alive()
+
+    def watchdog(self):
+        while True:
+            with self.lock:
+                if not self.busy():
+                    if self.r is None:
+                        self.connect()
+                    else:
+                        try:
+                            tt.now(self.r)                 # 살아 있는지 읽어 본다
+                        except Exception as e:
+                            self.drop(e)
+            time.sleep(2.0)
 
     # ---------- 저수준 ----------
     def torque(self, on):
@@ -98,8 +146,9 @@ class Arm:
             if after == 'idle' and self.release_at_home:
                 self.torque(False)
             self.set(after, '')
-        except Exception as e:                      # 모터 에러 등. 힘은 그대로 두고 상태만 알린다
-            self.set('error', repr(e))
+        except Exception as e:                      # USB 빠짐·모터 에러 등 → 연결을 끊고 watchdog 가 다시 연결
+            self.state = 'error'
+            self.drop(e)
 
     def set(self, state, msg):
         self.state, self.msg = state, msg
@@ -108,7 +157,7 @@ class Arm:
     # ---------- 명령 ----------
     def handle(self, cmd):
         with self.lock:
-            busy = self.worker is not None and self.worker.is_alive()
+            busy = self.busy()
             if cmd == 'status':
                 return True, ''
             if cmd == 'stop':
@@ -118,6 +167,8 @@ class Arm:
                 return True, '움직이는 중이 아님'
             if busy:
                 return False, '아직 움직이는 중'
+            if self.r is None:
+                return False, '팔이 연결되지 않음 (USB·12V 전원 확인)'
             if cmd == 'support':
                 if self.state not in ('idle', 'stopped', 'error'):
                     return False, f'지금({self.state})은 받쳐줘를 할 수 없음'
@@ -138,7 +189,8 @@ class Arm:
         self.stop_evt.set()
         if self.worker is not None:
             self.worker.join(timeout=2.0)
-        tt.release(self.r)
+        if self.r is not None:
+            tt.release(self.r)
 
 
 def main():
