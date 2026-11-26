@@ -47,9 +47,11 @@ class ArmBridge(Node):
 
     def call(self, cmd):
         r = send(cmd, self.host, self.port)
-        log = self.get_logger().info if r['ok'] else self.get_logger().warn
-        log(f'{cmd} → {"OK" if r["ok"] else "거절"} [{r["state"]}] {r["msg"]}')
-        if not r['ok']:
+        # rclpy 로거는 한 줄(호출 위치)에서 info/warn 을 섞어 쓰면 ValueError 가 나서 줄을 나눈다
+        if r['ok']:
+            self.get_logger().info(f'{cmd} → OK [{r["state"]}] {r["msg"]}')
+        else:
+            self.get_logger().warn(f'{cmd} → 거절 [{r["state"]}] {r["msg"]}')
             self.pub_say.publish(String(data=SAY.get(r['state'], '지금은 할 수 없어요.')))
         return r
 
