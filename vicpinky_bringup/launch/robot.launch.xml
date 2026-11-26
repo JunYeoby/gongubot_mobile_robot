@@ -1,0 +1,48 @@
+<?xml version="1.0"?>
+<!-- 노트북 쪽 전부 한 번에: 팔(서버+브리지) + 음성(듣기·해석·말하기) [+ 손 든 사람 인식·다가가기]
+     빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켠다.
+
+     ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10                       책상: 팔 + 음성
+     ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false   로봇 위: 이리 와 까지 -->
+<launch>
+  <!-- 음성 -->
+  <arg name="mic_device" default="-1"/>
+  <arg name="stt_device" default="cuda"/>
+  <arg name="stt_model" default="large-v3-turbo"/>
+  <arg name="tts_engine" default="edge"/>
+  <!-- 팔 -->
+  <arg name="arm" default="true"/>
+  <arg name="seq" default="cycle"/>
+  <arg name="support_end" default="6"/>
+  <arg name="arm_speed" default="1.5"/>
+  <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
+  <arg name="follow" default="false"/>
+  <arg name="dry_run" default="true"/>
+  <arg name="video_device" default="/dev/video0"/>
+  <arg name="camera_x" default="-0.25"/>
+
+  <include file="$(find-pkg-share vicpinky_arm)/launch/arm.launch.xml" if="$(var arm)">
+    <arg name="seq" value="$(var seq)"/>
+    <arg name="support_end" value="$(var support_end)"/>
+    <arg name="speed" value="$(var arm_speed)"/>
+  </include>
+
+  <include file="$(find-pkg-share vicpinky_voice)/launch/voice.launch.xml">
+    <arg name="mic_device" value="$(var mic_device)"/>
+    <arg name="device" value="$(var stt_device)"/>
+    <arg name="model" value="$(var stt_model)"/>
+    <arg name="tts_engine" value="$(var tts_engine)"/>
+  </include>
+
+  <group if="$(var follow)">
+    <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
+      <arg name="video_device" value="$(var video_device)"/>
+      <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
+      <arg name="select_window" value="8.0"/>
+    </include>
+    <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="screen">
+      <param name="dry_run" value="$(var dry_run)"/>
+      <param name="camera_x" value="$(var camera_x)"/>
+    </node>
+  </group>
+</launch>

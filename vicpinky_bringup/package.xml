@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>vicpinky_bringup</name>
+  <version>0.1.0</version>
+  <description>Start the whole mobile robot (laptop side) with one launch</description>
+  <maintainer email="junyeoby@users.noreply.github.com">JunYeoby</maintainer>
+  <license>Apache-2.0</license>
+
+  <exec_depend>vicpinky_arm</exec_depend>
+  <exec_depend>vicpinky_voice</exec_depend>
+  <exec_depend>vicpinky_perception</exec_depend>
+  <exec_depend>vicpinky_follow</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

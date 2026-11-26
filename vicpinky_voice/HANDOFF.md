@@ -43,7 +43,8 @@ vicpinky_voice/            ← 저장소 루트 (패키지 여러 개)
 ├── vicpinky_perception/   손 든 사람 인식 (YOLO-pose)
 ├── vicpinky_follow/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
 ├── vicpinky_arm/          OMX 받침 트레이 "받쳐줘"/"됐어" (웨이포인트 재생)
-└── vicpinky_interfaces/   메시지 (PersonTarget)
+├── vicpinky_interfaces/   메시지 (PersonTarget)
+└── vicpinky_bringup/      노트북 쪽 전부 한 번에 켜는 launch (robot.launch.xml)
 ```
 
 ## 4. 파이썬 환경 (중요, 여기서 시간을 많이 썼음)
@@ -63,6 +64,14 @@ cd ~/vicpinky_ws
 python -m colcon build --packages-select vicpinky_voice
 source install/setup.bash
 ```
+
+### 한 번에 실행 (2026-11-26 추가, 실제 실행 확인 전)
+```bash
+# [노트북]
+ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10                               # 팔 + 음성
+ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false  # + 이리 와 (로봇 위)
+```
+arm_server 는 launch 안에서 `~/venv/il/bin/python -I`로 실행 (`-I`: ROS 의 PYTHONPATH(3.12)가 3.10 venv 에 섞이지 않게)
 
 ## 5. 코드 구조
 | 파일 | 내용 |
