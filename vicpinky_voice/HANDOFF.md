@@ -120,7 +120,7 @@ ros2 topic echo /voice/command
    따라오기 켠 상태에서 /arm/support → "팔 작업을 시작해서 멈출게요." 후 OFF, 다시 /follow/enable → success=False + "작업 중이에요…"
 1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)
 2. **장소 등록**: 로봇을 세워 두고 현재 위치(`/amcl_pose` 등)를 이름("A구역")으로 저장하는 도구. 저장된 장소 이름을 **Whisper `prompt`에 자동으로 넣기** (힌트에 없는 단어 인식이 약했던 문제 해결용)
-3. **명령 해석 노드**: 규칙 기반 `command_node` 만듦 (2026-11-26, 실제 음성으로는 아직 확인 전). 남은 것: "○○로 가" → 등록된 장소인지 확인 → Nav2 `NavigateToPose` (지금은 "지도가 없어요"만 말함). 나중에 5090 LLM으로 해석 교체 (출력 형식 같게)
+3. **명령 해석 노드**: 규칙 기반 `command_node` 만듦 (2026-11-26). `/voice/command`에 글자로 보내는 시험은 실제로 확인함 (TTS 소리, 팔 연결 전 거절 → USB 꽂으면 자동 연결 → 받쳐줘·이미 받치는 중·A구역(지도 없음)·됐어). **마이크로 말하는 시험은 아직**. 남은 것: "○○로 가" → 등록된 장소인지 확인 → Nav2 `NavigateToPose` (지금은 "지도가 없어요"만 말함). 나중에 5090 LLM으로 해석 교체 (출력 형식 같게)
 4. ~~"핑키야, 이리 와" 연결~~ → command_node 가 `/person/select` → `/follow/enable true` 부름. 실제 확인 필요
 5. 5090 서버에 LLM(Ollama 등)이 있는지 확인 (`ssh gpu5090`, 사용자 말로는 다른 팀원이 venv를 만들어 뒀다고 함)
 
