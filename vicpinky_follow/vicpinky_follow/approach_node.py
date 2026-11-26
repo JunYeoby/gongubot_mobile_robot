@@ -5,6 +5,8 @@
 발행  /cmd_vel        (geometry_msgs/Twist)    dry_run=false 일 때만
       /follow/cmd_vel_preview                  dry_run=true 일 때 (로봇 안 움직임)
       /follow/state   (std_msgs/String)
+      /robot/say      (std_msgs/String)         작업자에게 알릴 말 (예: "작업 중이에요"). 스피커 노드가 생기면 읽어 준다
+구독  /arm/state      (std_msgs/String)         ← vicpinky_arm arm_bridge
 서비스 /follow/enable (std_srvs/SetBool)        켜기/끄기. 기본은 꺼짐
 
 안전
@@ -15,6 +17,10 @@
 - 속도: 멀리서 0.15 m/s, 1.0 m부터 감속해 0.5 m 앞에서 0.05 m/s로 정지, 회전 최대 0.4 rad/s
   (빅핑키 bringup의 가속 제한 0.4 m/s² 도 같이 걸려서 출발·정지가 부드럽다)
 - 빅핑키 bringup에 cmd_vel 0.5초 타임아웃이 있어서, 이 노드가 죽어도 로봇은 선다
+- 팔이 작업 중(받쳐줘로 트레이를 들고 있거나 떼고·돌려놓는 중)이면 움직이지 않는다
+  · 그때 켜기 요청("이리 와")이 오면 거절하고 /robot/say 로 "작업 중"을 알린다
+  · 따라가는 중에 팔이 작업을 시작하면 멈추고 꺼진다
+  · /arm/state 가 arm_state_timeout 넘게 안 오면 (팔 노드를 안 켰으면) 막지 않는다
 """
 import math
 import time
@@ -60,6 +66,12 @@ class ApproachNode(Node):
         self.turn_first = math.radians(p('turn_first_deg', 20.0).value)  # 이보다 틀어져 있으면 제자리 회전만
         self.timeout = p('timeout', 0.5).value
         scan_topic = p('scan_topic', '/scan_filtered').value
+        # 이 상태일 때는 팔이 작업 중이라 주행 금지 (idle, offline 은 허용)
+        self.arm_busy_states = set(p('arm_busy_states', ['moving_support', 'supporting', 'moving_done',
+                                                         'stopped', 'error']).value)
+        self.arm_timeout = p('arm_state_timeout', 2.0).value
+        self.arm_state = ''
+        self.arm_t = 0.0
 
         self.target = None
         self.target_t = 0.0
@@ -75,6 +87,8 @@ class ApproachNode(Node):
         out_topic = '/follow/cmd_vel_preview' if self.dry_run else '/cmd_vel'
         self.pub_cmd = self.create_publisher(Twist, out_topic, 10)
         self.pub_state = self.create_publisher(String, '/follow/state', 10)
+        self.pub_say = self.create_publisher(String, '/robot/say', 10)
+        self.create_subscription(String, '/arm/state', self.on_arm, 10)
         self.create_service(SetBool, '/follow/enable', self.on_enable)
         self.create_timer(0.1, self.step)
         self.get_logger().info(
@@ -102,7 +116,23 @@ class ApproachNode(Node):
         self.scan = msg
         self.scan_t = time.time()
 
+    def on_arm(self, msg):
+        self.arm_state = msg.data
+        self.arm_t = time.time()
+
+    def arm_busy(self):
+        return time.time() - self.arm_t < self.arm_timeout and self.arm_state in self.arm_busy_states
+
+    def say(self, text):
+        self.get_logger().warn(text)
+        self.pub_say.publish(String(data=text))
+
     def on_enable(self, req, res):
+        if req.data and self.arm_busy():
+            self.say('작업 중이에요. 트레이를 받치고 있어서 지금은 갈 수 없어요. "됐어" 하면 갈게요.')
+            res.success = False
+            res.message = f'팔 작업 중 ({self.arm_state})'
+            return res
         self.enabled = req.data
         if not self.enabled:
             self.publish(0.0, 0.0)
@@ -127,6 +157,12 @@ class ApproachNode(Node):
         now = time.time()
         if not self.enabled:
             self.set_state('OFF')
+            return
+        if self.arm_busy():
+            self.enabled = False
+            self.publish(0.0, 0.0)
+            self.set_state(f'ARM_BUSY {self.arm_state}')
+            self.say('팔 작업을 시작해서 멈출게요.')
             return
         tg = self.target
         if tg is None or not tg.found or now - self.target_t > self.timeout:

@@ -2,6 +2,7 @@
 
 구독  /voice/command (std_msgs/String)   ← stt_node. "받쳐줘" / "됐어" / "멈춰"
 발행  /arm/state     (std_msgs/String)   idle / moving_support / supporting / moving_done / stopped / error / offline
+      /robot/say     (std_msgs/String)   음성 명령을 못 받을 때 작업자에게 알릴 말
 서비스 /arm/support, /arm/done, /arm/stop (std_srvs/Trigger)  ← 나중에 명령 해석 노드가 부를 곳
 
 파라미터
@@ -15,6 +16,15 @@ from std_srvs.srv import Trigger
 
 from .arm_client import send, to_arm_cmd
 
+# 명령을 거절당했을 때 상태별로 알릴 말
+SAY = {
+    'moving_support': '트레이를 꺼내는 중이에요. 잠시만요.',
+    'moving_done': '트레이를 돌려놓는 중이에요. 잠시만요.',
+    'supporting': '이미 트레이를 받치고 있어요.',
+    'idle': '지금은 받치고 있는 트레이가 없어요.',
+    'offline': '팔이 준비되지 않았어요.',
+}
+
 
 class ArmBridge(Node):
     def __init__(self):
@@ -25,6 +35,7 @@ class ArmBridge(Node):
         listen = bool(p('listen_voice', True).value)
 
         self.pub = self.create_publisher(String, '/arm/state', 10)
+        self.pub_say = self.create_publisher(String, '/robot/say', 10)
         for name in ('support', 'done', 'stop'):
             self.create_service(Trigger, f'/arm/{name}', self._srv(name))
         if listen:
@@ -50,7 +61,9 @@ class ArmBridge(Node):
         cmd = to_arm_cmd(msg.data)
         if cmd:
             self.get_logger().info(f'음성 "{msg.data}" → {cmd}')
-            self.call(cmd)
+            r = self.call(cmd)
+            if not r['ok']:
+                self.pub_say.publish(String(data=SAY.get(r['state'], '지금은 할 수 없어요.')))
 
     def poll(self):
         state = send('status', self.host, self.port, timeout=0.3)['state']

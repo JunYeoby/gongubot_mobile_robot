@@ -113,7 +113,8 @@ ros2 topic echo /voice/command
 - **받쳐줘는 모방학습 대신 웨이포인트 재생**으로 먼저 구현 (2026-11-25, `vicpinky_arm`). 사용자가 리더 팔로 경로 `cycle`(11점)을 찍음: **1~6번 = 받쳐줘**(home → 거치대에서 떼기 → 내밀기), **7번~ = 됐어**(거치대에 돌려놓기 → home). 재생은 잘 된다고 확인함
 
 ## 8. 다음 할 일
-0. **받쳐줘/됐어 실제 확인**: `vicpinky_arm/README.md`의 실행 순서대로 arm_server + arm_bridge + stt 를 켜고 "핑키야, 받쳐줘" → "핑키야, 됐어"
+0. ~~받쳐줘/됐어 실제 확인~~ → **완료 (2026-11-26, 사용자: 성공률 매우 높음).** 안전장치(팔 작업 중 주행 금지)는 실제 확인 필요:
+   받쳐줘 상태에서 `ros2 service call /follow/enable std_srvs/srv/SetBool "{data: true}"` → 거절 + `/robot/say`에 "작업 중이에요" 가 나와야 함
 1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)
 2. **장소 등록**: 로봇을 세워 두고 현재 위치(`/amcl_pose` 등)를 이름("A구역")으로 저장하는 도구. 저장된 장소 이름을 **Whisper `prompt`에 자동으로 넣기** (힌트에 없는 단어 인식이 약했던 문제 해결용)
 3. **명령 해석 노드**: `/voice/command` → (5090 LLM 또는 규칙) → 등록된 장소인지 확인 → Nav2 `NavigateToPose`. 모르는 장소면 무시하거나 되묻기
@@ -127,7 +128,12 @@ ros2 topic echo /voice/command
   - 경로 파일 `~/tray_seq.json`, 도구 `tray_teach.py` (teach / play / retake / add / del / slow / nudge / off, `teach --keep N`)
   - Ctrl+C·재생 종료 = 팔 힘 OFF (사용자 요청). 단 arm_server 는 받쳐줘 뒤 힘을 유지하고, 됐어로 home 에 온 뒤에만 힘을 뺀다
   - `/voice/command`에서 받쳐줘·됐어·멈춰를 직접 들음(`listen_voice`). 명령 해석 노드가 생기면 `listen_voice:=false`로 두고 `/arm/support`·`/arm/done`·`/arm/stop` 서비스를 부르게 바꾼다
-  - **아직 실제 로봇에서 arm_server/arm_bridge 실행 확인 안 함** (가짜 로봇으로 상태 전이·소켓만 테스트)
+  - **실제 로봇으로 확인 완료, 받쳐줘 모듈은 끝** (2026-11-26)
+  - 받쳐줘의 역할 정의 (사용자): 작업자 옆에 서서 공구를 받아 주는 **보조(서브)** 역할. 트레이를 든 채 이동하는 경우는 없음
+    (따라다니기·다른 구역 이동 없음. 이동할 땐 "됐어"로 돌려놓고, 공구는 핑키 위 공구함에 둠)
+  - 그래서 안전장치만 넣음: 팔이 작업 중이면 approach_node가 안 움직이고, "이리 와"(=/follow/enable) 요청이 오면 거절 + `/robot/say`로 "작업 중" 알림.
+    arm_bridge도 음성 명령을 거절할 때 `/robot/say`로 이유를 알림. **`/robot/say`를 읽어 줄 스피커(TTS) 노드는 아직 없음**
+  - 결정: 팔 모터 장시간 유지 온도 문제는 시연에서 무시 (사용자 결정). 거치대는 상판 자석만으로는 밀려서 테이프로 고정
   - 겪은 일: 13번 모터(elbow) "Missing motor IDs" → 과부하 보호로 꺼진 것으로 보고 12V 전원 재투입 안내. 받침 트레이는 한 번에 뽑으면 브릿지가 실처럼 처져서 본체+아래 프레임 2조각으로 나눠 순간접착제로 붙임
 - `vicpinky_perception`: YOLO11n-pose + ByteTrack. 점수 = (어깨 높이 − 손목 높이) / 어깨 너비, 0.3 초과가 1초 중 70% 이상이면 확정. `/person/target`(PersonTarget) 발행, `/person/select`·`/person/reset` 서비스. 책상 테스트 완료
 - `vicpinky_follow` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
