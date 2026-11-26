@@ -73,6 +73,9 @@ ros2 launch mobile_robot_bringup robot.launch.xml                               
 ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false  # + 이리 와 (로봇 위)
 ```
 arm_server 는 launch 안에서 `~/venv/il/bin/python -I`로 실행 (`-I`: ROS 의 PYTHONPATH(3.12)가 3.10 venv 에 섞이지 않게)
+- 주의 (겪은 일): ROS 2 launch 에서 include 에 넘긴 인자는 밖으로 새어 나간다. STT `model:=large-v3-turbo` 가 손 인식 launch 의 `model`(YOLO)을 덮어써서 raised_hand_node 가 죽었음 → include 를 `<group>`으로 감싸고 YOLO 모델을 직접 넘김
+- 팔·음성은 `robot` 한 줄로 실제 확인함 (마이크 이름 MATA 자동 연결, 받쳐줘/됐어 2회). "이리 와"는 위 문제로 아직 확인 전
+- 호출어 오인식 "인기야" 추가
 
 ## 5. 코드 구조
 | 파일 | 내용 |

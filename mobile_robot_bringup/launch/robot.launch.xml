@@ -22,23 +22,30 @@
   <arg name="video_device" default="/dev/video0"/>
   <arg name="camera_x" default="-0.25"/>
 
-  <include file="$(find-pkg-share vicpinky_arm)/launch/arm.launch.xml" if="$(var arm)">
-    <arg name="seq" value="$(var seq)"/>
-    <arg name="support_end" value="$(var support_end)"/>
-    <arg name="speed" value="$(var arm_speed)"/>
-  </include>
+  <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
+       다른 include 의 같은 이름 인자를 덮어쓴다 (STT 모델 이름이 YOLO 모델 자리에 들어가 손 인식 노드가 죽었음) -->
+  <group if="$(var arm)">
+    <include file="$(find-pkg-share vicpinky_arm)/launch/arm.launch.xml">
+      <arg name="seq" value="$(var seq)"/>
+      <arg name="support_end" value="$(var support_end)"/>
+      <arg name="speed" value="$(var arm_speed)"/>
+    </include>
+  </group>
 
-  <include file="$(find-pkg-share vicpinky_voice)/launch/voice.launch.xml">
-    <arg name="mic_device" value="$(var mic_device)"/>
-    <arg name="mic_name" value="$(var mic_name)"/>
-    <arg name="device" value="$(var stt_device)"/>
-    <arg name="model" value="$(var stt_model)"/>
-    <arg name="tts_engine" value="$(var tts_engine)"/>
-  </include>
+  <group>
+    <include file="$(find-pkg-share vicpinky_voice)/launch/voice.launch.xml">
+      <arg name="mic_device" value="$(var mic_device)"/>
+      <arg name="mic_name" value="$(var mic_name)"/>
+      <arg name="device" value="$(var stt_device)"/>
+      <arg name="model" value="$(var stt_model)"/>
+      <arg name="tts_engine" value="$(var tts_engine)"/>
+    </include>
+  </group>
 
   <group if="$(var follow)">
     <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
+      <arg name="model" value="yolo11n-pose.pt"/>
       <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
       <arg name="select_window" value="8.0"/>
     </include>

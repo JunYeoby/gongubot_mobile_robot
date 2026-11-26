@@ -7,12 +7,14 @@
   <arg name="device" default="cuda"/>
   <arg name="tts_engine" default="edge"/>
 
+  <group>
   <include file="$(find-pkg-share vicpinky_voice)/launch/stt.launch.xml">
     <arg name="mic_device" value="$(var mic_device)"/>
     <arg name="mic_name" value="$(var mic_name)"/>
     <arg name="model" value="$(var model)"/>
     <arg name="device" value="$(var device)"/>
   </include>
+  </group>
   <include file="$(find-pkg-share vicpinky_voice)/launch/tts.launch.xml">
     <arg name="engine" value="$(var tts_engine)"/>
   </include>
