@@ -44,7 +44,8 @@ vicpinky_voice/            ← 저장소 루트 (패키지 여러 개)
 ├── vicpinky_follow/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
 ├── vicpinky_arm/          OMX 받침 트레이 "받쳐줘"/"됐어" (웨이포인트 재생)
 ├── vicpinky_interfaces/   메시지 (PersonTarget)
-└── vicpinky_bringup/      노트북 쪽 전부 한 번에 켜는 launch (robot.launch.xml)
+└── mobile_robot_bringup/  노트북 쪽 전부 한 번에 켜는 launch (robot.launch.xml)
+                           ※ 이름 주의: vic_pinky 원본에 `vicpinky_bringup`(빅핑키 자체 bringup)이 이미 있어서 겹치지 않게 이 이름으로 함
 ```
 
 ## 4. 파이썬 환경 (중요, 여기서 시간을 많이 썼음)
@@ -68,8 +69,8 @@ source install/setup.bash
 ### 한 번에 실행 (2026-11-26 추가, 실제 실행 확인 전)
 ```bash
 # [노트북]
-ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10                               # 팔 + 음성
-ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false  # + 이리 와 (로봇 위)
+ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10                               # 팔 + 음성
+ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false  # + 이리 와 (로봇 위)
 ```
 arm_server 는 launch 안에서 `~/venv/il/bin/python -I`로 실행 (`-I`: ROS 의 PYTHONPATH(3.12)가 3.10 venv 에 섞이지 않게)
 

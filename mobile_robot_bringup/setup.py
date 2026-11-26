@@ -2,7 +2,7 @@ from glob import glob
 
 from setuptools import setup
 
-package_name = 'vicpinky_bringup'
+package_name = 'mobile_robot_bringup'
 
 setup(
     name=package_name,

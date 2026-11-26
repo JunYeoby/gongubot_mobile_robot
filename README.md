@@ -7,7 +7,7 @@
 | [vicpinky_follow](vicpinky_follow) | 손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리) |
 | [vicpinky_arm](vicpinky_arm) | OMX 받침 트레이 "받쳐줘" / "됐어" (웨이포인트 재생, LeRobot) |
 | [vicpinky_interfaces](vicpinky_interfaces) | 메시지 정의 (PersonTarget) |
-| [vicpinky_bringup](vicpinky_bringup) | 노트북 쪽 전부 한 번에 켜는 launch (`robot.launch.xml`) |
+| [mobile_robot_bringup](mobile_robot_bringup) | 노트북 쪽 전부 한 번에 켜는 launch (`robot.launch.xml`) |
 
 ## 공통 환경
 - Ubuntu 24.04, ROS 2 Jazzy, ROS_DOMAIN_ID 52
@@ -27,7 +27,7 @@ venv를 켠 상태에서 `python -m colcon`으로 빌드해야 실행 파일이 
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/mobile_robot/bin/activate
 cd ~/vicpinky_ws
-python -m colcon build --packages-select vicpinky_interfaces vicpinky_voice vicpinky_perception vicpinky_follow vicpinky_arm vicpinky_bringup
+python -m colcon build --packages-select vicpinky_interfaces vicpinky_voice vicpinky_perception vicpinky_follow vicpinky_arm mobile_robot_bringup
 source install/setup.bash
 ```
 
@@ -35,8 +35,8 @@ source install/setup.bash
 빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켜고, 노트북은 이것 하나로 팔 서버(LeRobot venv) + 브리지 + 음성(듣기·해석·말하기)까지 켭니다.
 ```bash
 source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash
-ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10                                  # 책상: 팔 + 음성
-ros2 launch vicpinky_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false     # 로봇 위: "이리 와"까지
+ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10                                  # 책상: 팔 + 음성
+ros2 launch mobile_robot_bringup robot.launch.xml mic_device:=10 follow:=true dry_run:=false     # 로봇 위: "이리 와"까지
 ```
 - Ctrl+C 한 번이면 전부 꺼지고 팔 힘도 빠집니다 (트레이를 들고 있으면 손으로 받칠 것)
 - 옵션: `arm:=false`(팔 없이), `tts_engine:=espeak`, `stt_device:=cpu stt_model:=small`, `arm_speed:=1.2`, `support_end:=6`
