@@ -7,6 +7,7 @@
 <launch>
   <!-- 음성 -->
   <arg name="mic_device" default="-1"/>
+  <arg name="mic_name" default=""/>
   <arg name="stt_device" default="cuda"/>
   <arg name="stt_model" default="large-v3-turbo"/>
   <arg name="tts_engine" default="edge"/>
@@ -29,6 +30,7 @@
 
   <include file="$(find-pkg-share vicpinky_voice)/launch/voice.launch.xml">
     <arg name="mic_device" value="$(var mic_device)"/>
+    <arg name="mic_name" value="$(var mic_name)"/>
     <arg name="device" value="$(var stt_device)"/>
     <arg name="model" value="$(var stt_model)"/>
     <arg name="tts_engine" value="$(var tts_engine)"/>

@@ -61,7 +61,8 @@ ros2 topic echo /voice/command   # 다른 터미널에서 확인
 | device | cpu (런치: cuda) | cpu 또는 cuda |
 | require_wake | true | 호출어가 있어야 /voice/command로 보냄 |
 | wake_window | 5.0 | "핑키야"만 말한 뒤 명령을 기다리는 시간(초) |
-| mic_device | -1 | 마이크 번호 (-1 = 기본) |
+| mic_device | -1 | 마이크 번호 (-1 = 기본). USB 를 뺐다 꽂으면 번호가 바뀜 |
+| mic_name | (없음) | 마이크 이름 일부 (예: `MATA`). 있으면 번호보다 우선. **권장** |
 | start_ratio | 3.0 | 주변 소음의 몇 배부터 말로 볼지 |
 | silence_sec | 0.8 | 이만큼 조용하면 문장 끝 |
 | max_sec | 8.0 | 한 문장 최대 길이 |
@@ -103,3 +104,7 @@ ros2 launch vicpinky_voice voice.launch.xml mic_device:=10
 ros2 run vicpinky_voice command_node
 ros2 topic pub --once /voice/command std_msgs/msg/String "{data: '이리 와'}"
 ```
+
+## 마이크가 없거나 빠졌을 때
+stt_node 는 죽지 않고 3초마다 마이크를 다시 찾습니다 (꽂으면 자동 연결, 중간에 빠져도 다시 연결).
+번호는 바뀔 수 있으니 이름으로 지정하세요: `ros2 run vicpinky_voice stt_test --list`로 이름 확인 → `mic_name:=MATA` (이름 일부)

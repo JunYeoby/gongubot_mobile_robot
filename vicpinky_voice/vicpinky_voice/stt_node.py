@@ -2,14 +2,19 @@
 
 /voice/text     : 들린 문장 전부 (디버깅용)
 /voice/command  : 호출어("핑키야")를 들은 명령만, 호출어는 뗀 문장
+
+마이크 고르기: mic_name(이름 일부, 예: "MATA") 이 있으면 이름으로, 없으면 mic_device 번호로.
+번호는 USB 장치를 뺐다 꽂으면 바뀌므로 mic_name 을 쓰는 게 안전하다.
+마이크가 없거나 중간에 빠지면 죽지 않고 3초마다 다시 찾는다.
 """
 import threading
+import time
 
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
 
-from .stt_core import DEFAULT_PROMPT, Recorder, Transcriber, WakeGate
+from .stt_core import DEFAULT_PROMPT, MicLost, Recorder, Transcriber, WakeGate, find_mic, refresh_devices
 
 
 class SttNode(Node):
@@ -20,11 +25,12 @@ class SttNode(Node):
         device = p('device', 'cpu').value
         self.require_wake = p('require_wake', True).value
         wake_window = p('wake_window', 5.0).value
-        mic = p('mic_device', -1).value
+        self.mic = p('mic_device', -1).value
+        self.mic_name = p('mic_name', '').value
         prompt = p('prompt', DEFAULT_PROMPT).value
-        start_ratio = p('start_ratio', 3.0).value
-        silence_sec = p('silence_sec', 0.8).value
-        max_sec = p('max_sec', 8.0).value
+        self.rec_args = dict(start_ratio=p('start_ratio', 3.0).value,
+                             silence_sec=p('silence_sec', 0.8).value,
+                             max_sec=p('max_sec', 8.0).value)
 
         self.pub_text = self.create_publisher(String, '/voice/text', 10)
         self.pub_cmd = self.create_publisher(String, '/voice/command', 10)
@@ -32,18 +38,53 @@ class SttNode(Node):
 
         self.get_logger().info(f'Whisper 모델 불러오는 중: {model}')
         self.stt = Transcriber(model=model, device=device, prompt=prompt)
-        self.rec = Recorder(device=None if mic < 0 else mic, start_ratio=start_ratio,
-                            silence_sec=silence_sec, max_sec=max_sec)
-        th = self.rec.calibrate()
-        self.get_logger().info(f'시작 기준 RMS = {th:.4f}. 듣는 중...')
+        self.rec = None
+        self._last_warn = None
 
         self._stop = threading.Event()
         self._th = threading.Thread(target=self._loop, daemon=True)
         self._th.start()
 
+    def _warn(self, msg):
+        if msg != self._last_warn:                # 같은 경고는 한 번만
+            self.get_logger().warn(msg)
+            self._last_warn = msg
+
+    def _open(self):
+        """마이크를 연다. 실패하면 False (3초 뒤 다시)."""
+        refresh_devices()
+        if self.mic_name:
+            dev = find_mic(self.mic_name)
+            if dev is None:
+                self._warn(f'마이크 "{self.mic_name}" 를 찾는 중... (꽂혀 있는지, 수신기 전원 확인)')
+                return False
+        else:
+            dev = None if self.mic < 0 else self.mic
+        try:
+            self.rec = Recorder(device=dev, **self.rec_args)
+            th = self.rec.calibrate()
+        except Exception as e:
+            self._warn(f'마이크 {dev} 를 열 수 없음: {e}  (mic_name 으로 이름 지정 권장)')
+            if self.rec is not None:
+                self.rec.close()
+            self.rec = None
+            return False
+        self._last_warn = None
+        self.get_logger().info(f'마이크 {dev} 연결. 시작 기준 RMS = {th:.4f}. 듣는 중...')
+        return True
+
     def _loop(self):
         while not self._stop.is_set():
-            audio = self.rec.listen(stop=self._stop.is_set)
+            if self.rec is None and not self._open():
+                time.sleep(3.0)
+                continue
+            try:
+                audio = self.rec.listen(stop=self._stop.is_set)
+            except MicLost:
+                self.get_logger().warn('마이크가 끊겼습니다. 다시 찾는 중...')
+                self.rec.close()
+                self.rec = None
+                continue
             if audio is None:
                 break
             text = self.stt(audio)
@@ -62,7 +103,8 @@ class SttNode(Node):
     def destroy_node(self):
         self._stop.set()
         self._th.join(timeout=2.0)
-        self.rec.close()
+        if self.rec is not None:
+            self.rec.close()
         super().destroy_node()
 
 

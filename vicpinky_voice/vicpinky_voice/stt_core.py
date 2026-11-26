@@ -73,6 +73,27 @@ class WakeGate:
         return None
 
 
+def refresh_devices():
+    """PortAudio 장치 목록을 새로 읽는다 (USB 마이크를 나중에 꽂았을 때)."""
+    try:
+        sd._terminate()
+        sd._initialize()
+    except Exception:
+        pass
+
+
+def find_mic(name):
+    """이름에 name 이 들어간 첫 입력 장치 번호. 없으면 None. (번호는 장치를 뺐다 꽂으면 바뀌지만 이름은 안 바뀜)"""
+    for i, d in enumerate(sd.query_devices()):
+        if d['max_input_channels'] > 0 and name.lower() in d['name'].lower():
+            return i
+    return None
+
+
+class MicLost(RuntimeError):
+    """마이크에서 소리 블록이 안 들어옴 (빠졌거나 꺼짐)."""
+
+
 class Recorder:
     """소리가 나면 녹음을 시작하고, 조용해지면 끝낸다."""
 
@@ -127,11 +148,16 @@ class Recorder:
         self._clear()
         self.preroll.clear()
         # 1) 소리가 날 때까지 기다림
+        empty = 0
         while not stop():
             try:
                 b = self.q.get(timeout=0.2)
             except queue.Empty:
+                empty += 1                      # 정상이면 30 ms 마다 블록이 온다. 2초 동안 없으면 마이크가 빠진 것
+                if empty >= 10:
+                    raise MicLost('마이크 신호 없음')
                 continue
+            empty = 0
             if self._rms(b) > self.threshold:
                 chunks = list(self.preroll) + [b]
                 break
@@ -141,7 +167,10 @@ class Recorder:
         # 2) 조용해질 때까지 녹음
         quiet = 0
         while len(chunks) < self.max_blocks and not stop():
-            b = self.q.get()
+            try:
+                b = self.q.get(timeout=2.0)
+            except queue.Empty:
+                raise MicLost('마이크 신호 없음')
             chunks.append(b)
             quiet = quiet + 1 if self._rms(b) < self.threshold else 0
             if quiet >= self.silence_blocks:
@@ -149,8 +178,11 @@ class Recorder:
         return np.concatenate(chunks)
 
     def close(self):
-        self.stream.stop()
-        self.stream.close()
+        try:
+            self.stream.stop()
+            self.stream.close()
+        except Exception:
+            pass
 
 
 def _preload_cuda_libs():
@@ -207,6 +239,7 @@ def main():
     ap = argparse.ArgumentParser(description='한국어 STT 단독 테스트')
     ap.add_argument('--list', action='store_true', help='마이크 목록 보기')
     ap.add_argument('--mic', type=int, default=None, help='마이크 번호 (--list 참고)')
+    ap.add_argument('--mic-name', default='', help='마이크 이름 일부 (예: MATA). 번호보다 우선')
     ap.add_argument('--model', default='small',
                     help='tiny / base / small / medium / large-v3-turbo')
     ap.add_argument('--device', default='cpu', help='cpu 또는 cuda (NVIDIA GPU)')
@@ -220,7 +253,10 @@ def main():
     print(f'모델 불러오는 중: {args.model} (처음 한 번은 다운로드합니다)')
     stt = Transcriber(model=args.model, device=args.device)
     gate = WakeGate() if args.wake else None
-    rec = Recorder(device=args.mic)
+    mic = find_mic(args.mic_name) if args.mic_name else args.mic
+    if args.mic_name and mic is None:
+        raise SystemExit(f'"{args.mic_name}" 가 들어간 입력 장치가 없습니다. --list 로 확인하세요')
+    rec = Recorder(device=mic)
     print(f'마이크 샘플레이트: {rec.in_sr} Hz' + ('' if rec.in_sr == SR else f' → {SR} Hz로 변환'))
     print('주변 소음 측정 중... 1초간 조용히 해 주세요')
     print(f'시작 기준 RMS = {rec.calibrate():.4f}')
