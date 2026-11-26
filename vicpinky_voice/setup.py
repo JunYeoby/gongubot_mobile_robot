@@ -22,6 +22,7 @@ setup(
             'stt_test = vicpinky_voice.stt_core:main',
             'stt_node = vicpinky_voice.stt_node:main',
             'tts_node = vicpinky_voice.tts_node:main',
+            'command_node = vicpinky_voice.command_node:main',
         ],
     },
 )

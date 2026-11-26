@@ -2,11 +2,12 @@
 
 구독  /voice/command (std_msgs/String)   ← stt_node. "받쳐줘" / "됐어" / "멈춰"
 발행  /arm/state     (std_msgs/String)   idle / moving_support / supporting / moving_done / stopped / error / offline
-      /robot/say     (std_msgs/String)   음성 명령을 못 받을 때 작업자에게 알릴 말
+      /robot/say     (std_msgs/String)   명령을 못 받을 때 작업자에게 알릴 말 (서비스·음성 둘 다)
 서비스 /arm/support, /arm/done, /arm/stop (std_srvs/Trigger)  ← 나중에 명령 해석 노드가 부를 곳
 
 파라미터
-  listen_voice (true)  /voice/command 를 직접 듣는다. 명령 해석 노드가 생기면 false 로 두고 서비스만 쓴다
+  listen_voice (false) /voice/command 를 직접 듣는다. 기본은 끔: vicpinky_voice command_node 가 서비스로 부른다
+                       (command_node 없이 팔만 음성으로 시험할 때만 true. 둘 다 켜면 명령이 두 번 들어감)
   host, port           arm_server 주소 (기본 127.0.0.1:5577)
 """
 import rclpy
@@ -32,7 +33,7 @@ class ArmBridge(Node):
         p = self.declare_parameter
         self.host = p('host', '127.0.0.1').value
         self.port = int(p('port', 5577).value)
-        listen = bool(p('listen_voice', True).value)
+        listen = bool(p('listen_voice', False).value)
 
         self.pub = self.create_publisher(String, '/arm/state', 10)
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
@@ -48,6 +49,8 @@ class ArmBridge(Node):
         r = send(cmd, self.host, self.port)
         log = self.get_logger().info if r['ok'] else self.get_logger().warn
         log(f'{cmd} → {"OK" if r["ok"] else "거절"} [{r["state"]}] {r["msg"]}')
+        if not r['ok']:
+            self.pub_say.publish(String(data=SAY.get(r['state'], '지금은 할 수 없어요.')))
         return r
 
     def _srv(self, cmd):
@@ -61,9 +64,7 @@ class ArmBridge(Node):
         cmd = to_arm_cmd(msg.data)
         if cmd:
             self.get_logger().info(f'음성 "{msg.data}" → {cmd}')
-            r = self.call(cmd)
-            if not r['ok']:
-                self.pub_say.publish(String(data=SAY.get(r['state'], '지금은 할 수 없어요.')))
+            self.call(cmd)
 
     def poll(self):
         state = send('status', self.host, self.port, timeout=0.3)['state']

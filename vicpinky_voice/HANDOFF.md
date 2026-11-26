@@ -70,13 +70,15 @@ source install/setup.bash
 | `stt_core.py` | ROS 없는 핵심. `Recorder`(마이크 녹음, 소리 크기로 문장 시작·끝 판단), `Transcriber`(faster-whisper), `split_wake`/`WakeGate`(호출어), `main()` = `stt_test` 단독 테스트 |
 | `stt_node.py` | ROS 2 노드. 녹음·변환은 별도 스레드, 결과를 토픽으로 |
 | `launch/stt.launch.xml` | 노드 실행. 기본 GPU + large-v3-turbo |
+| `command_rules.py`, `command_node.py` | `/voice/command` 해석 (규칙): 받쳐줘·됐어·이리 와·멈춰·○○로 가 → 각 서비스 호출 + `/robot/say`로 대답 (2026-11-26) |
+| `launch/voice.launch.xml` | stt + tts + command 한 번에 |
 | `tts_node.py`, `launch/tts.launch.xml` | `/robot/say` → 스피커. edge-tts(캐시 `~/.cache/vicpinky_tts`), 실패 시 espeak-ng (2026-11-26 추가, 실제 소리 확인 전) |
 
 동작 세부
 - 녹음: 시작 1초 동안 주변 소음 측정 → 그 3배(`start_ratio`)보다 크면 녹음 시작, 0.8초 조용하면 끝, 최대 8초. 시작 전 0.3초도 같이 붙임
 - 마이크가 16 kHz를 못 열면 기본 샘플레이트(48 kHz)로 열고 `np.interp`로 16 kHz 변환
 - Whisper: `language='ko'`, `beam_size=1`, `vad_filter=True`, `initial_prompt=DEFAULT_PROMPT`
-- `DEFAULT_PROMPT = '핑키야, A구역으로 가. B구역으로 가. 대기 위치로 가. 충전하러 가. 멈춰. 받쳐줘. 됐어.'` — 인식 힌트
+- `DEFAULT_PROMPT = '핑키야, 이리 와. A구역으로 가. B구역으로 가. 대기 위치로 가. 충전하러 가. 멈춰. 받쳐줘. 됐어.'` — 인식 힌트
 - 조용할 때 지어내는 문장("시청해주셔서 감사합니다" 등)은 버림 (`HALLUCINATIONS`)
 - 호출어 `WAKE_WORDS = 핑키야, 핑키, 핑끼야, 핑기야, 핑키아, 빙키야, 핑크야` (Whisper 오인식 포함)
   - "핑키야, A구역으로 가" → `A구역으로 가`
@@ -118,8 +120,8 @@ ros2 topic echo /voice/command
    따라오기 켠 상태에서 /arm/support → "팔 작업을 시작해서 멈출게요." 후 OFF, 다시 /follow/enable → success=False + "작업 중이에요…"
 1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)
 2. **장소 등록**: 로봇을 세워 두고 현재 위치(`/amcl_pose` 등)를 이름("A구역")으로 저장하는 도구. 저장된 장소 이름을 **Whisper `prompt`에 자동으로 넣기** (힌트에 없는 단어 인식이 약했던 문제 해결용)
-3. **명령 해석 노드**: `/voice/command` → (5090 LLM 또는 규칙) → 등록된 장소인지 확인 → Nav2 `NavigateToPose`. 모르는 장소면 무시하거나 되묻기
-4. **"핑키야, 이리 와" 연결**: 명령 해석 노드가 `/person/select`(std_srvs/Trigger, vicpinky_perception) 호출 → 손 든 사람 대상 지정 → `vicpinky_follow`의 `/follow/enable` 켜기
+3. **명령 해석 노드**: 규칙 기반 `command_node` 만듦 (2026-11-26, 실제 음성으로는 아직 확인 전). 남은 것: "○○로 가" → 등록된 장소인지 확인 → Nav2 `NavigateToPose` (지금은 "지도가 없어요"만 말함). 나중에 5090 LLM으로 해석 교체 (출력 형식 같게)
+4. ~~"핑키야, 이리 와" 연결~~ → command_node 가 `/person/select` → `/follow/enable true` 부름. 실제 확인 필요
 5. 5090 서버에 LLM(Ollama 등)이 있는지 확인 (`ssh gpu5090`, 사용자 말로는 다른 팀원이 venv를 만들어 뒀다고 함)
 
 ## 9. 참고: 다른 패키지 상태 (요약)
@@ -128,7 +130,7 @@ ros2 topic echo /voice/command
   - LeRobot 팔 명령은 `lerobot-teleoperate`와 같은 `--robot.type=omx_follower --robot.port=/dev/omx_follower --robot.id=omx_follower_arm`. 값 단위 팔 -100~100(1 ≈ 1.8°), 그리퍼 0~100
   - 경로 파일 `~/tray_seq.json`, 도구 `tray_teach.py` (teach / play / retake / add / del / slow / nudge / off, `teach --keep N`)
   - Ctrl+C·재생 종료 = 팔 힘 OFF (사용자 요청). 단 arm_server 는 받쳐줘 뒤 힘을 유지하고, 됐어로 home 에 온 뒤에만 힘을 뺀다
-  - `/voice/command`에서 받쳐줘·됐어·멈춰를 직접 들음(`listen_voice`). 명령 해석 노드가 생기면 `listen_voice:=false`로 두고 `/arm/support`·`/arm/done`·`/arm/stop` 서비스를 부르게 바꾼다
+  - 음성은 `command_node`가 해석해서 `/arm/support`·`/arm/done`·`/arm/stop` 서비스로 부름. arm_bridge 의 `listen_voice`는 기본 false (둘 다 켜면 명령이 두 번 들어감)
   - **실제 로봇으로 확인 완료, 받쳐줘 모듈은 끝** (2026-11-26)
   - 받쳐줘의 역할 정의 (사용자): 작업자 옆에 서서 공구를 받아 주는 **보조(서브)** 역할. 트레이를 든 채 이동하는 경우는 없음
     (따라다니기·다른 구역 이동 없음. 이동할 땐 "됐어"로 돌려놓고, 공구는 핑키 위 공구함에 둠)

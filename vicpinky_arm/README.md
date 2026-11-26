@@ -4,7 +4,7 @@ OMX 팔로워로 받침 트레이를 거치대에서 떼어 작업자에게 내�
 동작은 리더 팔로 찍은 웨이포인트를 그대로 재생한다 (IK·모방학습 없음).
 
 ```
-"핑키야, 받쳐줘" → stt_node → /voice/command → arm_bridge ─(소켓 127.0.0.1:5577)→ arm_server → OMX
+"핑키야, 받쳐줘" → stt_node → /voice/command → command_node → /arm/support → arm_bridge ─(소켓 127.0.0.1:5577)→ arm_server → OMX
 ```
 
 ## 왜 프로세스가 둘인가
@@ -18,7 +18,7 @@ OMX 팔로워로 받침 트레이를 거치대에서 떼어 작업자에게 내�
 |---|---|---|
 | `scripts/tray_teach.py` | `~/venv/il` | 웨이포인트 저장·수정·재생 도구. 저장 파일 `~/tray_seq.json` |
 | `scripts/arm_server.py` | `~/venv/il` | 팔 동작 서버. 경로 하나를 `--support-end` 번호에서 둘로 나눔 |
-| `vicpinky_arm/arm_bridge.py` | ROS (`~/venvs/mobile_robot`) | `/voice/command` → 팔 명령, `/arm/state`, `/arm/support`·`/arm/done`·`/arm/stop` 서비스 |
+| `vicpinky_arm/arm_bridge.py` | ROS (`~/venvs/mobile_robot`) | `/arm/support`·`/arm/done`·`/arm/stop` 서비스, `/arm/state`, 거절 이유 `/robot/say`. `listen_voice:=true`면 `/voice/command`를 직접 들음(기본 끔, command_node와 같이 켜면 두 번 들어감) |
 | `vicpinky_arm/arm_client.py` | 둘 다 | 소켓 클라이언트, 음성 문장 → 명령 규칙 |
 
 ## 상태
@@ -49,8 +49,8 @@ source /opt/ros/jazzy/setup.bash
 source ~/vicpinky_ws/install/setup.bash
 ros2 launch vicpinky_arm arm_bridge.launch.xml
 
-# [노트북] 터미널 3: 음성
-ros2 launch vicpinky_voice stt.launch.xml mic_device:=10
+# [노트북] 터미널 3: 음성 (듣기 + 해석 + 말하기)
+ros2 launch vicpinky_voice voice.launch.xml mic_device:=10
 ```
 음성 없이 시험: `ros2 service call /arm/support std_srvs/srv/Trigger`, `/arm/done`, `/arm/stop`
 

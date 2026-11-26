@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <launch>
-  <arg name="listen_voice" default="true"/>
+  <!-- 기본 false: 음성은 vicpinky_voice command_node 가 해석해서 서비스로 부름 -->
+  <arg name="listen_voice" default="false"/>
   <arg name="port" default="5577"/>
 
   <node pkg="vicpinky_arm" exec="arm_bridge" name="arm_bridge" output="screen">

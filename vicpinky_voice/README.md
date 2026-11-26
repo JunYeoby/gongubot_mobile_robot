@@ -81,3 +81,25 @@ ros2 topic pub --once /robot/say std_msgs/msg/String "{data: '안녕하세요, �
 - edge-tts로 한 번 만든 문장은 `~/.cache/vicpinky_tts`에 저장돼서, 다음부터는 인터넷 없이 바로 나옵니다
 - edge-tts가 실패하면(인터넷 끊김 등) 자동으로 espeak-ng로 읽습니다
 - 목소리 바꾸기: `voice:=ko-KR-InJoonNeural` (남성)
+
+## 6. 명령 해석 노드 (`command_node`)
+`/voice/command`("핑키야" 뒤의 말)를 해석해서 기능을 부르고, 결과를 `/robot/say`로 말합니다. 규칙은 `command_rules.py` (나중에 LLM으로 바꿔도 출력 형식 `{"action", "target"}`은 같게).
+
+| 말 | 동작 |
+|---|---|
+| 받쳐줘 | `/arm/support` → "네, 트레이 받쳐 드릴게요." |
+| 됐어 | `/arm/done` → "네, 트레이 정리할게요." |
+| 이리 와 | `/person/select` → `/follow/enable true` → "네, 손 들어 주신 분께 갈게요." |
+| 멈춰 | `/follow/enable false` + `/arm/stop` → "멈출게요." |
+| ○○으로 가 | 아직 맵이 없어서 "갈 수 없어요"만 (Nav2 연결 자리) |
+| 그 밖 | "잘 못 알아들었어요." |
+
+거절(팔 작업 중 등)은 각 노드가 직접 이유를 말합니다.
+
+```bash
+# [노트북] 음성 전체 한 번에: 듣기 + 해석 + 말하기
+ros2 launch vicpinky_voice voice.launch.xml mic_device:=10
+# 마이크 없이 시험
+ros2 run vicpinky_voice command_node
+ros2 topic pub --once /voice/command std_msgs/msg/String "{data: '이리 와'}"
+```

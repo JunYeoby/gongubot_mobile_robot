@@ -1,0 +1,46 @@
+"""음성 명령 문장 → 의도(dict). ROS 없음, 단위 테스트 가능.
+
+나중에 5090 서버 LLM 을 붙여도 출력 형식은 같게 둔다:
+  {"action": "support" | "done" | "stop" | "come" | "go" | "unknown", "target": "A구역" (go 일 때만)}
+"""
+import re
+
+STOP_WORDS = ('멈춰', '멈처', '멈춰요', '스톱', '스탑', '정지', '그만')
+SUPPORT_WORDS = ('받쳐줘', '받쳐', '바쳐줘', '받혀줘', '받처줘', '바처줘', '트레이줘')
+DONE_WORDS = ('됐어', '됬어', '됐다', '됐어요', '돼써', '됐음', '다했어', '끝났어', '끝났다')
+COME_WORDS = ('이리와', '이리오', '일로와', '이리로와', '여기로와', '여기와', '이쪽으로와', '와줘', '와주세요', '오세요')
+
+# Whisper 가 알파벳을 한글로 쓰는 경우 (에이구역 → A구역)
+LETTERS = {'에이': 'A', '비': 'B', '씨': 'C', '시': 'C', '디': 'D'}
+
+
+def norm(text):
+    return re.sub(r'[\s\.,!?~·]', '', text)
+
+
+def fix_place(name):
+    m = re.match(r'^(에이|비|씨|시|디)(구역)$', name)
+    if m:
+        return LETTERS[m.group(1)] + m.group(2)
+    return name.upper() if re.fullmatch(r'[a-z]구역', name) else name
+
+
+def parse(text):
+    t = norm(text)
+    if not t:
+        return {'action': 'unknown'}
+    if any(w in t for w in STOP_WORDS):            # 멈춰가 섞여 있으면 무조건 멈춤 우선
+        return {'action': 'stop'}
+    if any(w in t for w in SUPPORT_WORDS):
+        return {'action': 'support'}
+    if any(w in t for w in DONE_WORDS):
+        return {'action': 'done'}
+    if any(w in t for w in COME_WORDS):
+        return {'action': 'come'}
+    m = re.match(r'^(.+?)(으로|로)(가|가줘|가요|가자|이동해|이동)$', t)
+    if m:
+        return {'action': 'go', 'target': fix_place(m.group(1))}
+    m = re.match(r'^(.+?)하러(가|가줘|가요|가자)$', t)    # "충전하러 가"
+    if m:
+        return {'action': 'go', 'target': m.group(1)}
+    return {'action': 'unknown'}
