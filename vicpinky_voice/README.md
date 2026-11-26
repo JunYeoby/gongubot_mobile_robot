@@ -66,3 +66,18 @@ ros2 topic echo /voice/command   # 다른 터미널에서 확인
 | silence_sec | 0.8 | 이만큼 조용하면 문장 끝 |
 | max_sec | 8.0 | 한 문장 최대 길이 |
 | prompt | (이동 명령 예시) | 인식 힌트 문장 |
+
+## 5. 말하기 (TTS) 노드
+`/robot/say`(std_msgs/String)로 들어온 문장을 노트북 스피커로 읽습니다. 예: 팔 작업 중에 "이리 와" → "작업 중이에요 …"
+```bash
+# [노트북] 처음 한 번 설치
+sudo apt install mpg123 espeak-ng
+source ~/venvs/mobile_robot/bin/activate && pip install edge-tts
+
+ros2 launch vicpinky_voice tts.launch.xml                  # 기본: edge-tts (자연스러운 음성, 인터넷 필요)
+ros2 launch vicpinky_voice tts.launch.xml engine:=espeak   # 인터넷 없을 때 (기계음)
+ros2 topic pub --once /robot/say std_msgs/msg/String "{data: '안녕하세요, 핑키예요.'}"   # 시험
+```
+- edge-tts로 한 번 만든 문장은 `~/.cache/vicpinky_tts`에 저장돼서, 다음부터는 인터넷 없이 바로 나옵니다
+- edge-tts가 실패하면(인터넷 끊김 등) 자동으로 espeak-ng로 읽습니다
+- 목소리 바꾸기: `voice:=ko-KR-InJoonNeural` (남성)

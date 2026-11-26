@@ -4,3 +4,4 @@ sounddevice
 brotli>=1.2
 zstandard
 numpy<2
+edge-tts

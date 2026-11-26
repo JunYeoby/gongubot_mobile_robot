@@ -21,6 +21,7 @@ setup(
         'console_scripts': [
             'stt_test = vicpinky_voice.stt_core:main',
             'stt_node = vicpinky_voice.stt_node:main',
+            'tts_node = vicpinky_voice.tts_node:main',
         ],
     },
 )

@@ -70,6 +70,7 @@ source install/setup.bash
 | `stt_core.py` | ROS 없는 핵심. `Recorder`(마이크 녹음, 소리 크기로 문장 시작·끝 판단), `Transcriber`(faster-whisper), `split_wake`/`WakeGate`(호출어), `main()` = `stt_test` 단독 테스트 |
 | `stt_node.py` | ROS 2 노드. 녹음·변환은 별도 스레드, 결과를 토픽으로 |
 | `launch/stt.launch.xml` | 노드 실행. 기본 GPU + large-v3-turbo |
+| `tts_node.py`, `launch/tts.launch.xml` | `/robot/say` → 스피커. edge-tts(캐시 `~/.cache/vicpinky_tts`), 실패 시 espeak-ng (2026-11-26 추가, 실제 소리 확인 전) |
 
 동작 세부
 - 녹음: 시작 1초 동안 주변 소음 측정 → 그 3배(`start_ratio`)보다 크면 녹음 시작, 0.8초 조용하면 끝, 최대 8초. 시작 전 0.3초도 같이 붙임
@@ -132,7 +133,7 @@ ros2 topic echo /voice/command
   - 받쳐줘의 역할 정의 (사용자): 작업자 옆에 서서 공구를 받아 주는 **보조(서브)** 역할. 트레이를 든 채 이동하는 경우는 없음
     (따라다니기·다른 구역 이동 없음. 이동할 땐 "됐어"로 돌려놓고, 공구는 핑키 위 공구함에 둠)
   - 그래서 안전장치만 넣음: 팔이 작업 중이면 approach_node가 안 움직이고, "이리 와"(=/follow/enable) 요청이 오면 거절 + `/robot/say`로 "작업 중" 알림.
-    arm_bridge도 음성 명령을 거절할 때 `/robot/say`로 이유를 알림. **`/robot/say`를 읽어 줄 스피커(TTS) 노드는 아직 없음**
+    arm_bridge도 음성 명령을 거절할 때 `/robot/say`로 이유를 알림. `/robot/say`는 `vicpinky_voice` `tts_node`가 스피커로 읽음
   - 결정: 팔 모터 장시간 유지 온도 문제는 시연에서 무시 (사용자 결정). 거치대는 상판 자석만으로는 밀려서 테이프로 고정
   - 겪은 일: 13번 모터(elbow) "Missing motor IDs" → 과부하 보호로 꺼진 것으로 보고 12V 전원 재투입 안내. 받침 트레이는 한 번에 뽑으면 브릿지가 실처럼 처져서 본체+아래 프레임 2조각으로 나눠 순간접착제로 붙임
 - `vicpinky_perception`: YOLO11n-pose + ByteTrack. 점수 = (어깨 높이 − 손목 높이) / 어깨 너비, 0.3 초과가 1초 중 70% 이상이면 확정. `/person/target`(PersonTarget) 발행, `/person/select`·`/person/reset` 서비스. 책상 테스트 완료
