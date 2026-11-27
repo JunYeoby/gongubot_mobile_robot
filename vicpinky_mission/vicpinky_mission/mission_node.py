@@ -159,6 +159,7 @@ class MissionNode(Node):
                                        + (f' 그리퍼 온도 {tmp}°C' if tmp is not None else ''))
                 if tmp is not None and tmp >= 55:
                     self.log(f'그리퍼 모터가 뜨거움 {tmp}°C (한계 70°C)')
+                t_log = time.time()
             tmp = s.get('grip_temp')
             if tmp is not None and tmp >= self.hot_temp:
                 self.log(f'그리퍼 {tmp}°C ≥ {self.hot_temp}°C → 되돌려 넣기')
@@ -170,7 +171,6 @@ class MissionNode(Node):
                     return 'slip'
             else:
                 slip_since = None
-                t_log = time.time()
             if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()
                 if time.time() - over_since >= self.pull_hold:
