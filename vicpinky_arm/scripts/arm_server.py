@@ -73,6 +73,7 @@ class Arm:
         self.state = 'offline'
         self.msg = ''
         self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
+        self.wrap_msg = ''
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
         print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
@@ -139,6 +140,12 @@ class Arm:
     def move(self, target, vel):
         """tray_teach.move 와 같고, stop 이 오면 중간에 멈춘다. 멈췄으면 False."""
         cur = tt.now(self.r)
+        bad = tt.wrap_risk(cur, target)
+        if bad:                                     # 경계를 넘어 한 바퀴 돌 위험 → 움직이지 않고 멈춤
+            print('[arm] 이동 거부 (한 바퀴 돌 위험): ' + ' / '.join(bad))
+            self.wrap_msg = '관절이 경계를 넘어가 있음: 손으로 돌려 놓아야 함'
+            self.hold_here()
+            return False
         d = max(abs(target[m] - cur[m]) for m in tt.ARM)
         sec = max(0.6, d / vel) / self.speed
         n = max(1, int(sec * tt.HZ))
@@ -156,8 +163,9 @@ class Arm:
         try:
             self.torque(True)
             for i, (q, slow) in enumerate(path, 1):
+                self.wrap_msg = ''
                 if not self.move(q, tt.VEL_FINE if slow else tt.VEL_NORMAL):
-                    self.set('stopped', f'{moving} {i}/{len(path)} 에서 멈춤')
+                    self.set('stopped', self.wrap_msg or f'{moving} {i}/{len(path)} 에서 멈춤')
                     return
             if after == 'idle' and self.release_at_home:
                 self.torque(False)

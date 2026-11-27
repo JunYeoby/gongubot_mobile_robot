@@ -140,6 +140,9 @@ ros2 topic echo /voice/command
 - command_rules: `fetch` (드라이버→driver, 스패너/렌치→wrench). command_node: fetch → `/mission/request`, 임무 대기 중 "됐어" → confirm, 멈춰 → stop_lock + 임무 cancel
 - **사용자가 할 일**: `tray_teach.py teach pick_driver / give / release / pick_wrench` 로 경로 배우기 (방법은 vicpinky_mission/README.md), 그다음 `robot` 으로 "핑키야, 드라이버 가져와줘"
 - 모방학습은 나중에 `pick_<tool>` 자리를 정책 실행으로 바꾸는 방식 (상태 머신 그대로)
+- **사고 (2026-11-27)**: grip_probe `--pose give_test` 실행 중 팔이 크게 돌아 전선이 감길 뻔함. 원인: 건넴 자세의 shoulder_pan 이 ±100(=±180°) 경계 근처라, 힘이 빠진(off) 사이 경계를 넘어가 값이 부호가 뒤집혔고, 거기서 원래 자세로 보내자 모터가 반대로 거의 한 바퀴 돎.
+  → `tray_teach.wrap_risk` 로 **모든 팔 이동(tray_teach·grip_probe·arm_server) 전에 검사**: 지금·목표 부호가 반대이고 둘 다 70 넘음, 또는 한 번에 120 넘게 돎 → 이동 거부. 저장할 때 85 넘는 관절은 경고.
+  **근본 해결은 남음**: 받쳐줘 hold(pan 99)·건넴 자세가 원래 경계 근처. 자세를 안쪽(±85 이내)으로 다시 잡거나, shoulder_pan 캘리브레이션을 90° 옮기기(모방학습 녹화 전에)
 - **다가가기 부드럽게** (`vicpinky_follow/smooth.py`): 사용자 피드백 "이리 와 할 때 뚝뚝 끊겨서 옴, 좌우로 살짝 움직이면 부드러움이 없음" → 필터·데드밴드·연속 감속·잠깐 놓침 유지·히스테리시스·가속도 제한, 20 Hz. 시뮬레이션에서 멈췄다 가기 38회 → 0회. 실제 로봇 확인 전 (파라미터는 vicpinky_follow/README.md)
 
 0. ~~받쳐줘/됐어 실제 확인~~ → **완료 (2026-11-26, 사용자: 성공률 매우 높음).** 안전장치(팔 작업 중 주행 금지)도 실제로 확인함:

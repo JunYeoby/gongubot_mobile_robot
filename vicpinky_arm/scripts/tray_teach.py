@@ -95,8 +95,36 @@ def now(r):
     return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
 
 
+# ±100 = ±180°. 관절이 이 경계를 넘어가 있으면(힘 빠진 사이 손으로 밀리거나 처져서) 값이 +100 ↔ -100 으로 뒤집히고,
+# 거기서 원래 자세로 가라고 하면 모터는 반대 방향으로 거의 한 바퀴를 돈다 → 전선이 감김 (2026-11-27 실제로 겪음)
+EDGE = 85.0          # 이보다 바깥에 저장하면 경고
+FLIP = 70.0          # 지금 값과 목표가 부호가 반대이고 둘 다 이보다 크면 '경계를 넘은 것'으로 봄
+MAX_JUMP = 120.0     # 한 번에 이보다 크게(약 216°) 돌아야 하면 무조건 거부
+
+
+def wrap_risk(cur, target):
+    """경계를 넘어 한 바퀴 돌 위험이 있는 관절 목록. 비어 있으면 안전."""
+    bad = []
+    for m in ARM:
+        c, t = cur[m], target[m]
+        if abs(t - c) > MAX_JUMP or (c * t < 0 and min(abs(c), abs(t)) > FLIP):
+            bad.append(f'{m} 지금 {c:+.0f} → 목표 {t:+.0f}')
+    return bad
+
+
+def warn_edge(q):
+    near = [f'{m}={q[m]:+.0f}' for m in ARM if abs(q[m]) > EDGE]
+    if near:
+        print(f'  ⚠ 경계(±100=±180°) 가까움: {", ".join(near)}. 힘이 빠지면 경계를 넘어가 다음 이동 때 한 바퀴 돌 수 있음.'
+              f' 가능하면 안쪽 자세로 다시 저장하세요.')
+
+
 def move(r, target, vel, speed):
     cur = now(r)
+    bad = wrap_risk(cur, target)
+    if bad:
+        raise SystemExit('이동 거부: 관절이 경계를 넘어 한 바퀴 돌 위험 → ' + ' / '.join(bad) +
+                         '\n팔 힘을 뺀 상태(off)에서 손으로 그 관절을 목표 쪽으로 돌려 놓은 뒤 다시 실행하세요.')
     d = max(abs(target[m] - cur[m]) for m in ARM)
     sec = max(0.6, d / vel) / speed
     n = max(1, int(sec * HZ))
@@ -136,6 +164,7 @@ def teach(a, d):
                 print(f'  취소 → {len(pts)}개')
                 continue
             pts.append({'q': now(r), 'slow': k == 's'})
+            warn_edge(pts[-1]['q'])
             print(f'  {len(pts)}번 저장{" (천천히)" if k == "s" else ""}: {pts[-1]["q"]}')
     except KeyboardInterrupt:
         print('\nCtrl+C')
@@ -168,6 +197,7 @@ def capture(a, msg):
                 continue
             if k != 'q':
                 got = {'q': now(r), 'slow': k == 's'}
+                warn_edge(got['q'])
             break
     except KeyboardInterrupt:
         print('\nCtrl+C')
