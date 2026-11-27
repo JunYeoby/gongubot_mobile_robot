@@ -188,10 +188,14 @@ class Arm:
             prev = {'gripper': g} if g is not None else None
             for i, (q, slow) in enumerate(path, 1):
                 self.wrap_msg = ''
-                if not self.move(q, tt.VEL_FINE if slow else tt.VEL_NORMAL):
+                gs = tt.grip_step(prev, q)
+                if not self.move(gs[0] if gs else q, tt.VEL_FINE if slow else tt.VEL_NORMAL):
                     self.set('stopped', self.wrap_msg or f'{moving} {i}/{len(path)} 에서 멈춤')
                     return
-                if tt.grip_change(prev, q):         # 다 쥐거나(열거나) 나서 다음 점으로 (속도 배율과 무관)
+                if gs:                              # 팔이 그 자리에 다 선 뒤 쥐기/열기 → 1초 기다림 (속도 배율과 무관)
+                    tt.settle(self.r, gs[0], stop=self.stop_evt.is_set)
+                    self.r.send_action({f'{m}.pos': v for m, v in q.items()})
+                    self.grip_cmd = q['gripper']
                     time.sleep(tt.GRIP_SETTLE)
                 prev = q
             if after == 'idle' and self.release_at_home:

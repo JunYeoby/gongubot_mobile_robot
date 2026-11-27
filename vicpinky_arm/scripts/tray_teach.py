@@ -190,6 +190,27 @@ def grip_change(prev, q):
     return prev is not None and firm(prev) != firm(q)
 
 
+def settle(r, target, tol=1.0, timeout=1.5, stop=lambda: False):
+    """target 을 계속 보내며 팔 관절이 tol 안으로 들어올 때까지 기다림 (빨리 움직이면 팔이 목표보다 늦게 도착한다)."""
+    t_end = time.time() + timeout
+    while time.time() < t_end and not stop():
+        r.send_action({f'{m}.pos': v for m, v in target.items()})
+        cur = now(r)
+        if max(abs(cur[m] - target[m]) for m in ARM) < tol:
+            return
+        time.sleep(1.0 / HZ)
+
+
+def grip_step(prev, q):
+    """쥐기/열기가 바뀌는 점: (그리퍼는 그대로 둔 채 갈 자세, 그다음 그리퍼만 바꾼 자세). 아니면 None.
+    먼저 팔을 정확히 그 자리에 세운 뒤 쥐어야 손잡이를 제대로 감싼다."""
+    if not grip_change(prev, q):
+        return None
+    before = dict(q)
+    before['gripper'] = prev['gripper']
+    return before, q
+
+
 def blend(cur, target, s):
     """cur → target 사이 s(0~1) 자세. 꽉 쥐기 목표면 그리퍼는 보간하지 않고 처음부터 GRIP_FIRM.
     (보간하면 출발 순간 목표가 '지금 위치' = 공구에 막힌 위치라 힘이 거의 0 → 움직이며 살짝 풀림)"""
@@ -393,9 +414,14 @@ def main():
                     if a.step:
                         input(f'[{name} {i}/{len(p)}] Enter (멈추려면 Ctrl+C) ')
                     print(f'→ {name} {i}/{len(p)}{" 천천히" if slow else ""}')
-                    move(r, q, VEL_FINE if slow else VEL_NORMAL, a.speed)
-                    if grip_change(prev, q):
+                    gs = grip_step(prev, q)
+                    if gs:                             # 팔부터 그 자리에 정확히 세우고 → 쥐기/열기 → 1초 기다림
+                        move(r, gs[0], VEL_FINE if slow else VEL_NORMAL, a.speed)
+                        settle(r, gs[0])
+                        r.send_action({f'{m}.pos': v for m, v in q.items()})
                         time.sleep(GRIP_SETTLE)
+                    else:
+                        move(r, q, VEL_FINE if slow else VEL_NORMAL, a.speed)
                     prev = q
                 print(f'{name} 완료')
     except KeyboardInterrupt:
