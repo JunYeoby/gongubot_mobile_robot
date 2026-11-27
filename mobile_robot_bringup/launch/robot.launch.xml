@@ -19,8 +19,8 @@
   <!-- 가져와줘 (임무 노드) -->
   <arg name="take_timeout" default="30.0"/>
   <arg name="turn_deg" default="0.0"/>
-  <arg name="grasp_min" default="49.0"/>
-  <arg name="pull_delta" default="0.6"/>
+  <arg name="grasp_min" default="48.2"/>
+  <arg name="pull_delta" default="0.8"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
   <arg name="follow" default="false"/>
   <arg name="dry_run" default="true"/>

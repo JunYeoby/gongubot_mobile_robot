@@ -147,7 +147,7 @@ class Arm:
             if self.r is None or self.busy():
                 return {}
             q = tt.now(self.r)
-        out = {'grip_pos': q['gripper']}
+        out = {'grip_pos': q['gripper'], 'q': {m: q[m] for m in tt.ARM}}   # q: 관절 자세 그대로 (당김 = 자세가 움직인 양)
         if self.hold_q is not None:
             out['arm_dev'] = round(max(abs(q[m] - self.hold_q[m]) for m in tt.ARM), 2)
         return out
@@ -303,7 +303,7 @@ def main():
     socketserver.ThreadingTCPServer.allow_reuse_address = True
     srv = socketserver.ThreadingTCPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
-    print(f'[arm] 대기 중 {a.host}:{a.port}  (Ctrl+C = 멈추고 팔 힘 OFF)')
+    print(f'[arm] 대기 중 {a.host}:{a.port}  (Ctrl+C = 멈춤. home 이면 팔 힘 OFF, 아니면 그 자리에서 유지)')
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
