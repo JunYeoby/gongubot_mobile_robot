@@ -182,6 +182,14 @@ def firm(q):
     return q['gripper'] <= GRIP_FIRM + 0.5
 
 
+GRIP_SETTLE = 1.0    # 쥐기/열기가 바뀌는 점에서 그리퍼가 다 닫히거나(열리거나) 기다리는 시간(초). 안 기다리면 덜 쥔 채 들어올림
+
+
+def grip_change(prev, q):
+    """prev → q 에서 쥐기 상태가 바뀌면 True (그 점에 도착한 뒤 GRIP_SETTLE 만큼 기다린다)."""
+    return prev is not None and firm(prev) != firm(q)
+
+
 def blend(cur, target, s):
     """cur → target 사이 s(0~1) 자세. 꽉 쥐기 목표면 그리퍼는 보간하지 않고 처음부터 GRIP_FIRM.
     (보간하면 출발 순간 목표가 '지금 위치' = 공구에 막힌 위치라 힘이 거의 0 → 움직이며 살짝 풀림)"""
@@ -377,6 +385,7 @@ def main():
             save(d)
             print('수정+저장:', name, i + 1, d[name][i]['q'])
         elif a.cmd == 'play':
+            prev = None                                # 앞 경로의 마지막 자세 (쥔 채 넘어왔는지)
             for k, (name, p) in enumerate(zip(a.args, paths)):
                 if k > 0:
                     input(f'[{name}] 시작하려면 Enter ')
@@ -385,6 +394,9 @@ def main():
                         input(f'[{name} {i}/{len(p)}] Enter (멈추려면 Ctrl+C) ')
                     print(f'→ {name} {i}/{len(p)}{" 천천히" if slow else ""}')
                     move(r, q, VEL_FINE if slow else VEL_NORMAL, a.speed)
+                    if grip_change(prev, q):
+                        time.sleep(GRIP_SETTLE)
+                    prev = q
                 print(f'{name} 완료')
     except KeyboardInterrupt:
         print('\nCtrl+C → 정지')

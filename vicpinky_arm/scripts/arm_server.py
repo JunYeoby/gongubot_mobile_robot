@@ -78,6 +78,7 @@ class Arm:
         self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
         self.wrap_msg = ''
         self.hold_q = None            # 마지막으로 도착한 목표 자세 (팔 밀림 기준)
+        self.grip_cmd = None          # 마지막으로 보낸 그리퍼 목표 (10 = 꽉 쥐는 중)
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
         print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
@@ -132,6 +133,9 @@ class Arm:
         if on:
             # 목표 위치를 지금 자세로 먼저 써 둔다. 안 그러면 힘이 들어가는 순간 예전 목표로 튄다.
             cur = tt.now(self.r)
+            g = getattr(self, 'grip_cmd', None)
+            if g is not None and g <= tt.GRIP_FIRM + 0.5:
+                cur['gripper'] = g                     # 공구를 쥔 채면 그 순간에도 꽉
             self.r.send_action({f'{m}.pos': v for m, v in cur.items()})
             self.r.bus.enable_torque()
         else:
@@ -180,11 +184,16 @@ class Arm:
     def run(self, path, moving, after):
         try:
             self.torque(True)
+            g = getattr(self, 'grip_cmd', None)     # 마지막으로 보낸 그리퍼 목표 (쥔 채 시작하는 release 도 열 때 기다리게)
+            prev = {'gripper': g} if g is not None else None
             for i, (q, slow) in enumerate(path, 1):
                 self.wrap_msg = ''
                 if not self.move(q, tt.VEL_FINE if slow else tt.VEL_NORMAL):
                     self.set('stopped', self.wrap_msg or f'{moving} {i}/{len(path)} 에서 멈춤')
                     return
+                if tt.grip_change(prev, q):         # 다 쥐거나(열거나) 나서 다음 점으로 (속도 배율과 무관)
+                    time.sleep(tt.GRIP_SETTLE)
+                prev = q
             if after == 'idle' and self.release_at_home:
                 self.torque(False)
             self.hold_q = path[-1][0] if path else None

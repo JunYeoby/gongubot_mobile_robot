@@ -15,7 +15,8 @@
   turn_deg (0.0)       공구를 집은 뒤 로봇을 제자리에서 돌릴 각도. 0 이면 안 돎 (팔이 뒤로 돌아 내미는 경로면 필요 없음)
   grasp_min (49.0)     집은 뒤 그리퍼 위치가 이보다 작으면 빈손 → 한 번 다시 집기 (측정: 빈손 47.5, 드라이버 50.5)
   use_pull (true)      내민 뒤 사람이 당기면 "됐어" 없이 놓기
-  pull_delta (1.0)     내민 직후보다 팔 밀림이 이만큼 커지면 당김 (측정: 손만 댐 +0.3, 당김 +1.6)
+  pull_delta (0.6)     내민 직후보다 팔 밀림이 이만큼 커지면 당김 (측정: 손만 댐 +0.3, 당김 +1.6. 1.0 은 실제로 못 잡음)
+  grip_delta (1.0)     또는 그리퍼가 이만큼 벌어지면 당김 (꽉 쥔 공구를 빼면 집게가 밀려 벌어짐)
   pull_hold (0.25)     그 상태가 이 시간 넘게 이어져야 당김으로 봄 [s]
 """
 import json
@@ -48,7 +49,8 @@ class MissionNode(Node):
         self.port = int(p('arm_port', 5577).value)
         self.grasp_min = p('grasp_min', 49.0).value
         self.use_pull = p('use_pull', True).value
-        self.pull_delta = p('pull_delta', 1.0).value
+        self.pull_delta = p('pull_delta', 0.6).value
+        self.grip_delta = p('grip_delta', 1.0).value      # 당겨서 그리퍼가 벌어지는 양으로도 감지
         self.pull_hold = p('pull_hold', 0.25).value
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -115,27 +117,43 @@ class MissionNode(Node):
         return {k: r[k] for k in ('grip_pos', 'arm_dev') if k in r}
 
     def wait_take(self, timeout):
-        """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel'."""
+        """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel'.
+        당김 = 팔 밀림(arm_dev)이 기준보다 pull_delta 이상, 또는 그리퍼가 기준보다 grip_delta 이상 벌어짐, pull_hold 초 동안.
+        1초마다 값을 로그로 남긴다 (기준 조정용)."""
         self.confirm.clear()
         t_end = time.time() + timeout
-        base, n_base, over_since = 0.0, 0, None
+        base, gbase, n_base, over_since = 0.0, 0.0, 0, None
+        peak, gpeak, t_log = 0.0, 0.0, 0.0
         while time.time() < t_end:
             if self.cancel.is_set():
                 return 'cancel'
             if self.confirm.wait(0.05):
+                self.get_logger().info(f'"됐어" 받음. 그때까지 최대 밀림 +{peak:.2f}, 그리퍼 +{gpeak:.2f}')
                 return 'confirm'
             if not self.use_pull:
                 continue
-            dev = self.arm_sense().get('arm_dev')
-            if dev is None:
+            s = self.arm_sense()
+            dev, g = s.get('arm_dev'), s.get('grip_pos')
+            if dev is None or g is None:
+                if time.time() - t_log > 1.0:
+                    self.log(f'당김 값을 못 읽음: {s}')
+                    t_log = time.time()
                 continue
-            if n_base < 5:                            # 내민 직후 0.25초 동안의 밀림 = 기준 (중력 때문에 0 이 아님)
-                base, n_base = (base * n_base + dev) / (n_base + 1), n_base + 1
+            if n_base < 5:                            # 내민 직후 0.25초 = 기준 (중력 때문에 0 이 아님)
+                base = (base * n_base + dev) / (n_base + 1)
+                gbase = (gbase * n_base + g) / (n_base + 1)
+                n_base += 1
                 continue
-            if dev - base >= self.pull_delta:
+            d_arm, d_grip = dev - base, g - gbase
+            peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
+            if time.time() - t_log > 1.0:
+                self.get_logger().info(f'당김 대기: 팔 밀림 +{d_arm:.2f}/{self.pull_delta} '
+                                       f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 +{peak:.2f}, +{gpeak:.2f})')
+                t_log = time.time()
+            if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()
                 if time.time() - over_since >= self.pull_hold:
-                    self.get_logger().info(f'당김 감지: 팔 밀림 {dev:.2f} (기준 {base:.2f})')
+                    self.get_logger().info(f'당김 감지: 팔 +{d_arm:.2f}, 그리퍼 +{d_grip:.2f}')
                     return 'pull'
             else:
                 over_since = None
