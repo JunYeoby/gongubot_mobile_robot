@@ -178,6 +178,19 @@ def warn_edge(q):
               f' 가능하면 안쪽 자세로 다시 저장하세요.')
 
 
+def firm(q):
+    return q['gripper'] <= GRIP_FIRM + 0.5
+
+
+def blend(cur, target, s):
+    """cur → target 사이 s(0~1) 자세. 꽉 쥐기 목표면 그리퍼는 보간하지 않고 처음부터 GRIP_FIRM.
+    (보간하면 출발 순간 목표가 '지금 위치' = 공구에 막힌 위치라 힘이 거의 0 → 움직이며 살짝 풀림)"""
+    out = {m: cur[m] + (target[m] - cur[m]) * s for m in MOTORS}
+    if firm(target):
+        out['gripper'] = target['gripper']
+    return out
+
+
 def move(r, target, vel, speed):
     cur = now(r)
     bad = wrap_risk(cur, target)
@@ -190,7 +203,7 @@ def move(r, target, vel, speed):
     print(f'  {sec:.1f}s (최대 {d:.1f} 단위 ≈ {d * 1.8:.0f}°)')
     for i in range(1, n + 1):
         s = 0.5 - 0.5 * math.cos(math.pi * i / n)          # 부드럽게 출발/정지
-        r.send_action({f'{m}.pos': cur[m] + (target[m] - cur[m]) * s for m in MOTORS})
+        r.send_action({f'{m}.pos': v for m, v in blend(cur, target, s).items()})
         time.sleep(1.0 / HZ)
     time.sleep(0.2)
 

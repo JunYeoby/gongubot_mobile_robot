@@ -150,6 +150,8 @@ class Arm:
 
     def hold_here(self):
         cur = tt.now(self.r)
+        if getattr(self, 'grip_cmd', None) is not None and self.grip_cmd <= tt.GRIP_FIRM + 0.5:
+            cur['gripper'] = self.grip_cmd             # 멈춰도 쥔 공구는 계속 꽉
         self.r.send_action({f'{m}.pos': v for m, v in cur.items()})
 
     def move(self, target, vel):
@@ -169,7 +171,8 @@ class Arm:
                 self.hold_here()
                 return False
             s = 0.5 - 0.5 * math.cos(math.pi * i / n)
-            self.r.send_action({f'{m}.pos': cur[m] + (target[m] - cur[m]) * s for m in tt.MOTORS})
+            self.r.send_action({f'{m}.pos': v for m, v in tt.blend(cur, target, s).items()})
+            self.grip_cmd = target['gripper']
             time.sleep(1.0 / tt.HZ)
         time.sleep(0.2)
         return True
