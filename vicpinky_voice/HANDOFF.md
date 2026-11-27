@@ -76,6 +76,8 @@ arm_server 는 launch 안에서 `~/venv/il/bin/python -I`로 실행 (`-I`: ROS �
 - 주의 (겪은 일): ROS 2 launch 에서 include 에 넘긴 인자는 밖으로 새어 나간다. STT `model:=large-v3-turbo` 가 손 인식 launch 의 `model`(YOLO)을 덮어써서 raised_hand_node 가 죽었음 → include 를 `<group>`으로 감싸고 YOLO 모델을 직접 넘김
 - 팔·음성은 `robot` 한 줄로 실제 확인함 (마이크 이름 MATA 자동 연결, 받쳐줘/됐어 2회). "이리 와"는 위 문제로 아직 확인 전
 - 호출어 오인식 "인기야" 추가
+- **2026-11-27 전체 실제 확인 완료**: 빅핑키 bringup + `robot follow:=true dry_run:=false camera_x:=0.25` 로 이리 와(다가가서 정지) → 받쳐줘 → 받친 채 이리 와(거절, "작업 중") → 됐어 반복, 사용자: "다 너무 잘 된다"
+- **팔로워 전원: 보조배터리 + USB-C PD 12V 트리거 케이블(5.5×2.5)** 로 바꿔서 무선으로 동작 확인 (어댑터 DVE DSA-60PFJ-12 12V 5A 대신). 반복 동작 중 전원 끊김 없음
 
 ## 5. 코드 구조
 | 파일 | 내용 |
