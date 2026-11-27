@@ -176,4 +176,4 @@ ros2 topic echo /voice/command
 
 ## 다음: 가져와줘 모방학습
 - 계획: `vicpinky_arm/IL_PLAN.md`. 핵심: 그리퍼는 열기/꽉 쥐기 두 값으로 다루고(`teleop_action_processor` 에서 바꿔 녹화), 정책은 `pick_<tool>` 구간만. 나머지는 임무 노드 그대로.
-- 그리퍼 온도: WAIT_TAKE 로그에 1초마다 표시, 55°C 이상이면 경고. 할 일: 쥔 뒤 유지 전류 낮추기(Goal_Current).
+- 그리퍼 보호: 움직일 땐 최대 전류, 쥔 채 멈춰 기다릴 땐 350 mA(`GRIP_HOLD_MA`, Goal_Current). WAIT_TAKE 에서 1초마다 온도 로그, 60°C면 되돌려 넣기(`hot`), 당기지 않았는데 grasp_min 아래로 닫히면 빠짐(`slip`) → 열고 home. 실측: 최대로 30초 쥐면 26→33°C.

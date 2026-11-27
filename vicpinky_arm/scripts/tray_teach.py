@@ -48,7 +48,39 @@ HZ = 50
 # 꽉 쥐기: 그리퍼에 공구에 닿은 위치보다 훨씬 안쪽 값을 보내 최대 힘(전류 제한)으로 쥐게 한다.
 # 리더 값(=닿은 위치)을 그대로 보내면 도착한 셈이라 거의 힘을 안 씀 (2026-11-27 측정: 목표 10 → 600 mA)
 GRIP_FIRM = 10.0
+GRIP_HOLD_MA = 350   # 공구를 쥔 채 '멈춰 기다릴 때'(내밀고 대기) 전류 [mA]. 움직일 때는 최대(Current_Limit)
+                     # 이유: 최대로 계속 쥐면 30초에 26→33°C (2026-11-27 측정, 한계 70°C), 플라스틱 기어 마모
 GRIP_OPEN = 58.0     # o 점에서 열 위치. o 를 누른 순간 팔로워는 아직 쥔 채라 저장된 값(≈47)은 닫힌 값이다
+
+
+class GripCurrent:
+    """그리퍼 전류 목표(Goal_Current, RAM). full = Current_Limit(EEPROM, 전원 켤 때 기본값), hold = GRIP_HOLD_MA.
+    못 읽거나 못 쓰면 조용히 꺼진다 (예전처럼 항상 full)."""
+    def __init__(self, r):
+        self.r, self.ok, self.mode = r, False, None
+        try:
+            self.full_ma = int(r.bus.read('Current_Limit', 'gripper', normalize=False))
+            self.hold_ma = min(GRIP_HOLD_MA, self.full_ma)
+            self.ok = True
+            self.full()
+            print(f'  그리퍼 전류: 쥐기 {self.full_ma} mA → 버티기 {self.hold_ma} mA')
+        except Exception as e:
+            print('  그리퍼 전류 조절 안 함 (못 읽음):', e)
+
+    def _set(self, ma, mode):
+        if not self.ok or self.mode == mode:
+            return
+        try:
+            self.r.bus.write('Goal_Current', 'gripper', ma, normalize=False)
+            self.mode = mode
+        except Exception as e:
+            print('  그리퍼 전류 쓰기 실패:', e)
+
+    def full(self):
+        self._set(self.full_ma if self.ok else 0, 'full')
+
+    def hold(self):
+        self._set(self.hold_ma if self.ok else 0, 'hold')
 
 
 def load():
@@ -457,6 +489,7 @@ def main():
             print('수정+저장:', name, i + 1, d[name][i]['q'])
         elif a.cmd == 'play':
             prev = None                                # 앞 경로의 마지막 자세 (쥔 채 넘어왔는지)
+            gc = GripCurrent(r)                        # play 는 계속 최대 (버티기 전류는 arm_server 가 멈춰 기다릴 때만)
             for k, (name, p) in enumerate(zip(a.args, paths)):
                 if k > 0:
                     input(f'[{name}] 시작하려면 Enter ')
@@ -468,6 +501,8 @@ def main():
                     if gs:                             # 팔부터 그 자리에 정확히 세우고 → 쥐기/열기 → 1초 기다림
                         move(r, gs[0], VEL_FINE if slow else VEL_NORMAL, a.speed)
                         settle(r, gs[0])
+                        if not firm(q):
+                            gc.full()
                         r.send_action({f'{m}.pos': v for m, v in q.items()})
                         time.sleep(GRIP_SETTLE)
                     else:

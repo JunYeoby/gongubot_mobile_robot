@@ -95,6 +95,7 @@ class Arm:
                 self.last_err = repr(e)
             return False
         self.r, self.last_err = r, None
+        self.gc = tt.GripCurrent(r)                 # 다시 연결될 때마다 쥐기 전류를 원래대로
         if self.resume == 'idle' and self.release_at_home:
             self.torque(False)
         self.set(self.resume, '팔 연결됨')
@@ -193,6 +194,7 @@ class Arm:
 
     def run(self, path, moving, after):
         try:
+            self.gc.full()                          # 움직이는 동안은 최대 힘 (흔들림·가속에도 안 빠지게)
             self.torque(True)
             g = getattr(self, 'grip_cmd', None)     # 마지막으로 보낸 그리퍼 목표 (쥔 채 시작하는 release 도 열 때 기다리게)
             prev = {'gripper': g} if g is not None else None
@@ -204,10 +206,16 @@ class Arm:
                     return
                 if gs:                              # 팔이 그 자리에 다 선 뒤 쥐기/열기 → 1초 기다림 (속도 배율과 무관)
                     tt.settle(self.r, gs[0], stop=self.stop_evt.is_set)
+                    if not tt.firm(q):
+                        self.gc.full()
                     self.r.send_action({f'{m}.pos': v for m, v in q.items()})
                     self.grip_cmd = q['gripper']
                     time.sleep(tt.GRIP_SETTLE)
                 prev = q
+            if path and tt.firm(path[-1][0]) and after == 'holding':
+                self.gc.hold()                      # 쥔 채 멈춰 기다림 → 버티는 힘으로 (덜 데워짐)
+            else:
+                self.gc.full()
             if after == 'idle' and self.release_at_home:
                 self.torque(False)
             self.hold_q = path[-1][0] if path else None

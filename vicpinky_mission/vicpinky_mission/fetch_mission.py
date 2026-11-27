@@ -119,6 +119,15 @@ class FetchMission:
         if got == 'timeout':
             io.say('안 가져가셔서 다시 넣어 둘게요.')
             return self.put_back()
+        if got == 'hot':
+            io.say('그리퍼가 뜨거워져서 다시 넣어 둘게요. 잠시 쉬었다 불러 주세요.')
+            return self.put_back()
+        if got == 'slip':                            # 이미 빈손: 그 자리에서 열고 home 으로 (release 경로)
+            io.say(f'{self.name}가 그리퍼에서 빠졌어요. 가져가셨으면 괜찮아요.')
+            self.state('RELEASE')
+            self.arm('release', after='idle')
+            self.turn_back()
+            return self.fail()
 
         self.state('RELEASE')
         if not self.arm('release', after='idle'):

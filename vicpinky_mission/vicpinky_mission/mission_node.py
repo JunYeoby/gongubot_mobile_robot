@@ -52,7 +52,8 @@ class MissionNode(Node):
         self.grasp_min = p('grasp_min', 48.2).value
         self.use_pull = p('use_pull', True).value
         self.pull_delta = p('pull_delta', 0.8).value
-        self.grip_delta = p('grip_delta', 1.0).value      # 당겨서 그리퍼가 벌어지는 양으로도 감지
+        self.grip_delta = p('grip_delta', 1.0).value
+        self.hot_temp = p('hot_temp', 60).value              # 기다리는 중 그리퍼 모터가 이 온도[°C]면 되돌려 넣기 (한계 70)      # 당겨서 그리퍼가 벌어지는 양으로도 감지
         self.pull_hold = p('pull_hold', 0.25).value
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -119,12 +120,14 @@ class MissionNode(Node):
         return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp') if k in r}
 
     def wait_take(self, timeout):
-        """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel'.
+        """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
+        hot : 그리퍼 모터가 hot_temp 이상 → 더 쥐지 말고 되돌려 넣기
+        slip: 당기지 않았는데 그리퍼가 grasp_min 아래로 닫힘 = 공구가 빠짐
         당김 = 내민 직후 자세(기준)에서 팔 관절이 pull_delta 이상 움직임 (어느 방향이든),
                또는 그리퍼가 grip_delta 이상 벌어짐, pull_hold 초 동안. 1초마다 로그."""
         self.confirm.clear()
         t_end = time.time() + timeout
-        q0, gbase, n_base, over_since = None, 0.0, 0, None
+        q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
         peak, gpeak, t_log = 0.0, 0.0, 0.0
         while time.time() < t_end:
             if self.cancel.is_set():
@@ -155,7 +158,18 @@ class MissionNode(Node):
                                        f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 {peak:.2f}, +{gpeak:.2f})'
                                        + (f' 그리퍼 온도 {tmp}°C' if tmp is not None else ''))
                 if tmp is not None and tmp >= 55:
-                    self.log(f'그리퍼 모터가 뜨거움 {tmp}°C (한계 70°C): 오래 쥐지 말 것')
+                    self.log(f'그리퍼 모터가 뜨거움 {tmp}°C (한계 70°C)')
+            tmp = s.get('grip_temp')
+            if tmp is not None and tmp >= self.hot_temp:
+                self.log(f'그리퍼 {tmp}°C ≥ {self.hot_temp}°C → 되돌려 넣기')
+                return 'hot'
+            if g < self.grasp_min:
+                slip_since = slip_since or time.time()
+                if time.time() - slip_since >= 0.5:
+                    self.log(f'그리퍼 위치 {g:.1f} < {self.grasp_min}: 공구가 빠진 것 같음')
+                    return 'slip'
+            else:
+                slip_since = None
                 t_log = time.time()
             if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()
