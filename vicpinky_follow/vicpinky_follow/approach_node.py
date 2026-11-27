@@ -39,6 +39,7 @@ from tf2_ros import Buffer, TransformListener
 from vicpinky_interfaces.msg import PersonTarget
 
 from .geometry import find_person, front_clearance, scan_to_points
+from .smooth import SmoothFollower
 
 
 def clamp(v, lo, hi):
@@ -92,7 +93,20 @@ class ApproachNode(Node):
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
         self.create_subscription(String, '/arm/state', self.on_arm, 10)
         self.create_service(SetBool, '/follow/enable', self.on_enable)
-        self.create_timer(0.1, self.step)
+        # 부드럽게: 필터·데드밴드·연속 감속·잠깐 놓쳐도 유지·히스테리시스·가속도 제한 (smooth.py)
+        self.ctrl = SmoothFollower(
+            stop_dist=self.stop_dist, slow_dist=self.slow_dist, max_lin=self.max_lin, min_lin=self.min_lin,
+            max_ang=self.max_ang, k_ang=self.k_ang,
+            restart_margin=p('restart_margin', 0.15).value,          # 멈춘 뒤 이만큼 더 멀어져야 다시 출발 [m]
+            deadband_deg=p('heading_deadband_deg', 4.0).value,       # 이 안쪽 흔들림은 무시 [deg]
+            full_stop_heading_deg=p('full_stop_heading_deg', 45.0).value,  # 이만큼 틀어지면 전진 0 (제자리 회전)
+            tau_dist=p('filter_tau_dist', 0.25).value, tau_heading=p('filter_tau_heading', 0.3).value,
+            hold=p('hold_time', 0.8).value,                          # 놓쳐도 이 시간 동안은 마지막 추정으로
+            lin_acc=p('lin_acc', 0.25).value, lin_dec=p('lin_dec', 0.5).value,   # [m/s^2]
+            ang_acc=p('ang_acc', 1.0).value, ang_dec=p('ang_dec', 2.0).value)    # [rad/s^2]
+        self.period = 0.05
+        self.zero_sent = 0
+        self.create_timer(self.period, self.step)
         self.get_logger().info(
             f'출력: {out_topic}  ({"dry_run: 로봇 안 움직임" if self.dry_run else "실제 주행"}), '
             f'{"켜짐" if self.enabled else "꺼짐 — /follow/enable 로 켜기"}')
@@ -136,6 +150,7 @@ class ApproachNode(Node):
             res.message = f'팔 작업 중 ({self.arm_state})'
             return res
         self.enabled = req.data
+        self.ctrl.reset()
         if not self.enabled:
             self.publish(0.0, 0.0)
         res.success = True
@@ -150,7 +165,7 @@ class ApproachNode(Node):
         self.pub_cmd.publish(t)
 
     def set_state(self, s):
-        if s != self.state:
+        if s.split()[0] != (self.state or '').split(' ')[0]:      # 종류가 바뀔 때만 로그 (숫자 변화는 토픽으로)
             self.get_logger().info(f'상태: {s}')
         self.state = s
         self.pub_state.publish(String(data=s))
@@ -167,49 +182,30 @@ class ApproachNode(Node):
             self.say('팔 작업을 시작해서 멈출게요.')
             return
         tg = self.target
-        if tg is None or not tg.found or now - self.target_t > self.timeout:
-            self.set_state('NO_TARGET')
-            self.publish(0.0, 0.0)
-            return
-
-        ray = self.cam_yaw + tg.bearing          # base_link 기준 카메라→사람 방향
-        person = None
+        heading = dist = None
         clear = math.inf
-        if self.scan is not None and self.scan_tf is not None and now - self.scan_t < self.timeout:
-            s = self.scan
-            pts = scan_to_points(s.ranges, s.angle_min, s.angle_increment,
-                                 s.range_min, s.range_max, self.scan_tf)
-            person = find_person(pts, (self.cam_x, self.cam_y), ray)
-            clear = front_clearance(pts)
+        if tg is not None and tg.found and now - self.target_t <= self.timeout:
+            ray = self.cam_yaw + tg.bearing          # base_link 기준 카메라→사람 방향
+            heading = ray                            # 라이다로 못 찾으면 카메라 방향만
+            if self.scan is not None and self.scan_tf is not None and now - self.scan_t < self.timeout:
+                s = self.scan
+                pts = scan_to_points(s.ranges, s.angle_min, s.angle_increment,
+                                     s.range_min, s.range_max, self.scan_tf)
+                clear = front_clearance(pts)
+                person = find_person(pts, (self.cam_x, self.cam_y), ray)
+                if person is not None:
+                    px, py = person
+                    dist, heading = math.hypot(px, py), math.atan2(py, px)
 
-        if person is None:
-            # 거리를 모르면 방향만 맞춘다 (책상 테스트도 이 경우)
-            ang = clamp(self.k_ang * ray, -self.max_ang, self.max_ang)
-            self.set_state(f'TURN_ONLY bearing={math.degrees(ray):+.0f}°')
-            self.publish(0.0, ang)
-            return
-
-        px, py = person
-        dist = math.hypot(px, py)
-        heading = math.atan2(py, px)
-        ang = clamp(self.k_ang * heading, -self.max_ang, self.max_ang)
-        gap = dist - self.stop_dist
-        if gap <= 0.0:
-            self.set_state(f'ARRIVED dist={dist:.2f}m')
-            self.publish(0.0, ang if abs(heading) > math.radians(5) else 0.0)
-            return
-        if abs(heading) > self.turn_first:
-            self.set_state(f'TURN dist={dist:.2f}m heading={math.degrees(heading):+.0f}°')
-            self.publish(0.0, ang)
-            return
-        # 1.0 m 밖: max_linear / 1.0 m ~ 0.5 m: min_linear까지 서서히 감속
-        slow_zone = max(self.slow_dist - self.stop_dist, 1e-3)
-        lin = self.min_lin + (self.max_lin - self.min_lin) * clamp(gap / slow_zone, 0.0, 1.0)
-        # 방향이 틀어져 있을수록 더 천천히 (회전하면서 사람 쪽으로 쏠리지 않게)
-        lin *= math.cos(heading)
-        if clear < self.stop_dist:
-            lin = 0.0                                 # 앞에 다른 물체가 너무 가까움
-        self.set_state(f'APPROACH dist={dist:.2f}m heading={math.degrees(heading):+.0f}°')
+        lin, ang, state = self.ctrl.step(now, self.period, dist=dist, heading=heading, clear=clear)
+        self.set_state(state)
+        # 멈춰 있는 동안 0 을 계속 보내면 cmd_vel_mux 에서 아래 순위(Nav2)를 막으니, 0 은 몇 번만 보낸다
+        if lin == 0.0 and ang == 0.0:
+            self.zero_sent += 1
+            if self.zero_sent > 5:
+                return
+        else:
+            self.zero_sent = 0
         self.publish(lin, ang)
 
 
