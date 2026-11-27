@@ -14,6 +14,7 @@
   python tray_teach.py go pick 3             # pick 의 3번 웨이포인트로 이동
   python tray_teach.py nudge pick 3 wrist_flex 4   # 3번 점을 고쳐서 이동+저장
   python tray_teach.py teach cycle --keep 6  # 1~6번은 두고 7번부터 다시 저장
+  python tray_teach.py teach pick_driver give release   # 이어 찍기: n=다음 경로 (팔 힘 유지)
   python tray_teach.py retake cycle 5        # 5번 점을 리더로 다시 잡기
   python tray_teach.py add cycle 5           # 5번 뒤에 새 점 넣기 (리더로)
   python tray_teach.py del cycle 5           # 5번 점 지우기
@@ -192,47 +193,68 @@ def move(r, target, vel, speed):
 
 
 def teach(a, d):
+    """teach A B C : 한 번 켜서 경로 여러 개를 이어 찍는다. n = 이 경로 끝, 다음 경로로 (팔 힘 유지)."""
     from lerobot.teleoperators.omx_leader import OmxLeader, OmxLeaderConfig
-    name = a.args[0]
-    pts = d.get(name, [])[:a.keep] if a.keep else []
-    if a.keep:
-        print(f'[{name}] 1~{len(pts)}번은 그대로 두고 {len(pts) + 1}번부터 새로 저장합니다.')
+    names = list(a.args)
     r = follower(a)
     t = OmxLeader(OmxLeaderConfig(port=a.leader_port, id=a.leader_id))
     t.connect()
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
-    print(f'[{name}] Enter=저장  s=저장(천천히)  c=저장+여기서 꽉 쥐기  o=저장+여기서 열기  u=취소  q=끝.'
-          f' 첫 점은 시작 자세(home)로.')
+    held = False                                       # 앞 경로가 꽉 쥔 채 끝났으면 다음 경로도 쥔 채 시작
+    done = []
     try:
-        while True:
-            r.send_action(leader_action(t, closed_after(pts)))
-            try:
-                k = q.get_nowait()
-            except queue.Empty:
-                time.sleep(1.0 / HZ)
-                continue
-            if k == 'q':
+        for idx, name in enumerate(names):
+            keep = a.keep if idx == 0 else 0           # --keep 은 첫 경로에만
+            pts = d.get(name, [])[:keep] if keep else []
+            last = idx == len(names) - 1
+            print(f'\n=== [{name}] ({idx + 1}/{len(names)}) ===')
+            if keep:
+                print(f'  1~{len(pts)}번은 그대로 두고 {len(pts) + 1}번부터 저장')
+            print('  Enter=저장  s=천천히  c=저장+꽉 쥐기  o=저장+열기  u=취소  '
+                  + ('q=끝' if last else f'n=이 경로 끝 → 다음 [{names[idx + 1]}] (팔 힘 유지)  q=전부 끝'))
+            quit_all = False
+            while True:
+                closed = closed_after(pts) if any(w.get('grip') for w in pts) else held
+                r.send_action(leader_action(t, closed))
+                try:
+                    k = q.get_nowait()
+                except queue.Empty:
+                    time.sleep(1.0 / HZ)
+                    continue
+                if k == 'q':
+                    quit_all = True
+                    break
+                if k == 'n' and not last:
+                    break
+                if k == 'n':
+                    print('  마지막 경로입니다. 끝내려면 q')
+                    continue
+                if k == 'u':
+                    if len(pts) > keep:
+                        pts.pop()
+                    print(f'  취소 → {len(pts)}개')
+                    continue
+                pts.append(point(r, k))
+                warn_edge(pts[-1]['q'])
+                print(f'  {len(pts)}번 저장{tag(pts[-1])}: {pts[-1]["q"]}')
+                if pts[-1].get('grip') == 'close':
+                    print('  → 지금부터 팔로워가 꽉 쥡니다 (리더 그리퍼와 상관없이). 열려면 o')
+            if pts:
+                d[name] = pts
+                save(d)
+                done.append(f'{name} {len(pts)}개')
+                print(f'  [{name}] {len(pts)}개 저장 → {FILE}')
+            held = closed_after(pts) if any(w.get('grip') for w in pts) else held
+            if quit_all:
                 break
-            if k == 'u':
-                if len(pts) > a.keep:                  # --keep 으로 남긴 점은 지우지 않음
-                    pts.pop()
-                print(f'  취소 → {len(pts)}개')
-                continue
-            pts.append(point(r, k))
-            warn_edge(pts[-1]['q'])
-            print(f'  {len(pts)}번 저장{tag(pts[-1])}: {pts[-1]["q"]}')
-            if pts[-1].get('grip') == 'close':
-                print('  → 지금부터 팔로워가 꽉 쥡니다 (리더 그리퍼와 상관없이). 열려면 o')
     except KeyboardInterrupt:
-        print('\nCtrl+C')
+        print('\nCtrl+C (그 경로는 저장 안 됨)')
     finally:
         t.disconnect()
-        release(r)                                     # teach 를 끝내면 lerobot-teleoperate 처럼 힘을 뺀다
-    if pts:
-        d[name] = pts
-        save(d)
-        print(f'[{name}] {len(pts)}개 웨이포인트 저장 → {FILE}')
+        release(r)                                     # 전부 끝나면 lerobot-teleoperate 처럼 힘을 뺀다
+    if done:
+        print('저장: ' + ', '.join(done))
 
 
 def capture(a, msg):
