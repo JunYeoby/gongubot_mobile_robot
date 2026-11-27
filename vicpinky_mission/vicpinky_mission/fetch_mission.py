@@ -214,6 +214,7 @@ class FetchMission:
         ref = (calib['u_ref'], pairs[len(pairs) // 2][0])
         self.state('FIND_HAND')
         io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
+        io.sleep(hc.get('react_sec', 1.5))           # 말이 끝나고 사람이 손을 내밀 시간 (바로 보면 내리고 있던 손을 잡음)
         h = self.look(ref, hc['look_sec'])
         if h is None:
             io.log('손을 못 찾음 → 고정 자세')
@@ -261,7 +262,8 @@ class FetchMission:
         if not h:
             return False
         if not hasattr(self, 'cfilt'):
-            self.cfilt = ho.HandFilter(window=0.8)
+            # 1.5초 내내 한 자리에 있는 손만: 공구를 잡으러 뻗는 손(움직이는 중)에는 반응하지 않게
+            self.cfilt = ho.HandFilter(window=1.5, tol=15.0, min_n=20)
         self.cfilt.add(self.io.now(), h['u'], h['v'])
         st = self.cfilt.stable()                       # 흔들리는 한 프레임으로는 안 움직임
         if not st:
@@ -270,7 +272,9 @@ class FetchMission:
         if ho.max_diff(new, self.hand_target) < 4.0:  # 거의 같으면 그대로 (가만히 있는 게 받기 쉬움)
             return False
         self.corrected = True
-        if self.arm('', after='holding', qs=[{'q': new, 'slow': True}]):
+        cur = self.io.arm_pose() or new
+        mid = {m: cur[m] + (new[m] - cur[m]) * 0.7 for m in cur}
+        if self.arm('', after='holding', qs=[{'q': mid, 'slow': False}, {'q': new, 'slow': True}]):
             self.hand_target = new
             self.io.log('손이 옮겨져서 높이를 한 번 고침')
             return True
