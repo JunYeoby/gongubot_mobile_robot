@@ -12,6 +12,8 @@
   done    (됐어)  : support_end+1 ~ 끝 번 점 → 거치대에 돌려놓고 home, 끝나면 팔 힘 OFF
   stop    (멈춰)  : 지금 자리에서 멈추고 힘 유지
   status          : 상태 확인
+  sense           : 그리퍼 위치(0~100)와 팔 밀림(마지막 목표 자세와의 최대 차이) 읽기. 가져와줘의 "잡았나"·"당겼나" 판단용
+                    응답에 grip_pos, arm_dev 가 붙는다 (움직이는 중이면 없음)
   run             : 이름 있는 경로 하나 실행 (가져와줘 임무용). {"cmd":"run","seq":"pick_driver","reverse":false,"after":"holding"}
                     after: 끝난 뒤 상태. holding(공구를 든 채 힘 유지) / idle(home, 힘 OFF)
                     reverse: 경로를 거꾸로 (pick 을 거꾸로 = 공구를 칸에 도로 넣기). 경로 파일은 실행할 때마다 다시 읽음
@@ -74,6 +76,7 @@ class Arm:
         self.msg = ''
         self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
         self.wrap_msg = ''
+        self.hold_q = None            # 마지막으로 도착한 목표 자세 (팔 밀림 기준)
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
         print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
@@ -133,6 +136,17 @@ class Arm:
         else:
             self.r.bus.disable_torque()
 
+    def sense(self):
+        """그리퍼 위치와 팔 밀림. 움직이는 중이거나 연결 안 됐으면 빈 dict."""
+        with self.lock:
+            if self.r is None or self.busy():
+                return {}
+            q = tt.now(self.r)
+        out = {'grip_pos': q['gripper']}
+        if self.hold_q is not None:
+            out['arm_dev'] = round(max(abs(q[m] - self.hold_q[m]) for m in tt.ARM), 2)
+        return out
+
     def hold_here(self):
         cur = tt.now(self.r)
         self.r.send_action({f'{m}.pos': v for m, v in cur.items()})
@@ -169,6 +183,7 @@ class Arm:
                     return
             if after == 'idle' and self.release_at_home:
                 self.torque(False)
+            self.hold_q = path[-1][0] if path else None
             self.set(after, '')
         except Exception as e:                      # USB 빠짐·모터 에러 등 → 연결을 끊고 watchdog 가 다시 연결
             self.state = 'error'
@@ -255,11 +270,16 @@ def main():
                     cmd = req.get('cmd', '')
                 except ValueError:
                     req, cmd = {}, ''
-                ok, msg = arm.handle(cmd, req)
-                if cmd != 'status':
+                extra = {}
+                if cmd == 'sense':
+                    extra = arm.sense()
+                    ok, msg = bool(extra), ''
+                else:
+                    ok, msg = arm.handle(cmd, req)
+                if cmd not in ('status', 'sense'):
                     what = f'{cmd} {req.get("seq", "")}{" (거꾸로)" if req.get("reverse") else ""}'.strip()
                     print(f'[arm] 요청 {what!r} → {"OK" if ok else "거절"} {msg}')
-                out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg}
+                out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg, **extra}
                 self.wfile.write((json.dumps(out, ensure_ascii=False) + '\n').encode())
 
     socketserver.ThreadingTCPServer.allow_reuse_address = True

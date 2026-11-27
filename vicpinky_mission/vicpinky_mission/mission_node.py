@@ -13,6 +13,10 @@
 파라미터
   take_timeout (30.0)  내민 뒤 "됐어"를 기다리는 시간 [s]. 지나면 공구를 칸에 도로 넣음
   turn_deg (0.0)       공구를 집은 뒤 로봇을 제자리에서 돌릴 각도. 0 이면 안 돎 (팔이 뒤로 돌아 내미는 경로면 필요 없음)
+  grasp_min (49.0)     집은 뒤 그리퍼 위치가 이보다 작으면 빈손 → 한 번 다시 집기 (측정: 빈손 47.5, 드라이버 50.5)
+  use_pull (true)      내민 뒤 사람이 당기면 "됐어" 없이 놓기
+  pull_delta (1.0)     내민 직후보다 팔 밀림이 이만큼 커지면 당김 (측정: 손만 댐 +0.3, 당김 +1.6)
+  pull_hold (0.25)     그 상태가 이 시간 넘게 이어져야 당김으로 봄 [s]
 """
 import json
 import math
@@ -42,6 +46,10 @@ class MissionNode(Node):
         self.take_timeout = p('take_timeout', 30.0).value
         self.turn_deg = p('turn_deg', 0.0).value
         self.port = int(p('arm_port', 5577).value)
+        self.grasp_min = p('grasp_min', 49.0).value
+        self.use_pull = p('use_pull', True).value
+        self.pull_delta = p('pull_delta', 1.0).value
+        self.pull_hold = p('pull_hold', 0.25).value
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_state = self.create_publisher(String, '/mission/state', latched)
@@ -102,14 +110,35 @@ class MissionNode(Node):
     def cancelled(self):
         return self.cancel.is_set()
 
-    def wait_confirm(self, timeout):
+    def arm_sense(self):
+        r = send('sense', port=self.port)
+        return {k: r[k] for k in ('grip_pos', 'arm_dev') if k in r}
+
+    def wait_take(self, timeout):
+        """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel'."""
         self.confirm.clear()
         t_end = time.time() + timeout
+        base, n_base, over_since = 0.0, 0, None
         while time.time() < t_end:
             if self.cancel.is_set():
                 return 'cancel'
-            if self.confirm.wait(0.1):
+            if self.confirm.wait(0.05):
                 return 'confirm'
+            if not self.use_pull:
+                continue
+            dev = self.arm_sense().get('arm_dev')
+            if dev is None:
+                continue
+            if n_base < 5:                            # 내민 직후 0.25초 동안의 밀림 = 기준 (중력 때문에 0 이 아님)
+                base, n_base = (base * n_base + dev) / (n_base + 1), n_base + 1
+                continue
+            if dev - base >= self.pull_delta:
+                over_since = over_since or time.time()
+                if time.time() - over_since >= self.pull_hold:
+                    self.get_logger().info(f'당김 감지: 팔 밀림 {dev:.2f} (기준 {base:.2f})')
+                    return 'pull'
+            else:
+                over_since = None
         return 'timeout'
 
     def turn(self, deg):
@@ -186,7 +215,8 @@ class MissionNode(Node):
                 self.say('지금 공구를 가져가는 중이에요.')
                 return
             tool = req.get('tool', '')
-            m = FetchMission(self, tool, take_timeout=self.take_timeout, turn_deg=self.turn_deg)
+            m = FetchMission(self, tool, take_timeout=self.take_timeout, turn_deg=self.turn_deg,
+                             grasp_min=self.grasp_min)
             self.last_tool = tool
 
             def run():

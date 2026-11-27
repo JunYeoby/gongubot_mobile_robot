@@ -2,7 +2,7 @@
 
 상태 흐름 (상태도: vicpinky_mission/README.md)
 
-  IDLE ─fetch(tool)─▶ CHECK ─▶ PICK ─▶ [TURN] ─▶ [GIVE] ─▶ WAIT_TAKE ─"됐어"─▶ RELEASE ─▶ [TURN_BACK] ─▶ DONE ─▶ IDLE
+  IDLE ─fetch(tool)─▶ CHECK ─▶ PICK ─(잡았나?)─▶ [TURN] ─▶ [GIVE] ─▶ WAIT_TAKE ─당김/"됐어"─▶ RELEASE ─▶ [TURN_BACK] ─▶ DONE ─▶ IDLE
                         │        │                              │
                         │        │                              └─30초 지남─▶ PUT_BACK ─▶ DONE
                         ▼        ▼
@@ -13,10 +13,14 @@
   pick_<tool>  home → 칸 위 → 잡기(그리퍼 닫힘) → 들어올림 → 들고 있는 자세      필수
   give         들고 있는 자세 → 작업자 쪽으로 내밂                              선택 (없으면 pick 끝 자세에서 건넴)
   release      내민 자세 → 그리퍼 열기 → 물러남 → home                          필수
+  release 의 1번 점은 'give 자세 그대로 + 그리퍼 열림' 으로 저장하면 당긴 순간 바로 놓는다
   되돌려 넣기는 저장하지 않는다: give 를 거꾸로 → pick_<tool> 을 거꾸로 (잡은 자리에서 그리퍼가 열려 공구가 칸에 들어감)
 """
 
 TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너'}
+
+# 센서 판단 기준 (2026-11-27 grip_probe 측정: 빈손 닫힘 47.5, 드라이버 쥠 50.5, 흔들림 ±0.01)
+GRASP_MIN = 49.0        # 집은 뒤 그리퍼 위치가 이보다 작으면 빈손 (자석 마운트 때문에 끝까지 안 닫혀 47 근처에서 멈춤)
 
 
 class Cancelled(Exception):
@@ -24,12 +28,14 @@ class Cancelled(Exception):
 
 
 class FetchMission:
-    def __init__(self, io, tool, take_timeout=30.0, turn_deg=0.0):
+    def __init__(self, io, tool, take_timeout=30.0, turn_deg=0.0, grasp_min=GRASP_MIN, pick_retry=1):
         self.io = io
         self.tool = tool
         self.name = TOOL_NAMES.get(tool, tool)
         self.take_timeout = take_timeout
         self.turn_deg = turn_deg
+        self.grasp_min = grasp_min
+        self.pick_retry = pick_retry
         self.turned = False
         self.gave = False
 
@@ -74,8 +80,18 @@ class FetchMission:
 
         self.state('PICK')
         io.say(f'네, {self.name} 가져다 드릴게요.')
-        if not self.arm(f'pick_{self.tool}', after='holding'):
-            io.say(f'{self.name}를 집다가 문제가 생겼어요.')
+        for attempt in range(self.pick_retry + 1):
+            if not self.arm(f'pick_{self.tool}', after='holding'):
+                io.say(f'{self.name}를 집다가 문제가 생겼어요.')
+                return self.fail()
+            if self.grasped():
+                break
+            # 빈손: 집기 경로를 거꾸로 돌려 home 으로 (그리퍼가 칸 위에서 열리므로 안전)
+            self.arm(f'pick_{self.tool}', after='idle', reverse=True)
+            if attempt < self.pick_retry:
+                io.say('잘 못 잡은 것 같아요. 다시 집어 볼게요.')
+        else:
+            io.say(f'{self.name}를 못 집었어요. 공구가 제자리에 있는지 확인해 주세요.')
             return self.fail()
 
         if self.turn_deg:
@@ -93,8 +109,11 @@ class FetchMission:
             self.gave = True
 
         self.state('WAIT_TAKE')
-        io.say(f'{self.name} 여기 있어요. 잡으시고 "됐어"라고 말해 주세요.')
-        got = io.wait_confirm(self.take_timeout)
+        if getattr(io, 'use_pull', False):
+            io.say(f'{self.name} 여기 있어요. 잡아서 가져가세요.')
+        else:
+            io.say(f'{self.name} 여기 있어요. 잡으시고 "됐어"라고 말해 주세요.')
+        got = io.wait_take(self.take_timeout)        # 'pull'(당김 감지) / 'confirm'("됐어") / 'timeout' / 'cancel'
         if got == 'cancel':
             raise Cancelled()
         if got == 'timeout':
@@ -109,6 +128,15 @@ class FetchMission:
         self.state('DONE')
         io.say('필요하면 또 불러 주세요.')
         return 'DONE'
+
+    def grasped(self):
+        """그리퍼 위치로 공구를 쥐었는지. 센서 값을 못 읽으면 쥐었다고 본다 (예전처럼 진행)."""
+        g = self.io.arm_sense().get('grip_pos')
+        if g is None:
+            self.io.log('그리퍼 위치를 못 읽음: 잡았나 확인 건너뜀')
+            return True
+        self.io.log(f'그리퍼 위치 {g:.1f} (기준 {self.grasp_min}) → {"쥠" if g >= self.grasp_min else "빈손"}')
+        return g >= self.grasp_min
 
     def put_back(self):
         """들고 있는 공구를 칸에 도로 넣는다 (give 거꾸로 → pick 거꾸로)."""
