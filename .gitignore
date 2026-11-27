@@ -2,3 +2,8 @@ __pycache__/
 *.pyc
 *.egg-info/
 .venv/
+
+# 테스트하다 저장소 폴더에 남는 파일
+*.jpg
+*.png
+*.csv
