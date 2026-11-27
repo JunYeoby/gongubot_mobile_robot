@@ -116,7 +116,7 @@ class MissionNode(Node):
 
     def arm_sense(self):
         r = send('sense', port=self.port)
-        return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q') if k in r}
+        return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp') if k in r}
 
     def wait_take(self, timeout):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel'.
@@ -150,8 +150,12 @@ class MissionNode(Node):
             d_grip = g - gbase
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:
+                tmp = s.get('grip_temp')
                 self.get_logger().info(f'당김 대기: 팔 움직임 {d_arm:.2f}/{self.pull_delta} '
-                                       f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 {peak:.2f}, +{gpeak:.2f})')
+                                       f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 {peak:.2f}, +{gpeak:.2f})'
+                                       + (f' 그리퍼 온도 {tmp}°C' if tmp is not None else ''))
+                if tmp is not None and tmp >= 55:
+                    self.log(f'그리퍼 모터가 뜨거움 {tmp}°C (한계 70°C): 오래 쥐지 말 것')
                 t_log = time.time()
             if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()

@@ -147,10 +147,20 @@ class Arm:
             if self.r is None or self.busy():
                 return {}
             q = tt.now(self.r)
+            temp = self.grip_temp()
         out = {'grip_pos': q['gripper'], 'q': {m: q[m] for m in tt.ARM}}   # q: 관절 자세 그대로 (당김 = 자세가 움직인 양)
+        if temp is not None:
+            out['grip_temp'] = temp
         if self.hold_q is not None:
             out['arm_dev'] = round(max(abs(q[m] - self.hold_q[m]) for m in tt.ARM), 2)
         return out
+
+    def grip_temp(self):
+        """그리퍼 모터 온도 [°C]. 못 읽으면 None (꽉 쥐기가 오래 가면 데워지는지 보려고)."""
+        try:
+            return int(self.r.bus.sync_read('Present_Temperature', ['gripper'], normalize=False)['gripper'])
+        except Exception:
+            return None
 
     def hold_here(self):
         cur = tt.now(self.r)

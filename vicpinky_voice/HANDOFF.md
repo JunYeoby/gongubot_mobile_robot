@@ -173,3 +173,7 @@ ros2 topic echo /voice/command
 - `vicpinky_follow` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
   - 남은 확인: `Ctrl+C` 때 정지 명령이 안 가던 문제를 고침(SignalHandlerOptions.NO) — 재확인 필요. 노드를 꺼도 로봇이 조금씩 움직였는데, 빅핑키 bringup에 0.5초 cmd_vel 타임아웃이 있으므로 **다른 노드가 `/cmd_vel`을 보내고 있었을 가능성** (`ros2 topic info /cmd_vel -v`로 확인 필요, ROS_DOMAIN_ID 충돌 의심)
 - 빅핑키 사실: `/cmd_vel`, `/scan_filtered`, 라이다는 base_link 기준 x=0.185에 **yaw 180°로 뒤집혀** 장착(TF로 처리), 최고 0.25 m/s, 가속 제한 0.4 m/s²
+
+## 다음: 가져와줘 모방학습
+- 계획: `vicpinky_arm/IL_PLAN.md`. 핵심: 그리퍼는 열기/꽉 쥐기 두 값으로 다루고(`teleop_action_processor` 에서 바꿔 녹화), 정책은 `pick_<tool>` 구간만. 나머지는 임무 노드 그대로.
+- 그리퍼 온도: WAIT_TAKE 로그에 1초마다 표시, 55°C 이상이면 경고. 할 일: 쥔 뒤 유지 전류 낮추기(Goal_Current).
