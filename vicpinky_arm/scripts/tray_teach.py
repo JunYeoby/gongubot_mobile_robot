@@ -84,10 +84,10 @@ def build(pts, reverse=False, start_closed=False):
     return [(qs[0], False)] + [(qs[i], pts[i - 1]['slow']) for i in range(1, len(pts))]
 
 
-def path(d, name):
+def path(d, name, start_closed=False):
     """[(자세, 천천히?)...]  place 가 없으면 pick 을 거꾸로 (구간 속도도 같이 뒤집음)."""
     if name in d:
-        return build(d[name])
+        return build(d[name], start_closed=start_closed)
     if name == 'place' and 'pick' in d:
         return build(d['pick'], reverse=True)
     sys.exit(f'저장된 경로가 없습니다: {name}')
@@ -341,7 +341,11 @@ def main():
         edit(a, d)
         return
     if a.cmd == 'play':
-        paths = [path(d, n) for n in a.args]          # 없으면 여기서 먼저 멈춤
+        paths, held = [], False                        # 앞 경로가 쥔 채 끝나면 다음 경로도 쥔 채 (play pick_driver give release)
+        for n in a.args:
+            paths.append(path(d, n, held))             # 없으면 여기서 먼저 멈춤
+            if n in d and any(w.get('grip') for w in d[n]):
+                held = closed_after(d[n])
 
     r = follower(a)
     if a.cmd == 'off':

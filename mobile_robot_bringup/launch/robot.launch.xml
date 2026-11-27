@@ -19,6 +19,7 @@
   <!-- 가져와줘 (임무 노드) -->
   <arg name="take_timeout" default="30.0"/>
   <arg name="turn_deg" default="0.0"/>
+  <arg name="grasp_min" default="49.0"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
   <arg name="follow" default="false"/>
   <arg name="dry_run" default="true"/>
@@ -49,6 +50,7 @@
   <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="screen" if="$(var arm)">
     <param name="take_timeout" value="$(var take_timeout)"/>
     <param name="turn_deg" value="$(var turn_deg)"/>
+    <param name="grasp_min" value="$(var grasp_min)"/>
   </node>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
