@@ -43,15 +43,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 형식을 같이 쓴다)
 
 
-def load_path(name, reverse=False):
-    """tray_seq.json 의 경로를 [(자세, 천천히?)] 로. reverse 면 거꾸로 (구간 속도도 같이 뒤집음). 없으면 None."""
+def load_path(name, reverse=False, holding=False):
+    """tray_seq.json 의 경로를 [(보낼 자세, 천천히?)] 로 (꽉 쥐기 반영, tray_teach.build). 없으면 None.
+    holding: 지금 공구를 쥐고 있는지. 쥐기 표시가 없는 경로(give 등)는 이 상태로 시작한다.
+    거꾸로 돌릴 때 쥐기 표시가 있는 경로(pick)는 원래 방향 시작이 '빈손'이므로 holding 을 쓰지 않는다."""
     w = tt.load().get(name)
     if not w:
         return None
-    if not reverse:
-        return [(p['q'], p['slow']) for p in w]
-    w = w[::-1]
-    return [(w[0]['q'], False)] + [(w[i]['q'], w[i - 1]['slow']) for i in range(1, len(w))]
+    has_grip = any(p.get('grip') for p in w)
+    start_closed = holding and not (reverse and has_grip)
+    return tt.build(w, reverse=reverse, start_closed=start_closed)
 
 
 class Arm:
@@ -224,7 +225,7 @@ class Arm:
                 if self.state not in ('idle', 'holding', 'stopped', 'error'):
                     return False, f'지금({self.state})은 경로를 실행할 수 없음'
                 name = req.get('seq', '')
-                path = load_path(name, bool(req.get('reverse', False)))
+                path = load_path(name, bool(req.get('reverse', False)), holding=self.state == 'holding')
                 if path is None:
                     return False, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
                 after = req.get('after', 'holding')

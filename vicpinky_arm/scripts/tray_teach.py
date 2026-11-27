@@ -18,6 +18,8 @@
   python tray_teach.py add cycle 5           # 5번 뒤에 새 점 넣기 (리더로)
   python tray_teach.py del cycle 5           # 5번 점 지우기
   python tray_teach.py slow cycle 5 on       # 5번 점까지 천천히 (off 면 보통)
+  python tray_teach.py grip pick_driver 4 close   # 4번 점부터 꽉 쥐기 (open = 여기서 열기, none = 표시 지우기)
+  teach 중 입력: c = 저장 + 여기서 꽉 쥐기 (그 뒤로는 리더 그리퍼와 상관없이 최대 힘), o = 저장 + 여기서 열기
   python tray_teach.py off                   # 팔 힘 빼기 (팔이 떨어지니 손으로 받칠 것)
 
 Ctrl+C, play 종료, teach 종료: 팔 힘을 뺀다 (팔이 떨어지니 마지막 점은 home 처럼 안전한 자세로).
@@ -42,6 +44,9 @@ MOTORS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_ro
 ARM = MOTORS[:-1]
 VEL_NORMAL, VEL_FINE = 20.0, 5.0             # 단위/초 (약 36°/s, 9°/s), 가장 많이 움직이는 모터 기준
 HZ = 50
+# 꽉 쥐기: 그리퍼에 공구에 닿은 위치보다 훨씬 안쪽 값을 보내 최대 힘(전류 제한)으로 쥐게 한다.
+# 리더 값(=닿은 위치)을 그대로 보내면 도착한 셈이라 거의 힘을 안 씀 (2026-11-27 측정: 목표 10 → 600 mA)
+GRIP_FIRM = 10.0
 
 
 def load():
@@ -56,14 +61,64 @@ def save(d):
         json.dump(d, f, indent=1, ensure_ascii=False)
 
 
+def build(pts, reverse=False, start_closed=False):
+    """저장된 점 → [(보낼 자세, 천천히?)].
+    grip='close' 점부터 grip='open' 점 전까지는 그리퍼를 GRIP_FIRM 으로 (꽉 쥐기).
+    start_closed: 경로 시작 때 이미 쥐고 있는지 (give·release 처럼 들고 시작하는 경로).
+    reverse: 거꾸로. 쥐기 상태는 앞 방향으로 계산한 뒤 뒤집으므로, 쥔 자리에서 열려 공구를 내려놓는다."""
+    closed, qs = start_closed, []
+    for w in pts:
+        g = w.get('grip')
+        if g == 'close':
+            closed = True
+        elif g == 'open':
+            closed = False
+        q = dict(w['q'])
+        if closed:
+            q['gripper'] = GRIP_FIRM
+        qs.append(q)
+    if not reverse:
+        return [(q, w['slow']) for q, w in zip(qs, pts)]
+    qs, pts = qs[::-1], pts[::-1]
+    return [(qs[0], False)] + [(qs[i], pts[i - 1]['slow']) for i in range(1, len(pts))]
+
+
 def path(d, name):
     """[(자세, 천천히?)...]  place 가 없으면 pick 을 거꾸로 (구간 속도도 같이 뒤집음)."""
     if name in d:
-        return [(w['q'], w['slow']) for w in d[name]]
+        return build(d[name])
     if name == 'place' and 'pick' in d:
-        w = d['pick'][::-1]
-        return [(w[0]['q'], False)] + [(w[i]['q'], w[i - 1]['slow']) for i in range(1, len(w))]
+        return build(d['pick'], reverse=True)
     sys.exit(f'저장된 경로가 없습니다: {name}')
+
+
+def mark(k):
+    """teach 입력 → (천천히?, grip). c = 여기서 꽉 쥐기, o = 여기서 열기 (둘 다 천천히)"""
+    return k in ('s', 'c', 'o'), {'c': 'close', 'o': 'open'}.get(k)
+
+
+def point(r, k):
+    slow, grip = mark(k)
+    w = {'q': now(r), 'slow': slow}
+    if grip:
+        w['grip'] = grip
+    return w
+
+
+def tag(w):
+    return (' (천천히)' if w['slow'] else '') + {'close': ' [꽉 쥐기]', 'open': ' [열기]'}.get(w.get('grip'), '')
+
+
+def leader_action(t, closed):
+    act = t.get_action()
+    if closed:
+        act['gripper.pos'] = GRIP_FIRM                 # 꽉 쥐는 중에는 리더 그리퍼 대신 최대 힘으로
+    return act
+
+
+def closed_after(pts):
+    g = [w.get('grip') for w in pts if w.get('grip')]
+    return bool(g) and g[-1] == 'close'
 
 
 def follower(a):
@@ -147,10 +202,11 @@ def teach(a, d):
     t.connect()
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
-    print(f'[{name}] Enter=저장  s=저장(천천히 구간)  u=취소  q=끝. 첫 점은 시작 자세(home)로.')
+    print(f'[{name}] Enter=저장  s=저장(천천히)  c=저장+여기서 꽉 쥐기  o=저장+여기서 열기  u=취소  q=끝.'
+          f' 첫 점은 시작 자세(home)로.')
     try:
         while True:
-            r.send_action(t.get_action())
+            r.send_action(leader_action(t, closed_after(pts)))
             try:
                 k = q.get_nowait()
             except queue.Empty:
@@ -163,9 +219,11 @@ def teach(a, d):
                     pts.pop()
                 print(f'  취소 → {len(pts)}개')
                 continue
-            pts.append({'q': now(r), 'slow': k == 's'})
+            pts.append(point(r, k))
             warn_edge(pts[-1]['q'])
-            print(f'  {len(pts)}번 저장{" (천천히)" if k == "s" else ""}: {pts[-1]["q"]}')
+            print(f'  {len(pts)}번 저장{tag(pts[-1])}: {pts[-1]["q"]}')
+            if pts[-1].get('grip') == 'close':
+                print('  → 지금부터 팔로워가 꽉 쥡니다 (리더 그리퍼와 상관없이). 열려면 o')
     except KeyboardInterrupt:
         print('\nCtrl+C')
     finally:
@@ -185,18 +243,18 @@ def capture(a, msg):
     t.connect()
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
-    print(msg + '  Enter=저장  s=저장(천천히)  q=취소')
+    print(msg + '  Enter=저장  s=저장(천천히)  c=꽉 쥐기  o=열기  q=취소')
     got = None
     try:
         while True:
-            r.send_action(t.get_action())
+            r.send_action(leader_action(t, False))
             try:
                 k = q.get_nowait()
             except queue.Empty:
                 time.sleep(1.0 / HZ)
                 continue
             if k != 'q':
-                got = {'q': now(r), 'slow': k == 's'}
+                got = point(r, k)
                 warn_edge(got['q'])
             break
     except KeyboardInterrupt:
@@ -222,15 +280,21 @@ def edit(a, d):
         pts.pop(i - 1)
     elif a.cmd == 'slow':
         pts[i - 1]['slow'] = a.args[2] == 'on'
+    elif a.cmd == 'grip':
+        v = a.args[2]
+        if v in ('close', 'open'):
+            pts[i - 1]['grip'] = v
+        else:
+            pts[i - 1].pop('grip', None)
     save(d)
     print(f'[{name}] {len(pts)}개:')
     for j, w in enumerate(pts, 1):
-        print(f'  {j}{" (천천히)" if w["slow"] else ""} {w["q"]}')
+        print(f'  {j}{tag(w)} {w["q"]}')
 
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['teach', 'list', 'go', 'nudge', 'play', 'off', 'retake', 'add', 'del', 'slow'])
+    ap.add_argument('cmd', choices=['teach', 'list', 'go', 'nudge', 'play', 'off', 'retake', 'add', 'del', 'slow', 'grip'])
     ap.add_argument('args', nargs='*')
     ap.add_argument('--step', action='store_true', help='웨이포인트마다 Enter 를 눌러야 다음으로 진행')
     ap.add_argument('--keep', type=int, default=0, help='teach: 앞의 N개 점은 남기고 그 뒤부터 새로 저장')
@@ -246,12 +310,12 @@ def main():
         for k, v in d.items():
             print(f'{k}: {len(v)}개')
             for i, w in enumerate(v, 1):
-                print(f'  {i}{" (천천히)" if w["slow"] else ""} {w["q"]}')
+                print(f'  {i}{tag(w)} {w["q"]}')
         return
     if a.cmd == 'teach':
         teach(a, d)
         return
-    if a.cmd in ('retake', 'add', 'del', 'slow'):
+    if a.cmd in ('retake', 'add', 'del', 'slow', 'grip'):
         edit(a, d)
         return
     if a.cmd == 'play':
