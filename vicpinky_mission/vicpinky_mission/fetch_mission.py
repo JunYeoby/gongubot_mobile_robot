@@ -17,6 +17,8 @@
   되돌려 넣기는 저장하지 않는다: give 를 거꾸로 → pick_<tool> 을 거꾸로 (잡은 자리에서 그리퍼가 열려 공구가 칸에 들어감)
 """
 
+from . import handover as ho
+
 TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너'}
 
 # 센서 판단 기준 (2026-11-27 grip_probe 측정: 빈손 닫힘 47.5, 드라이버 쥠 50.5, 흔들림 ±0.01)
@@ -28,7 +30,7 @@ class Cancelled(Exception):
 
 
 class FetchMission:
-    def __init__(self, io, tool, take_timeout=30.0, turn_deg=0.0, grasp_min=GRASP_MIN, pick_retry=1):
+    def __init__(self, io, tool, take_timeout=30.0, turn_deg=0.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None):
         self.io = io
         self.tool = tool
         self.name = TOOL_NAMES.get(tool, tool)
@@ -38,14 +40,20 @@ class FetchMission:
         self.pick_retry = pick_retry
         self.turned = False
         self.gave = False
+        # 손 따라 건네기 설정 (None 이면 안 씀). 키: hfov, deadband, max_turn, sh_min, turn_sign, look_sec, near_px
+        self.hand = hand
+        self.hand_yaw = 0.0          # 손 쪽으로 돈 각도 (끝나면 되돌림)
+        self.hand_target = None      # 손 높이에 맞춰 간 자세 (None 이면 고정 give 자세)
+        self.corrected = False
 
     # ---------- 공통 ----------
     def state(self, s):
         self.io.set_state(s)
 
-    def arm(self, seq, after, reverse=False):
-        """팔 경로 실행 후 끝날 때까지 기다림. 성공 True. 멈춤이면 Cancelled."""
-        ok, msg = self.io.arm_run(seq, after=after, reverse=reverse)
+    def arm(self, seq, after, reverse=False, **extra):
+        """팔 경로 실행 후 끝날 때까지 기다림. 성공 True. 멈춤이면 Cancelled.
+        extra: start(경로 몇 번부터) / qs·grip(계산한 자세 직접)"""
+        ok, msg = self.io.arm_run(seq, after=after, reverse=reverse, **extra)
         if not ok:
             self.io.log(f'팔 거절: {seq} {msg}')
             return False
@@ -101,19 +109,21 @@ class FetchMission:
                 return self.fail()
             self.turned = True
 
-        if io.has_path('give'):
-            self.state('GIVE')
-            if not self.arm('give', after='holding'):
-                io.say('건네다가 문제가 생겼어요.')
-                return self.fail()
-            self.gave = True
+        if not (self.hand and self.give_to_hand()):   # 손 따라 건네기 (안 되면 아래 고정 자세)
+            if io.has_path('give'):
+                self.state('GIVE')
+                if not self.arm('give', after='holding'):
+                    io.say('건네다가 문제가 생겼어요.')
+                    return self.fail()
+                self.gave = True
 
         self.state('WAIT_TAKE')
         if getattr(io, 'use_pull', False):
             io.say(f'{self.name} 여기 있어요. 잡아서 가져가세요.')
         else:
             io.say(f'{self.name} 여기 있어요. 잡으시고 "됐어"라고 말해 주세요.')
-        got = io.wait_take(self.take_timeout)        # 'pull'(당김 감지) / 'confirm'("됐어") / 'timeout' / 'cancel'
+        corrector = self.correct_once if self.hand_target is not None else None
+        got = io.wait_take(self.take_timeout, corrector=corrector)   # 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'
         if got == 'cancel':
             raise Cancelled()
         if got == 'timeout':
@@ -130,7 +140,12 @@ class FetchMission:
             return self.fail()
 
         self.state('RELEASE')
-        if not self.arm('release', after='idle'):
+        if self.hand_target is not None:              # 손에 맞춘 자세: 그 자리에서 스르르 열고 → release 2번부터 (물러나기 → home)
+            ok = (self.arm('', after='holding', qs=[{'q': self.hand_target, 'slow': True}], grip='open')
+                  and self.arm('release', after='idle', start=2))
+        else:
+            ok = self.arm('release', after='idle')
+        if not ok:
             io.say('놓다가 문제가 생겼어요.')
             return self.fail()
         self.turn_back()
@@ -161,10 +176,105 @@ class FetchMission:
         return 'DONE'
 
     def turn_back(self):
-        if self.turned:
+        back = (self.turn_deg if self.turned else 0.0) + self.hand_yaw
+        if back:
             self.state('TURN_BACK')
-            self.io.turn(-self.turn_deg)
-            self.turned = False
+            self.io.turn(-back)
+        self.turned, self.hand_yaw = False, 0.0
+
+    # ---------- 손 따라 건네기 ----------
+    def look(self, ref, sec):
+        """sec 초 동안 손을 찾아 안정되면 (u, v, sh_w), 아니면 None."""
+        f = ho.HandFilter()
+        sh = None
+        t_end = self.io.now() + sec
+        while self.io.now() < t_end:
+            if self.io.cancelled():
+                raise Cancelled()
+            msg = self.io.hand_frame()
+            h = ho.offered_hand(msg, ref) if msg else None
+            if h:
+                f.add(self.io.now(), h['u'], h['v'])
+                sh = h['sh_w'] or sh
+                st = f.stable()
+                if st:
+                    return st[0], st[1], sh
+            self.io.sleep(0.05)
+        return None
+
+    def give_to_hand(self):
+        """①찾기(바퀴로 몸 돌리기) → ②내밀기(손 높이에 맞춘 자세, 끝은 천천히). 해냈으면 True.
+        손이 안 보이거나 보정이 없으면 False (고정 give 자세로)."""
+        io, hc = self.io, self.hand
+        calib, grid = io.hand_calib(), io.path_q('give_grid')
+        if not calib or not grid:
+            io.log('손 따라 건네기: 보정(give_calib) 또는 give_grid 가 없음 → 고정 자세')
+            return False
+        pairs = ho.grid_by_v(calib, grid)
+        ref = (calib['u_ref'], pairs[len(pairs) // 2][0])
+        self.state('FIND_HAND')
+        io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
+        h = self.look(ref, hc['look_sec'])
+        if h is None:
+            io.log('손을 못 찾음 → 고정 자세')
+            return False
+        # 거리: 어깨 폭이 너무 작으면(멀면) 다가오라고 안내 (한 번)
+        if hc['sh_min'] and h[2] and h[2] < hc['sh_min']:
+            io.say('조금 더 가까이 와 주세요.')
+            h = self.look(ref, hc['look_sec']) or h
+        # ① 좌우: 바퀴로 제자리 회전 (팔은 들고 있는 자세 그대로). 두 번까지 다시 보고 고침
+        for _ in range(2):
+            err = ho.yaw_error_deg(h[0], calib['u_ref'], calib.get('w', 640), hc['hfov'])
+            if abs(err) <= hc['deadband']:
+                break
+            room = hc['max_turn'] - abs(self.hand_yaw)
+            deg = max(-room, min(room, -err * hc['turn_sign']))
+            if abs(deg) < 1.0 or not io.turn(deg):
+                break
+            self.hand_yaw += deg
+            h = self.look(ref, hc['look_sec']) or h
+        # ② 높이: 손 높이에 맞게 섞은 자세로. 가는 길 70% 는 보통 속도, 마지막 30% 는 천천히
+        target = ho.blend_height(h[1], pairs)
+        cur = io.arm_pose()
+        if not cur:
+            return False
+        mid = {m: cur[m] + (target[m] - cur[m]) * 0.7 for m in cur}
+        self.state('GIVE')
+        if not self.arm('', after='holding', qs=[{'q': mid, 'slow': False}, {'q': target, 'slow': True}]):
+            io.log('손 높이 자세로 못 감 → 고정 자세')
+            return False
+        self.gave, self.hand_target = True, target
+        io.log(f'손 위치 u={h[0]:.0f} v={h[1]:.0f} → 몸 {self.hand_yaw:+.0f}°, 높이 자세로 내밂')
+        return True
+
+    def correct_once(self):
+        """기다리는 중 딱 한 번: 손이 많이 옮겨졌고 아직 그리퍼에 안 닿았으면 높이만 작게 고친다. 움직였으면 True."""
+        if self.corrected:
+            return False
+        calib, grid = self.io.hand_calib(), self.io.path_q('give_grid')
+        msg = self.io.hand_frame()
+        if not (calib and grid and msg):
+            return False
+        pairs = ho.grid_by_v(calib, grid)
+        ref = (calib['u_ref'], pairs[len(pairs) // 2][0])
+        h = ho.offered_hand(msg, ref)
+        if not h:
+            return False
+        if not hasattr(self, 'cfilt'):
+            self.cfilt = ho.HandFilter(window=0.8)
+        self.cfilt.add(self.io.now(), h['u'], h['v'])
+        st = self.cfilt.stable()                       # 흔들리는 한 프레임으로는 안 움직임
+        if not st:
+            return False
+        new = ho.blend_height(st[1], pairs)
+        if ho.max_diff(new, self.hand_target) < 4.0:  # 거의 같으면 그대로 (가만히 있는 게 받기 쉬움)
+            return False
+        self.corrected = True
+        if self.arm('', after='holding', qs=[{'q': new, 'slow': True}]):
+            self.hand_target = new
+            self.io.log('손이 옮겨져서 높이를 한 번 고침')
+            return True
+        return False
 
     def fail(self):
         self.state('FAILED')

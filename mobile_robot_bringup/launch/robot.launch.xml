@@ -23,6 +23,8 @@
   <arg name="pull_delta" default="0.8"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
   <arg name="follow" default="false"/>
+  <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
+  <arg name="hand_give" default="false"/>
   <arg name="dry_run" default="true"/>
   <arg name="video_device" default="/dev/video0"/>
   <arg name="camera_x" default="-0.25"/>
@@ -53,18 +55,23 @@
     <param name="turn_deg" value="$(var turn_deg)"/>
     <param name="grasp_min" value="$(var grasp_min)"/>
     <param name="pull_delta" value="$(var pull_delta)"/>
+    <param name="hand_give" value="$(var hand_give)"/>
   </node>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
   <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="screen"/>
 
-  <group if="$(var follow)">
+  <!-- 카메라 + 사람 인식: 이리 와(follow) 또는 손 따라 건네기(hand_give) 중 하나라도 켜면 -->
+  <group if="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')">
     <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
       <arg name="model" value="yolo11n-pose.pt"/>
       <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
       <arg name="select_window" value="8.0"/>
     </include>
+  </group>
+
+  <group if="$(var follow)">
     <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="screen">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 cmd_vel_mux 를 거친다 -->

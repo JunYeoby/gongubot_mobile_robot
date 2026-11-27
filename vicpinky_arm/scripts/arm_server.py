@@ -43,6 +43,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 형식을 같이 쓴다)
 
 
+DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 나가도 되는 여유 [단위]
+
+
 def load_path(name, reverse=False, holding=False):
     """tray_seq.json 의 경로를 [(보낼 자세, 천천히?)] 로 (꽉 쥐기 반영, tray_teach.build). 없으면 None.
     holding: 지금 공구를 쥐고 있는지. 쥐기 표시가 없는 경로(give 등)는 이 상태로 시작한다.
@@ -206,9 +209,11 @@ class Arm:
                     return
                 if gs:                              # 팔이 그 자리에 다 선 뒤 쥐기/열기 → 1초 기다림 (속도 배율과 무관)
                     tt.settle(self.r, gs[0], stop=self.stop_evt.is_set)
-                    if not tt.firm(q):
+                    if not tt.firm(q):              # 놓기: 스르르 열기 (현재 그리퍼 위치에서)
                         self.gc.full()
-                    self.r.send_action({f'{m}.pos': v for m, v in q.items()})
+                        tt.open_ramp(self.r, q, tt.now(self.r)['gripper'])
+                    else:
+                        self.r.send_action({f'{m}.pos': v for m, v in q.items()})
                     self.grip_cmd = q['gripper']
                     time.sleep(tt.GRIP_SETTLE)
                 prev = q
@@ -223,6 +228,32 @@ class Arm:
         except Exception as e:                      # USB 빠짐·모터 에러 등 → 연결을 끊고 watchdog 가 다시 연결
             self.state = 'error'
             self.drop(e)
+
+    def direct_path(self, req):
+        """{"qs":[{"q":{관절},"slow":bool}], "grip":"keep"|"open"} → path. 범위 밖이면 거부.
+        범위 = give_grid·give 자세들과 지금 자세를 감싸는 상자 (±DIRECT_MARGIN). 그 밖으로 가는 자세는 받지 않는다."""
+        d = tt.load()
+        ref = [w['q'] for w in d.get('give_grid', [])] + [w['q'] for w in d.get('give', [])]
+        if not ref:
+            return None, 'give_grid / give 경로가 없음'
+        cur = tt.now(self.r)
+        ref.append(cur)
+        env = {m: (min(q[m] for q in ref) - DIRECT_MARGIN, max(q[m] for q in ref) + DIRECT_MARGIN) for m in tt.ARM}
+        g = self.grip_cmd
+        held = self.state == 'holding' and g is not None and g <= tt.GRIP_FIRM + 0.5
+        if req.get('grip') == 'open':
+            grip = tt.GRIP_OPEN
+        else:
+            grip = tt.GRIP_FIRM if held else cur['gripper']
+        path = []
+        for w in req['qs']:
+            q = {m: float(w['q'][m]) for m in tt.ARM}
+            bad = [m for m in tt.ARM if not env[m][0] <= q[m] <= env[m][1]]
+            if bad:
+                return None, '범위 밖 자세 거부: ' + ', '.join(f'{m}={q[m]:.1f}' for m in bad)
+            q['gripper'] = grip
+            path.append((q, bool(w.get('slow', False))))
+        return path, ''
 
     def set(self, state, msg):
         self.state, self.msg = state, msg
@@ -258,10 +289,17 @@ class Arm:
             elif cmd == 'run':
                 if self.state not in ('idle', 'holding', 'stopped', 'error'):
                     return False, f'지금({self.state})은 경로를 실행할 수 없음'
-                name = req.get('seq', '')
-                path = load_path(name, bool(req.get('reverse', False)), holding=self.state == 'holding')
-                if path is None:
-                    return False, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
+                if req.get('qs'):                   # 손 따라 건네기: 계산한 자세를 직접 (찍어 둔 범위 안에서만)
+                    path, err = self.direct_path(req)
+                    if err:
+                        return False, err
+                else:
+                    name = req.get('seq', '')
+                    path = load_path(name, bool(req.get('reverse', False)), holding=self.state == 'holding')
+                    if path is None:
+                        return False, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
+                    start = int(req.get('start', 1))  # 예: release 를 2번부터 (1번 '열기'는 이미 한 경우)
+                    path = path[max(0, start - 1):]
                 after = req.get('after', 'holding')
                 if after not in ('holding', 'idle'):
                     return False, f'after 는 holding 또는 idle: {after}'

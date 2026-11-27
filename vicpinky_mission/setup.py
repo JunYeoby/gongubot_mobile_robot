@@ -21,6 +21,7 @@ setup(
     entry_points={
         'console_scripts': [
             'mission_node = vicpinky_mission.mission_node:main',
+            'give_calib = vicpinky_mission.give_calib:main',
         ],
     },
 )

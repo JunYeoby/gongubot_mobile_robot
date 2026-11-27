@@ -257,6 +257,7 @@ def firm(q):
     return q['gripper'] <= GRIP_FIRM + 0.5
 
 
+GRIP_OPEN_SEC = 0.4  # 놓을 때 그리퍼를 이 시간에 걸쳐 스르르 연다 (탁 열면 공구가 튐)
 GRIP_SETTLE = 1.0    # 쥐기/열기가 바뀌는 점에서 그리퍼가 다 닫히거나(열리거나) 기다리는 시간(초). 안 기다리면 덜 쥔 채 들어올림
 
 
@@ -284,6 +285,18 @@ def grip_step(prev, q):
     before = dict(q)
     before['gripper'] = prev['gripper']
     return before, q
+
+
+def open_ramp(r, q, g_from, sec=None):
+    """팔은 q 에 세운 채 그리퍼만 g_from → q['gripper'] 로 sec 초에 걸쳐 (부드럽게 놓기)."""
+    sec = GRIP_OPEN_SEC if sec is None else sec
+    n = max(1, int(sec * HZ))
+    for i in range(1, n + 1):
+        s = 0.5 - 0.5 * math.cos(math.pi * i / n)
+        w = dict(q)
+        w['gripper'] = g_from + (q['gripper'] - g_from) * s
+        r.send_action({f'{m}.pos': v for m, v in w.items()})
+        time.sleep(1.0 / HZ)
 
 
 def blend(cur, target, s):
@@ -501,9 +514,11 @@ def main():
                     if gs:                             # 팔부터 그 자리에 정확히 세우고 → 쥐기/열기 → 1초 기다림
                         move(r, gs[0], VEL_FINE if slow else VEL_NORMAL, a.speed)
                         settle(r, gs[0])
-                        if not firm(q):
+                        if not firm(q):                # 놓기: 스르르 열기
                             gc.full()
-                        r.send_action({f'{m}.pos': v for m, v in q.items()})
+                            open_ramp(r, q, now(r)['gripper'])
+                        else:
+                            r.send_action({f'{m}.pos': v for m, v in q.items()})
                         time.sleep(GRIP_SETTLE)
                     else:
                         move(r, q, VEL_FINE if slow else VEL_NORMAL, a.speed)

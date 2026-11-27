@@ -2,6 +2,7 @@
 
 구독  /camera/image_raw              sensor_msgs/Image (rgb8 또는 bgr8)
 발행  /person/target                 vicpinky_interfaces/PersonTarget (프레임마다)
+      /person/wrists                 std_msgs/String JSON (프레임마다, 건네기용: 사람마다 손목·어깨 화면 좌표)
       /person/debug_image/compressed sensor_msgs/CompressedImage (debug_rate Hz, 관제·확인용)
 서비스 /person/select                 std_srvs/Trigger  새 대상 고르기 시작 (select_window초 동안)
       /person/reset                  std_srvs/Trigger  대상 해제
@@ -9,6 +10,7 @@
 select_window = 0 이면 항상 새 대상을 고른다 (책상 테스트용).
 실제 운용에서는 음성 명령 노드가 /person/select 를 부른 뒤에만 대상을 잡는다.
 """
+import json
 import math
 import time
 
@@ -18,6 +20,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CompressedImage, Image
+from std_msgs.msg import String
 from std_srvs.srv import Trigger
 from ultralytics import YOLO
 from vicpinky_interfaces.msg import PersonTarget
@@ -36,6 +39,17 @@ def image_to_bgr(msg):
         img = buf.reshape(msg.height, msg.step // 2, 2)[:, :msg.width]
         return cv2.cvtColor(img, cv2.COLOR_YUV2BGR_YUY2)
     raise ValueError(f'지원하지 않는 인코딩: {msg.encoding}')
+
+
+def wrists_json(people, w_img, h_img, now):
+    """건네기용: 사람마다 박스·어깨·손목 화면 좌표. 신뢰도 낮은 점은 c 로 거른다 (받는 쪽에서)."""
+    out = []
+    for pid, box, kp, cf, _ in people:
+        pts = {}
+        for name, i in (('ls', 5), ('rs', 6), ('lw', 9), ('rw', 10)):
+            pts[name] = [round(float(kp[i][0]), 1), round(float(kp[i][1]), 1), round(float(cf[i]), 2)]
+        out.append({'id': int(pid), 'box': [round(float(v), 1) for v in box], **pts})
+    return {'t': now, 'w': w_img, 'h': h_img, 'people': out}
 
 
 class RaisedHandNode(Node):
@@ -60,6 +74,7 @@ class RaisedHandNode(Node):
         self.last_t = time.time()
 
         self.pub = self.create_publisher(PersonTarget, '/person/target', 10)
+        self.pub_wr = self.create_publisher(String, '/person/wrists', 10)
         self.pub_dbg = self.create_publisher(CompressedImage, '/person/debug_image/compressed', 1)
         self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
         self.create_service(Trigger, '/person/select', self.on_select)
@@ -120,6 +135,7 @@ class RaisedHandNode(Node):
                 out.raise_score = float(s) if s is not None else 0.0
                 out.box_height = float(box[3] - box[1])
         self.pub.publish(out)
+        self.pub_wr.publish(String(data=json.dumps(wrists_json(people, w_img, h_img, now))))
 
         dt = now - self.last_t
         self.last_t = now
