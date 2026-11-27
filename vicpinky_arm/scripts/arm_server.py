@@ -12,8 +12,12 @@
   done    (됐어)  : support_end+1 ~ 끝 번 점 → 거치대에 돌려놓고 home, 끝나면 팔 힘 OFF
   stop    (멈춰)  : 지금 자리에서 멈추고 힘 유지
   status          : 상태 확인
+  run             : 이름 있는 경로 하나 실행 (가져와줘 임무용). {"cmd":"run","seq":"pick_driver","reverse":false,"after":"holding"}
+                    after: 끝난 뒤 상태. holding(공구를 든 채 힘 유지) / idle(home, 힘 OFF)
+                    reverse: 경로를 거꾸로 (pick 을 거꾸로 = 공구를 칸에 도로 넣기). 경로 파일은 실행할 때마다 다시 읽음
 
 상태: idle(home, 힘 OFF) → moving_support → supporting → moving_done → idle
+      run: idle/holding → moving_run → holding 또는 idle
       offline: 팔이 아직 연결 안 됨. 2초마다 다시 연결을 시도하므로 서버를 먼저 켜고 팔을 나중에 꽂아도 된다.
                쉬던 중(idle)에 빠졌으면 다시 꽂았을 때 idle, 움직이거나 받치던 중이었으면 stopped 로 돌아온다
       stop 을 받으면 stopped. stopped / error 에서는 support(처음부터) / done(돌려놓기) 둘 다 받는다.
@@ -37,6 +41,17 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 형식을 같이 쓴다)
 
 
+def load_path(name, reverse=False):
+    """tray_seq.json 의 경로를 [(자세, 천천히?)] 로. reverse 면 거꾸로 (구간 속도도 같이 뒤집음). 없으면 None."""
+    w = tt.load().get(name)
+    if not w:
+        return None
+    if not reverse:
+        return [(p['q'], p['slow']) for p in w]
+    w = w[::-1]
+    return [(w[0]['q'], False)] + [(w[i]['q'], w[i - 1]['slow']) for i in range(1, len(w))]
+
+
 class Arm:
     def __init__(self, a):
         d = tt.load()
@@ -58,6 +73,7 @@ class Arm:
         self.state = 'offline'
         self.msg = ''
         self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
+        self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
         print(f'[arm] 경로 "{a.seq}": 받쳐줘 1~{n}번, 됐어 {n + 1}~{len(pts)}번, 속도 x{a.speed}')
         # 팔(USB·12V)을 나중에 꽂아도, 중간에 빠졌다 다시 꽂아도 알아서 연결한다
@@ -155,7 +171,8 @@ class Arm:
         print(f'[arm] {state} {msg}')
 
     # ---------- 명령 ----------
-    def handle(self, cmd):
+    def handle(self, cmd, req=None):
+        req = req or {}
         with self.lock:
             busy = self.busy()
             if cmd == 'status':
@@ -169,6 +186,9 @@ class Arm:
                 return False, '아직 움직이는 중'
             if self.r is None:
                 return False, '팔이 연결되지 않음 (USB·12V 전원 확인)'
+            # 가져와줘 경로를 하다 멈춘 팔(공구를 들고 있을 수 있음)에는 트레이 동작을 하지 않는다
+            if cmd in ('support', 'done') and self.state in ('stopped', 'error') and self.kind == 'run':
+                return False, '가져와줘 하다 멈춘 상태: "됐어"로 공구부터 정리 (임무 노드)'
             if cmd == 'support':
                 if self.state not in ('idle', 'stopped', 'error'):
                     return False, f'지금({self.state})은 받쳐줘를 할 수 없음'
@@ -177,8 +197,20 @@ class Arm:
                 if self.state not in ('supporting', 'stopped', 'error'):
                     return False, f'지금({self.state})은 됐어를 할 수 없음'
                 path, moving, after = self.done_path, 'moving_done', 'idle'
+            elif cmd == 'run':
+                if self.state not in ('idle', 'holding', 'stopped', 'error'):
+                    return False, f'지금({self.state})은 경로를 실행할 수 없음'
+                name = req.get('seq', '')
+                path = load_path(name, bool(req.get('reverse', False)))
+                if path is None:
+                    return False, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
+                after = req.get('after', 'holding')
+                if after not in ('holding', 'idle'):
+                    return False, f'after 는 holding 또는 idle: {after}'
+                moving = 'moving_run'
             else:
                 return False, f'모르는 명령: {cmd}'
+            self.kind = 'run' if cmd == 'run' else 'tray'
             self.stop_evt.clear()
             self.set(moving, '')
             self.worker = threading.Thread(target=self.run, args=(path, moving, after), daemon=True)
@@ -211,12 +243,14 @@ def main():
         def handle(self):
             for line in self.rfile:
                 try:
-                    cmd = json.loads(line).get('cmd', '')
+                    req = json.loads(line)
+                    cmd = req.get('cmd', '')
                 except ValueError:
-                    cmd = ''
-                ok, msg = arm.handle(cmd)
+                    req, cmd = {}, ''
+                ok, msg = arm.handle(cmd, req)
                 if cmd != 'status':
-                    print(f'[arm] 요청 {cmd!r} → {"OK" if ok else "거절"} {msg}')
+                    what = f'{cmd} {req.get("seq", "")}{" (거꾸로)" if req.get("reverse") else ""}'.strip()
+                    print(f'[arm] 요청 {what!r} → {"OK" if ok else "거절"} {msg}')
                 out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg}
                 self.wfile.write((json.dumps(out, ensure_ascii=False) + '\n').encode())
 

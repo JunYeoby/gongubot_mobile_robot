@@ -1,0 +1,88 @@
+# vicpinky_mission — 임무층 ("가져와줘")
+
+여러 단계로 이루어진 작업의 **순서와 실패 대처**를 맡는다. 각 기능(팔·바퀴)은 순서를 모르고, 이 노드가 지휘한다.
+
+```
+"핑키야, 드라이버 가져와줘" → stt → command_node ─/mission/request {"cmd":"fetch","tool":"driver"}─▶ mission_node
+                                                                                                   ├─ 팔: arm_server "run" (소켓)
+                                                                                                   ├─ 바퀴: /cmd_vel_mission → cmd_vel_mux (turn_deg 쓸 때만)
+                                                                                                   └─ 말: /robot/say → tts
+```
+
+## 상태도 (가져와줘)
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+    IDLE --> CHECK: "○○ 가져와줘"
+    CHECK --> FAILED: 팔 작업 중 / 팔 연결 안 됨 / 경로 안 배움
+    CHECK --> PICK: 팔 idle
+    PICK --> FAILED: 팔 에러
+    PICK --> TURN: turn_deg ≠ 0
+    PICK --> GIVE: give 경로 있음
+    PICK --> WAIT_TAKE: give 경로 없음
+    TURN --> GIVE
+    GIVE --> WAIT_TAKE
+    WAIT_TAKE --> RELEASE: "됐어"
+    WAIT_TAKE --> PUT_BACK: 30초 지남
+    RELEASE --> TURN_BACK: 돌았으면
+    RELEASE --> DONE
+    TURN_BACK --> DONE
+    PUT_BACK --> DONE
+    DONE --> IDLE
+    FAILED --> IDLE
+    PICK --> STOPPED: "멈춰"
+    GIVE --> STOPPED: "멈춰"
+    WAIT_TAKE --> STOPPED: "멈춰"
+    STOPPED --> PUT_BACK: "됐어"
+```
+
+| 상태 | 하는 일 | 로봇이 하는 말 |
+|---|---|---|
+| CHECK | 팔이 idle 인지, 경로를 배웠는지 확인 | (실패 시) "지금 다른 작업 중이에요" / "아직 ○○ 가져오는 동작을 배우지 않았어요" |
+| PICK | `pick_<tool>` 실행 → 공구를 든 채 힘 유지 | "네, ○○ 가져다 드릴게요." |
+| TURN | 로봇 제자리 회전 (`turn_deg`, 기본 0 = 안 함) | |
+| GIVE | `give` 실행 → 작업자 쪽으로 내밂 (경로 없으면 건너뜀) | |
+| WAIT_TAKE | "됐어"를 30초 기다림 | "○○ 여기 있어요. 잡으시고 '됐어'라고 말해 주세요." |
+| RELEASE | `release` 실행 → 그리퍼 열고 home, 힘 OFF | "필요하면 또 불러 주세요." |
+| PUT_BACK | `give` 거꾸로 → `pick_<tool>` 거꾸로 = 공구를 칸에 도로 넣음 | "안 가져가셔서 다시 넣어 둘게요." |
+| STOPPED | "멈춰"로 멈춘 상태. 팔은 그 자리에서 힘 유지 | "멈췄어요. '됐어'라고 하시면 공구를 제자리에 넣을게요." |
+
+임무 중에는 "받쳐줘"·"이리 와"를 받지 않는다 ("지금 공구 전달 중이에요"). 팔이 공구를 든 상태(`holding`)에서는 cmd_vel_mux 가 다가가기·Nav2 를 막는다.
+
+## 팔 경로 배우기 (`tray_teach.py`, 이름 고정)
+
+```bash
+# [노트북] LeRobot venv. robot / lerobot-teleoperate 는 꺼 둘 것
+source ~/venv/il/bin/activate
+cd ~/vicpinky_ws/src/vicpinky_voice/vicpinky_arm/scripts
+python tray_teach.py teach pick_driver   # 드라이버 칸에서 집기
+python tray_teach.py teach give          # 내밀기 (공구 공통, 선택)
+python tray_teach.py teach release       # 놓고 home (공구 공통)
+python tray_teach.py teach pick_wrench   # 스패너 칸에서 집기
+```
+
+| 경로 | 첫 점 | 중간 | 마지막 점 |
+|---|---|---|---|
+| `pick_<tool>` | **home** (그리퍼 열림) | 칸 바로 위 → `s` 로 천천히 내려가기 → **그리퍼 닫고 저장** → `s` 로 들어올리기 | **들고 있는 자세** |
+| `give` | `pick` 의 마지막 자세 | | 작업자 쪽으로 내민 자세 |
+| `release` | `give` 의 마지막 자세 (give 없으면 `pick` 마지막) | **그리퍼 열고 저장** → 물러나기 | **home** |
+
+- 되돌려 넣기는 따로 배우지 않는다: `pick` 을 거꾸로 돌리면 잡은 자리에서 그리퍼가 열려 공구가 칸에 들어간다
+- 경로는 실행할 때마다 다시 읽으므로 arm_server 를 다시 켤 필요 없다
+- 공구 트레이 위치가 바뀌면 `pick_<tool>` 을 다시 배운다 (`retake` / `nudge` 로 한 점만 고쳐도 됨)
+- 나중에 모방학습 정책이 생기면 `pick_<tool>` 자리를 정책 실행으로 바꾸면 된다 (상태 머신은 그대로)
+
+## 시험
+
+```bash
+# 경로를 배운 뒤, [노트북]
+robot
+# 음성: "핑키야, 드라이버 가져와줘" → (내밀면) 공구 잡고 "핑키야, 됐어"
+# 글자로: ros2 topic pub --once /voice/command std_msgs/msg/String "{data: '드라이버 가져와줘'}"
+ros2 topic echo /mission/state      # 상태 변화 보기
+```
+
+파라미터: `take_timeout`(30 s), `turn_deg`(0 = 안 돎). `robot take_timeout:=20.0 turn_deg:=180.0` 처럼 바꿈
+
+나중에 할 것: 그리퍼 전류로 "사람이 잡아당김"을 감지해서 "됐어" 없이 놓기

@@ -26,11 +26,12 @@ def to_arm_cmd(text):
     return None
 
 
-def send(cmd, host='127.0.0.1', port=5577, timeout=1.0):
-    """arm_server 에 명령 하나를 보내고 응답 dict 를 돌려준다. 서버가 없으면 ok=False."""
+def send(cmd, host='127.0.0.1', port=5577, timeout=1.0, **extra):
+    """arm_server 에 명령 하나를 보내고 응답 dict 를 돌려준다. 서버가 없으면 ok=False.
+    extra: run 명령의 seq / reverse / after 등"""
     try:
         with socket.create_connection((host, port), timeout=timeout) as s:
-            s.sendall((json.dumps({'cmd': cmd}) + '\n').encode())
+            s.sendall((json.dumps({'cmd': cmd, **extra}) + '\n').encode())
             buf = b''
             while not buf.endswith(b'\n'):
                 chunk = s.recv(4096)

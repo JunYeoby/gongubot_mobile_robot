@@ -2,7 +2,7 @@
 
 구독  /person/target  (vicpinky_interfaces/PersonTarget)  ← raised_hand_node
       /scan_filtered  (sensor_msgs/LaserScan)              ← 빅핑키 bringup
-발행  /cmd_vel        (geometry_msgs/Twist)    dry_run=false 일 때만
+발행  /cmd_vel        (geometry_msgs/Twist)    dry_run=false 일 때만 (cmd_topic 파라미터로 변경, robot.launch 는 /cmd_vel_follow)
       /follow/cmd_vel_preview                  dry_run=true 일 때 (로봇 안 움직임)
       /follow/state   (std_msgs/String)
       /robot/say      (std_msgs/String)         작업자에게 알릴 말 (예: "작업 중이에요"). 스피커 노드가 생기면 읽어 준다
@@ -68,7 +68,7 @@ class ApproachNode(Node):
         scan_topic = p('scan_topic', '/scan_filtered').value
         # 이 상태일 때는 팔이 작업 중이라 주행 금지 (idle, offline 은 허용)
         self.arm_busy_states = set(p('arm_busy_states', ['moving_support', 'supporting', 'moving_done',
-                                                         'stopped', 'error']).value)
+                                                         'moving_run', 'holding', 'stopped', 'error']).value)
         self.arm_timeout = p('arm_state_timeout', 2.0).value
         self.arm_state = ''
         self.arm_t = 0.0
@@ -84,7 +84,9 @@ class ApproachNode(Node):
         self.tf_listener = TransformListener(self.tf_buf, self)
         self.create_subscription(PersonTarget, '/person/target', self.on_target, 10)
         self.create_subscription(LaserScan, scan_topic, self.on_scan, qos_profile_sensor_data)
-        out_topic = '/follow/cmd_vel_preview' if self.dry_run else '/cmd_vel'
+        # 실제 주행 출력 토픽. robot.launch 에서는 /cmd_vel_follow 로 바꿔서 cmd_vel_mux 를 거치게 한다
+        cmd_topic = p('cmd_topic', '/cmd_vel').value
+        out_topic = '/follow/cmd_vel_preview' if self.dry_run else cmd_topic
         self.pub_cmd = self.create_publisher(Twist, out_topic, 10)
         self.pub_state = self.create_publisher(String, '/follow/state', 10)
         self.pub_say = self.create_publisher(String, '/robot/say', 10)

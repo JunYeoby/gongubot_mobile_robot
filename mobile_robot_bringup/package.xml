@@ -11,6 +11,8 @@
   <exec_depend>vicpinky_voice</exec_depend>
   <exec_depend>vicpinky_perception</exec_depend>
   <exec_depend>vicpinky_follow</exec_depend>
+  <exec_depend>vicpinky_safety</exec_depend>
+  <exec_depend>vicpinky_mission</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

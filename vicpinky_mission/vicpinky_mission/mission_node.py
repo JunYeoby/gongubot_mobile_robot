@@ -1,0 +1,212 @@
+"""임무 노드: 여러 단계 작업(지금은 "가져와줘")을 순서대로 지휘한다. 상태 머신은 fetch_mission.py.
+
+구독  /mission/request (std_msgs/String, JSON)   ← command_node
+        {"cmd": "fetch", "tool": "driver"}   가져와줘 시작
+        {"cmd": "confirm"}                   "됐어" (공구를 잡았음 / 멈춘 뒤 정리)
+        {"cmd": "cancel"}                    "멈춰"
+      /odom (nav_msgs/Odometry)              turn_deg 를 쓸 때만 (제자리 회전)
+발행  /mission/state   (std_msgs/String, 마지막 값 유지)  IDLE / CHECK / PICK / ... / STOPPED
+      /robot/say       (std_msgs/String)     → tts_node
+      /cmd_vel_mission (geometry_msgs/Twist) → cmd_vel_mux (turn_deg 를 쓸 때만)
+
+팔은 arm_server 에 소켓으로 "run" 명령을 보낸다 (vicpinky_arm.arm_client). 경로는 ~/tray_seq.json.
+파라미터
+  take_timeout (30.0)  내민 뒤 "됐어"를 기다리는 시간 [s]. 지나면 공구를 칸에 도로 넣음
+  turn_deg (0.0)       공구를 집은 뒤 로봇을 제자리에서 돌릴 각도. 0 이면 안 돎 (팔이 뒤로 돌아 내미는 경로면 필요 없음)
+"""
+import json
+import math
+import os
+import threading
+import time
+
+import rclpy
+from geometry_msgs.msg import Twist
+from nav_msgs.msg import Odometry
+from rclpy.node import Node
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from std_msgs.msg import String
+
+from vicpinky_arm.arm_client import send
+
+from .fetch_mission import FetchMission, recover
+
+SEQ_FILE = os.path.expanduser('~/tray_seq.json')
+ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_BACK', 'PUT_BACK')
+
+
+class MissionNode(Node):
+    def __init__(self):
+        super().__init__('mission_node')
+        p = self.declare_parameter
+        self.take_timeout = p('take_timeout', 30.0).value
+        self.turn_deg = p('turn_deg', 0.0).value
+        self.port = int(p('arm_port', 5577).value)
+
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.pub_state = self.create_publisher(String, '/mission/state', latched)
+        self.pub_say = self.create_publisher(String, '/robot/say', 10)
+        self.pub_cmd = self.create_publisher(Twist, '/cmd_vel_mission', 10)
+        self.create_subscription(String, '/mission/request', self.on_request, 10)
+        self.create_subscription(Odometry, '/odom', self.on_odom, 10)
+
+        self.cur = 'IDLE'
+        self.worker = None
+        self.cancel = threading.Event()
+        self.confirm = threading.Event()
+        self.last_tool, self.last_gave = None, False
+        self.yaw = None
+        self.set_state('IDLE')
+        self.get_logger().info('mission_node 시작: /mission/request 대기')
+
+    # ---------- io (fetch_mission 이 부르는 것) ----------
+    def set_state(self, s):
+        if s != self.cur:
+            self.get_logger().info(f'임무 상태: {self.cur} → {s}')
+        self.cur = s
+        self.pub_state.publish(String(data=s))
+
+    def say(self, text):
+        self.get_logger().info(f'말하기: {text}')
+        self.pub_say.publish(String(data=text))
+
+    def log(self, text):
+        self.get_logger().warn(text)
+
+    def arm_state(self):
+        return send('status', port=self.port)['state']
+
+    def has_path(self, name):
+        try:
+            with open(SEQ_FILE) as f:
+                return bool(json.load(f).get(name))
+        except (OSError, ValueError):
+            return False
+
+    def arm_run(self, seq, after, reverse=False):
+        r = send('run', port=self.port, seq=seq, after=after, reverse=reverse)
+        return r['ok'], r['msg']
+
+    def arm_wait(self):
+        time.sleep(0.3)                               # 서버가 moving_run 으로 바뀔 시간
+        sent_stop = False
+        while True:
+            if self.cancel.is_set() and not sent_stop:
+                send('stop', port=self.port)
+                sent_stop = True
+            st = send('status', port=self.port)['state']
+            if st != 'moving_run':
+                return st
+            time.sleep(0.2)
+
+    def cancelled(self):
+        return self.cancel.is_set()
+
+    def wait_confirm(self, timeout):
+        self.confirm.clear()
+        t_end = time.time() + timeout
+        while time.time() < t_end:
+            if self.cancel.is_set():
+                return 'cancel'
+            if self.confirm.wait(0.1):
+                return 'confirm'
+        return 'timeout'
+
+    def turn(self, deg):
+        """/odom 방향을 보면서 제자리 회전. 성공 True."""
+        if self.yaw is None:
+            self.log('/odom 이 없어서 회전 못 함')
+            return False
+        goal = math.radians(deg)
+        total, prev = 0.0, self.yaw                   # 돌아간 각도를 조금씩 더해서 180° 도 정확히
+        t_end = time.time() + 15.0
+        while time.time() < t_end and not self.cancel.is_set():
+            y = self.yaw
+            total += math.atan2(math.sin(y - prev), math.cos(y - prev))
+            prev = y
+            left = goal - total
+            if abs(left) < math.radians(3):
+                break
+            t = Twist()
+            t.angular.z = max(-0.5, min(0.5, 1.2 * left))
+            if abs(t.angular.z) < 0.15:
+                t.angular.z = math.copysign(0.15, left)
+            self.pub_cmd.publish(t)
+            time.sleep(0.05)
+        self.pub_cmd.publish(Twist())
+        return not self.cancel.is_set() and time.time() < t_end
+
+    def on_odom(self, m):
+        q = m.pose.pose.orientation
+        self.yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
+
+    # ---------- 요청 ----------
+    def busy(self):
+        return self.worker is not None and self.worker.is_alive()
+
+    def start(self, fn):
+        self.cancel.clear()
+        self.confirm.clear()
+
+        def body():
+            result = fn()
+            if result != 'STOPPED':
+                self.set_state('IDLE')
+        self.worker = threading.Thread(target=body, daemon=True)
+        self.worker.start()
+
+    def on_request(self, msg):
+        try:
+            req = json.loads(msg.data)
+        except ValueError:
+            self.log(f'잘못된 요청: {msg.data}')
+            return
+        cmd = req.get('cmd')
+        self.get_logger().info(f'요청: {req} (지금 {self.cur})')
+
+        if cmd == 'cancel':
+            if self.busy():
+                self.cancel.set()
+                send('stop', port=self.port)
+            return
+
+        if cmd == 'confirm':
+            if self.cur == 'WAIT_TAKE':
+                self.confirm.set()
+            elif self.cur == 'STOPPED' and not self.busy():
+                tool, gave = self.last_tool, self.last_gave
+                self.start(lambda: recover(self, tool, gave))
+            return
+
+        if cmd == 'fetch':
+            if self.cur == 'STOPPED':
+                self.say('멈춘 작업이 있어요. "됐어"라고 하시면 먼저 정리할게요.')
+                return
+            if self.busy():
+                self.say('지금 공구를 가져가는 중이에요.')
+                return
+            tool = req.get('tool', '')
+            m = FetchMission(self, tool, take_timeout=self.take_timeout, turn_deg=self.turn_deg)
+            self.last_tool = tool
+
+            def run():
+                result = m.run()
+                self.last_gave = m.gave
+                return result
+            self.start(run)
+            return
+
+        self.log(f'모르는 요청: {cmd}')
+
+
+def main():
+    rclpy.init()
+    node = MissionNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()

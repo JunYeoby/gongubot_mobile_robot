@@ -3,12 +3,15 @@
 구독  /voice/command (std_msgs/String)   ← stt_node (호출어 뗀 문장)
 발행  /robot/say     (std_msgs/String)   → tts_node
       /command/intent (std_msgs/String)  해석 결과 JSON (확인용)
+      /robot/stop_lock (std_msgs/Bool)   "멈춰" → true (cmd_vel_mux 가 바퀴 명령 전부 막음), 이동 명령 → false
 
 명령 → 동작 (해석 규칙은 command_rules.py, 나중에 LLM 으로 바꿔도 출력 형식은 같음)
   받쳐줘   → /arm/support        (vicpinky_arm)
   됐어     → /arm/done
   이리 와  → /person/select → /follow/enable true   (vicpinky_perception, vicpinky_follow)
-  멈춰     → /follow/enable false + /arm/stop
+  ○○ 가져와줘 → /mission/request {"cmd":"fetch","tool":...}   (vicpinky_mission, 여러 단계라 임무 노드가 지휘)
+  멈춰     → /follow/enable false + /arm/stop (+ 임무 중이면 /mission/request cancel)
+  됐어     → 임무가 "잡으세요" 기다리는 중이거나 멈춘 상태면 /mission/request confirm, 아니면 /arm/done
   ○○로 가  → 아직 맵/장소 등록이 없어서 "갈 수 없어요"라고만 말함 (Nav2 연결 자리)
   그 밖    → "잘 못 알아들었어요"
 
@@ -19,7 +22,8 @@ import json
 
 import rclpy
 from rclpy.node import Node
-from std_msgs.msg import String
+from rclpy.qos import DurabilityPolicy, QoSProfile
+from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool, Trigger
 
 from .command_rules import parse
@@ -30,6 +34,12 @@ class CommandNode(Node):
         super().__init__('command_node')
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
         self.pub_intent = self.create_publisher(String, '/command/intent', 10)
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.pub_lock = self.create_publisher(Bool, '/robot/stop_lock', latched)
+        self.pub_lock.publish(Bool(data=False))
+        self.pub_mission = self.create_publisher(String, '/mission/request', 10)
+        self.mission = 'IDLE'
+        self.create_subscription(String, '/mission/state', self.on_mission, latched)
         self.create_subscription(String, '/voice/command', self.on_command, 10)
         self.cli = {
             'support': self.create_client(Trigger, '/arm/support'),
@@ -66,14 +76,46 @@ class CommandNode(Node):
         getattr(self, 'do_' + intent['action'])(intent)
 
     def do_support(self, _):
+        if self.busy_with_mission():
+            return
         self.call('support', Trigger.Request(), missing='팔이 준비되지 않았어요.',
                   on_done=lambda r: r.success and self.say('네, 트레이 받쳐 드릴게요.'))
 
     def do_done(self, _):
+        if self.mission in ('WAIT_TAKE', 'STOPPED'):
+            self.mission_req(cmd='confirm')
+            return
+        if self.busy_with_mission():
+            return
         self.call('done', Trigger.Request(), missing='팔이 준비되지 않았어요.',
                   on_done=lambda r: r.success and self.say('네, 트레이 정리할게요.'))
 
+    def on_mission(self, m):
+        self.mission = m.data
+
+    def mission_active(self):
+        return self.mission not in ('IDLE', '', 'DONE', 'FAILED')
+
+    def mission_req(self, **req):
+        self.pub_mission.publish(String(data=json.dumps(req, ensure_ascii=False)))
+
+    def busy_with_mission(self):
+        if self.mission_active():
+            self.say('지금 공구 전달 중이에요. 끝나고 불러 주세요.')
+            return True
+        return False
+
+    def do_fetch(self, intent):
+        self.lock(False)
+        self.mission_req(cmd='fetch', tool=intent['target'])   # 대답은 임무 노드가 한다
+
+    def lock(self, on):
+        self.pub_lock.publish(Bool(data=on))
+
     def do_come(self, _):
+        if self.busy_with_mission():
+            return
+        self.lock(False)
         def after_select(r):
             if not r.success:
                 self.say('사람을 찾을 수 없어요.')
@@ -86,10 +128,13 @@ class CommandNode(Node):
         self.call('select', Trigger.Request(), on_done=after_select, missing='사람 인식 기능이 꺼져 있어요.')
 
     def do_stop(self, _):
+        self.lock(True)
         req = SetBool.Request()
         req.data = False
         self.call('follow', req)
         self.call('arm_stop', Trigger.Request())
+        if self.mission_active():
+            self.mission_req(cmd='cancel')
         self.say('멈출게요.')
 
     def do_go(self, intent):

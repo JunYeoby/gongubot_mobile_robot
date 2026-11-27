@@ -16,6 +16,9 @@
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
+  <!-- 가져와줘 (임무 노드) -->
+  <arg name="take_timeout" default="30.0"/>
+  <arg name="turn_deg" default="0.0"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
   <arg name="follow" default="false"/>
   <arg name="dry_run" default="true"/>
@@ -42,6 +45,15 @@
     </include>
   </group>
 
+  <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
+  <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="screen" if="$(var arm)">
+    <param name="take_timeout" value="$(var take_timeout)"/>
+    <param name="turn_deg" value="$(var turn_deg)"/>
+  </node>
+
+  <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
+  <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="screen"/>
+
   <group if="$(var follow)">
     <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
@@ -51,6 +63,8 @@
     </include>
     <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="screen">
       <param name="dry_run" value="$(var dry_run)"/>
+      <!-- 바로 /cmd_vel 로 보내지 않고 cmd_vel_mux 를 거친다 -->
+      <param name="cmd_topic" value="/cmd_vel_follow"/>
       <param name="camera_x" value="$(var camera_x)"/>
     </node>
   </group>

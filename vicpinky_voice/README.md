@@ -89,9 +89,10 @@ ros2 topic pub --once /robot/say std_msgs/msg/String "{data: '안녕하세요, �
 | 말 | 동작 |
 |---|---|
 | 받쳐줘 | `/arm/support` → "네, 트레이 받쳐 드릴게요." |
-| 됐어 | `/arm/done` → "네, 트레이 정리할게요." |
+| 됐어 | 임무가 기다리는 중이면 `/mission/request` confirm, 아니면 `/arm/done` → "네, 트레이 정리할게요." |
 | 이리 와 | `/person/select` → `/follow/enable true` → "네, 손 들어 주신 분께 갈게요." |
-| 멈춰 | `/follow/enable false` + `/arm/stop` → "멈출게요." |
+| 멈춰 | `/robot/stop_lock true`(바퀴 전부 막음) + `/follow/enable false` + `/arm/stop` (+ 임무 취소) → "멈출게요." |
+| ○○ 가져와줘 | `/mission/request` fetch → 임무 노드가 지휘 (vicpinky_mission) |
 | ○○으로 가 | 아직 맵이 없어서 "갈 수 없어요"만 (Nav2 연결 자리) |
 | 그 밖 | "잘 못 알아들었어요." |
 

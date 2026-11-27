@@ -131,6 +131,16 @@ ros2 topic echo /voice/command
 - **받쳐줘는 모방학습 대신 웨이포인트 재생**으로 먼저 구현 (2026-11-25, `vicpinky_arm`). 사용자가 리더 팔로 경로 `cycle`(11점)을 찍음: **1~6번 = 받쳐줘**(home → 거치대에서 떼기 → 내밀기), **7번~ = 됐어**(거치대에 돌려놓기 → home). 재생은 잘 된다고 확인함
 
 ## 8. 다음 할 일
+> 전체 로드맵·모듈별 평가는 사용자에게 보낸 `mobile_robot_dev_briefing.md` 참고 (4층 구조: 대화층 / 임무층 / 기능층 / 장치층)
+
+**2026-11-27 오후 추가 (실제 로봇 확인 전, 가짜 로봇·순수 로직 테스트만)**
+- `vicpinky_safety` `cmd_vel_mux`: 입력 `/cmd_vel_teleop`(100) `/cmd_vel_mission`(80) `/cmd_vel_follow`(50) `/cmd_vel_nav`(10) → `/cmd_vel`. `/robot/stop_lock`(멈춰, latched) 이면 전부 막음, `/arm/state` 작업 중이면 follow·nav 막음. approach_node 는 robot.launch 에서 `cmd_topic:=/cmd_vel_follow`. Nav2 붙일 때 `/cmd_vel_nav`로 remap
+- `vicpinky_mission` `mission_node` + `fetch_mission.py`: "○○ 가져와줘" 상태 머신 CHECK → PICK → [TURN] → [GIVE] → WAIT_TAKE("됐어") → RELEASE → DONE, 30초 지나면 PUT_BACK(give·pick 거꾸로), 멈춰 → STOPPED → 됐어 → PUT_BACK. 상태도는 `vicpinky_mission/README.md`
+- arm_server 에 `run` 명령 (이름 있는 경로, reverse, after=holding/idle). 새 상태 `moving_run`, `holding`. 가져와줘 하다 멈춘 팔에는 받쳐줘/됐어 거절
+- command_rules: `fetch` (드라이버→driver, 스패너/렌치→wrench). command_node: fetch → `/mission/request`, 임무 대기 중 "됐어" → confirm, 멈춰 → stop_lock + 임무 cancel
+- **사용자가 할 일**: `tray_teach.py teach pick_driver / give / release / pick_wrench` 로 경로 배우기 (방법은 vicpinky_mission/README.md), 그다음 `robot` 으로 "핑키야, 드라이버 가져와줘"
+- 모방학습은 나중에 `pick_<tool>` 자리를 정책 실행으로 바꾸는 방식 (상태 머신 그대로)
+
 0. ~~받쳐줘/됐어 실제 확인~~ → **완료 (2026-11-26, 사용자: 성공률 매우 높음).** 안전장치(팔 작업 중 주행 금지)도 실제로 확인함:
    따라오기 켠 상태에서 /arm/support → "팔 작업을 시작해서 멈출게요." 후 OFF, 다시 /follow/enable → success=False + "작업 중이에요…"
 1. **맵 만들기 (진행 중)**: 테스트용 맵을 키보드 조종으로 그리는 중 (`map_building.launch.xml` on 빅핑키, RViz·teleop on 노트북, 저장 `~/maps/test_map`). 웹 SLAM은 목표를 찍어도 로봇이 안 움직여서 보류. 실제 공간 배치가 정해지면 다시 그림. 파라미터는 vic_pinky 기본값 유지 (사용자 결정)

@@ -7,6 +7,8 @@
 | [vicpinky_follow](vicpinky_follow) | 손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리) |
 | [vicpinky_arm](vicpinky_arm) | OMX 받침 트레이 "받쳐줘" / "됐어" (웨이포인트 재생, LeRobot) |
 | [vicpinky_interfaces](vicpinky_interfaces) | 메시지 정의 (PersonTarget) |
+| [vicpinky_mission](vicpinky_mission) | 임무층: "○○ 가져와줘" 상태 머신 (집기 → 내밀기 → 됐어 → 놓기) |
+| [vicpinky_safety](vicpinky_safety) | 바퀴 명령 교통정리 `cmd_vel_mux` (우선순위, 멈춤 잠금, 팔 작업 중 잠금) |
 | [mobile_robot_bringup](mobile_robot_bringup) | 노트북 쪽 전부 한 번에 켜는 launch (`robot.launch.xml`) |
 
 ## 공통 환경
@@ -27,7 +29,7 @@ venv를 켠 상태에서 `python -m colcon`으로 빌드해야 실행 파일이 
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/mobile_robot/bin/activate
 cd ~/vicpinky_ws
-python -m colcon build --packages-select vicpinky_interfaces vicpinky_voice vicpinky_perception vicpinky_follow vicpinky_arm mobile_robot_bringup
+python -m colcon build --packages-select vicpinky_interfaces vicpinky_voice vicpinky_perception vicpinky_follow vicpinky_arm vicpinky_safety vicpinky_mission mobile_robot_bringup
 source install/setup.bash
 ```
 
