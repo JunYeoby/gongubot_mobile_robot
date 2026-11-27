@@ -18,6 +18,7 @@ import threading
 import time
 
 import rclpy
+from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
 from std_msgs.msg import String
 
@@ -79,7 +80,10 @@ def measure(node, ref, sec=1.5):
 def main():
     rclpy.init()
     node = Calib()
-    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
+    ex = SingleThreadedExecutor()
+    ex.add_node(node)
+    th = threading.Thread(target=ex.spin, daemon=True)
+    th.start()
     try:
         with open(SEQ_FILE) as f:
             d = json.load(f)
@@ -129,6 +133,8 @@ def main():
         send('stop')
         print('\n멈춤: 팔은 그 자리에서 힘 유지. robot 쪽에서 "됐어" 또는 tray_teach 로 정리')
     finally:
+        ex.shutdown()                                 # spin 스레드를 먼저 멈춰야 끝날 때 'terminate called' 로 죽지 않음
+        th.join(timeout=1.0)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
