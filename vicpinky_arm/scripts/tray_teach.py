@@ -48,6 +48,7 @@ HZ = 50
 # 꽉 쥐기: 그리퍼에 공구에 닿은 위치보다 훨씬 안쪽 값을 보내 최대 힘(전류 제한)으로 쥐게 한다.
 # 리더 값(=닿은 위치)을 그대로 보내면 도착한 셈이라 거의 힘을 안 씀 (2026-11-27 측정: 목표 10 → 600 mA)
 GRIP_FIRM = 10.0
+GRIP_OPEN = 58.0     # o 점에서 열 위치. o 를 누른 순간 팔로워는 아직 쥔 채라 저장된 값(≈47)은 닫힌 값이다
 
 
 def load():
@@ -77,6 +78,8 @@ def build(pts, reverse=False, start_closed=False):
         q = dict(w['q'])
         if closed:
             q['gripper'] = GRIP_FIRM
+        elif g == 'open':
+            q['gripper'] = max(q['gripper'], GRIP_OPEN)   # 저장값은 쥔 채 찍힌 값 → 실제로 열기
         qs.append(q)
     if not reverse:
         return [(q, w['slow']) for q, w in zip(qs, pts)]
