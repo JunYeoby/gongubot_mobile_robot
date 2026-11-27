@@ -82,7 +82,10 @@ class CmdVelMux(Node):
         self.pub_active.publish(String(data=report))
 
     def destroy_node(self):
-        self.pub.publish(Twist())          # 꺼질 때 정지 한 번
+        try:
+            self.pub.publish(Twist())      # 꺼질 때 정지 한 번 (Ctrl+C 로 ROS 가 먼저 닫혔으면 못 보냄 → 무시)
+        except Exception:
+            pass
         super().destroy_node()
 
 
