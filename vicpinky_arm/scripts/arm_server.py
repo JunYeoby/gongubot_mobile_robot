@@ -28,7 +28,7 @@
   요청 {"cmd": "support" | "done" | "stop" | "status"}
   응답 {"ok": true/false, "state": "...", "msg": "..."}
 
-Ctrl+C: 멈추고 팔 힘 OFF (tray_teach 와 같음. 트레이를 들고 있으면 손으로 받칠 것)
+Ctrl+C: 멈춤. home 이면 팔 힘 OFF, 아니면 그 자리에서 힘 유지 (떨어져 부딪히지 않게)
 """
 import argparse
 import json
@@ -261,8 +261,9 @@ class Arm:
         self.stop_evt.set()
         if self.worker is not None:
             self.worker.join(timeout=2.0)
-        if self.r is not None:
-            tt.release(self.r)
+        if self.r is not None:                     # home 이면 힘 빼기, 트레이·공구를 든 채면 그 자리에서 힘 유지
+            g = self.grip_cmd
+            tt.safe_end(self.r, grip=g if g is not None and g <= tt.GRIP_FIRM + 0.5 else None)
 
 
 def main():

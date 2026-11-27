@@ -23,7 +23,7 @@
   teach 중 입력: c = 저장 + 여기서 꽉 쥐기 (그 뒤로는 리더 그리퍼와 상관없이 최대 힘), o = 저장 + 여기서 열기
   python tray_teach.py off                   # 팔 힘 빼기 (팔이 떨어지니 손으로 받칠 것)
 
-Ctrl+C, play 종료, teach 종료: 팔 힘을 뺀다 (팔이 떨어지니 마지막 점은 home 처럼 안전한 자세로).
+Ctrl+C, play 종료, teach 종료: home 이면 팔 힘을 빼고, 아니면 그 자리에서 힘 유지 (떨어져 부딪히지 않게). off 는 home 이 아니면 확인을 받는다.
 go / nudge 는 자세를 확인할 수 있게 힘을 유지한다.
 
 값 단위는 lerobot-teleoperate 기본값: 팔 -100~100 (1 ≈ 1.8°), 그리퍼 0~100.
@@ -147,6 +147,49 @@ def release(r):
     except Exception:
         pass
     print('팔 힘 OFF')
+
+
+HOME_TOL = 10.0      # home 자세와 관절 차이가 모두 이 안이면 'home 에 있음' (≈18°)
+
+
+def home_pose(d=None):
+    """쉬는 자세(home). 경로들의 첫 점 = home 으로 찍었음 (cycle 우선)."""
+    d = d if d is not None else load()
+    for name in ('cycle', 'pick_driver', 'pick'):
+        if d.get(name):
+            return d[name][0]['q']
+    for v in d.values():
+        if v:
+            return v[0]['q']
+    return None
+
+
+def at_home(q, d=None):
+    h = home_pose(d)
+    return h is not None and max(abs(q[m] - h[m]) for m in ARM) < HOME_TOL
+
+
+def safe_end(r, d=None, grip=None):
+    """끝낼 때: home 이면 힘을 빼고, 아니면 그 자리에 세운 채 힘 유지 (힘이 빠지면 팔이 떨어져 부딪힘).
+    grip: 꽉 쥐던 중이면 그 값으로 계속 쥔다."""
+    try:
+        q = now(r)
+    except Exception as e:
+        print('  자세를 못 읽음 → 힘 유지:', e)
+        return
+    if at_home(q, d):
+        release(r)
+        return
+    if grip is not None:
+        q['gripper'] = grip
+    try:
+        r.send_action({f'{m}.pos': v for m, v in q.items()})   # 지금 자리에 세우기
+        r.disconnect()                                        # disable_torque_on_disconnect=False → 힘 유지
+    except Exception:
+        pass
+    print('팔이 home 이 아니라서 힘을 유지합니다 (그냥 빼면 떨어져 부딪힘).\n'
+          '  home 으로: (공구를 쥐고 있으면 손으로 먼저 빼고) python tray_teach.py go pick_driver 1  → home 도착 후 off\n'
+          '  손으로 받치고 힘 빼기: python tray_teach.py off')
 
 
 def now(r):
@@ -297,7 +340,7 @@ def teach(a, d):
         print('\nCtrl+C (그 경로는 저장 안 됨)')
     finally:
         t.disconnect()
-        release(r)                                     # 전부 끝나면 lerobot-teleoperate 처럼 힘을 뺀다
+        safe_end(r, d, GRIP_FIRM if locals().get('closed', held) else None)     # home 이면 힘 빼기, 아니면 그 자리에서 힘 유지
     if done:
         print('저장: ' + ', '.join(done))
 
@@ -328,7 +371,7 @@ def capture(a, msg):
         print('\nCtrl+C')
     finally:
         t.disconnect()
-        release(r)
+        safe_end(r)
     return got
 
 
@@ -394,6 +437,13 @@ def main():
 
     r = follower(a)
     if a.cmd == 'off':
+        if not at_home(now(r), d):
+            try:
+                input('팔이 home 이 아닙니다. 힘을 빼면 떨어집니다. 손으로 받친 뒤 Enter (취소 Ctrl+C) ')
+            except KeyboardInterrupt:
+                print('\n취소: 힘 유지')
+                r.disconnect()
+                return
         release(r)
         return
     try:
@@ -425,11 +475,13 @@ def main():
                     prev = q
                 print(f'{name} 완료')
     except KeyboardInterrupt:
-        print('\nCtrl+C → 정지')
-        release(r)
+        print('\nCtrl+C → 그 자리에서 정지')
+        last = locals().get('prev')
+        safe_end(r, d, GRIP_FIRM if last and firm(last) else None)
         return
     if a.cmd == 'play':
-        release(r)                                     # play 가 끝나면 힘을 뺀다
+        last = locals().get('prev')
+        safe_end(r, d, GRIP_FIRM if last and firm(last) else None)   # home 에서 끝나면 힘 빼기, 아니면 유지
     else:
         r.disconnect()                                 # go / nudge: 자세 확인용으로 힘 유지
 
