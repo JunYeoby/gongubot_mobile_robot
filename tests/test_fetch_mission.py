@@ -130,3 +130,14 @@ def test_follow_resumes_when_hand_moves_then_pull():
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert io.waits == 2                                   # 서서 기다림 → 손 옮겨감 → 다시 따라감 → 서서 당김
     assert io.runs[-1] == ('release', 2, None)
+
+
+def test_asks_to_come_closer_when_farther_than_setup():
+    class IO2(IO):
+        def hand_calib(self):
+            c = super().hand_calib()
+            c['sh_w'] = 200                                   # 설정 때 어깨 폭 200px, 지금은 110px (멀리 섬)
+            return c
+    io = IO2('pull', hand=lambda t: (320, 250))
+    FetchMission(io, 'driver', hand=HAND).run()
+    assert any('가까이' in s for s in io.said)

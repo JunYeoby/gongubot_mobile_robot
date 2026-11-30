@@ -87,7 +87,7 @@ def wait_arm(port=5577):
     time.sleep(0.3)
     while True:
         st = send('status', port=port)['state']
-        if st != 'moving_run':
+        if st not in ('moving_run', 'tracking'):
             return st
         time.sleep(0.2)
 

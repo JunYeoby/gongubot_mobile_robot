@@ -47,7 +47,7 @@ DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 
 MOVE_ERR = 12.0       # 경로 이동 중 보낸 자세와 실제 자세 차이가 이 값[단위]을 넘고
 MOVE_ERR_SEC = 0.3    #   이 시간[s] 넘게 이어지면 부딪힌 것으로 보고 그 자리에서 멈춤 (힘 유지)
 HOME_NEAR = 25.0      # "제자리로": 찍어 둔 길의 가장 가까운 점이 이보다 멀면 거절 [단위] (모르는 곳에서 직선으로 가면 부딪힐 수 있음)
-SETUP_REACH = 27.0    # give_setup 높이 찾기에서 give 자세로부터 갈 수 있는 최대 [단위]
+SETUP_REACH = 60.0    # give_setup 높이 찾기에서 give 자세로부터 갈 수 있는 최대 [단위]
 JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
 CLAMP_TOL = 1.2       # 범위를 이만큼까지 넘은 자세는 범위 끝으로 잘라서 씀 (예: 찍은 pan 99.1 → 98.5, ≈1°). 더 넘으면 거절
 # 손 따라가기(track): 위(임무 노드)는 목표만 보내고, 속도·가속 제한과 멈춤은 여기 제어 루프가 한다
@@ -55,7 +55,9 @@ TRACK_VMAX = 8.0      # 관절 최대 속도 [단위/s] (≈14°/s)
 TRACK_AMAX = 20.0     # 관절 최대 가속 [단위/s²] → 손이 튀어도 팔은 서서히 빨라지고 서서히 멈춤
 TRACK_KP = 2.0        # 목표까지 거리 → 원하는 속도 (가까울수록 느려짐)
 TRACK_STALE = 0.5     # 목표가 이 시간[s] 넘게 안 오면 그 자리에 부드럽게 멈춤 (손을 놓침·통신 끊김)
-TRACK_ERR = 6.0       # 보낸 자세와 실제 자세 차이가 이 값[단위]을 0.3초 넘게 넘으면 멈춤 (부딪힘)
+TRACK_ERR = 10.0      # 보낸 자세와 실제 자세 차이가 이 값[단위]을 0.3초 넘게 넘으면 멈춤 (절대 상한)
+TRACK_JUMP = 3.5      # 늘 있는 처짐(느린 평균) 대비 차이가 이만큼 갑자기 커져 0.3초 이어지면 멈춤 (닿음)
+TRACK_ERR_TAU = 1.5   # 처짐 평균이 따라가는 시간[s]
 
 
 def load_path(name, reverse=False, holding=False):
@@ -96,6 +98,7 @@ class Arm:
         self.hold_q = None            # 마지막으로 도착한 목표 자세 (팔 밀림 기준)
         self.track_tgt, self.track_t, self.track_env = None, 0.0, None
         self.track_info, self.track_end = {}, threading.Event()
+        self.track_jump = TRACK_JUMP
         self.grip_cmd = None          # 마지막으로 보낸 그리퍼 목표 (10 = 꽉 쥐는 중)
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
@@ -327,6 +330,8 @@ class Arm:
             grip = g if g is not None else tt.now(self.r)['gripper']
             err_since, why = None, ''
             stopping = False
+            ebase = None                                # 관절별 '보낸 자세 − 실제' 의 느린 평균 (처짐은 늘 있음)
+            a_base = dt / TRACK_ERR_TAU
             while True:
                 if self.stop_evt.is_set() or self.track_end.is_set():
                     stopping = True
@@ -342,14 +347,21 @@ class Arm:
                     sp[m] = max(lo, min(hi, sp[m]))
                 self.r.send_action({**{f'{m}.pos': v for m, v in sp.items()}, 'gripper.pos': grip})
                 meas = tt.now(self.r)
-                err = max(abs(meas[m] - sp[m]) for m in tt.ARM)
+                e = {m: meas[m] - sp[m] for m in tt.ARM}
+                if ebase is None:
+                    ebase = dict(e)
+                jump = max(abs(e[m] - ebase[m]) for m in tt.ARM)   # 처짐 대비 갑자기 벌어진 양 = 닿음
+                err = max(abs(v) for v in e.values())
+                for m in tt.ARM:                                     # 처짐은 자세 따라 천천히 바뀌니 천천히 따라감
+                    ebase[m] += a_base * (e[m] - ebase[m])
                 moving = max(abs(v) for v in vel.values())
-                self.track_info = {'err': round(err, 2), 'speed': round(moving, 2),
+                self.track_info = {'err': round(err, 2), 'jump': round(jump, 2), 'speed': round(moving, 2),
+                                   'sp': {m: round(v, 2) for m, v in sp.items()},
                                    'settled': moving < 0.3 and max(abs(tgt[m] - sp[m]) for m in tt.ARM) < 0.8}
-                if err > TRACK_ERR:
+                if jump > self.track_jump or err > TRACK_ERR:
                     err_since = err_since or time.time()
                     if time.time() - err_since > 0.3:
-                        why = f'따라가다 멈춤: 자세 차이 {err:.1f} (부딪힘?)'
+                        why = f'따라가다 멈춤: 자세 차이 {err:.1f}, 갑자기 {jump:.1f} (부딪힘?)'
                         sp = {m: meas[m] for m in tt.ARM}
                         self.r.send_action({**{f'{m}.pos': v for m, v in sp.items()}, 'gripper.pos': grip})
                         break
@@ -463,7 +475,9 @@ class Arm:
             elif cmd == 'track_start':
                 if self.state != 'holding':
                     return False, f'지금({self.state})은 따라가기를 시작할 수 없음 (내민 뒤 holding 에서)'
-                self.track_env = self.envelope(tt.now(self.r))
+                cur = tt.now(self.r)                # setup: give_setup 의 w/x 연속 이동 (give 자세 ± SETUP_REACH)
+                self.track_env = self.setup_envelope(cur) if req.get('setup') else self.envelope(cur)
+                self.track_jump = TRACK_JUMP
                 if self.track_env is None:
                     return False, 'give_grid / give 경로가 없음'
                 self.track_tgt, self.track_info = None, {}

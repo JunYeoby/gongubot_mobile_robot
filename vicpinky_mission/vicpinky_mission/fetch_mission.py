@@ -222,8 +222,16 @@ class FetchMission:
         if h is None:
             io.log('손을 못 찾음 → 고정 자세')
             return False
-        # 거리: 어깨 폭이 너무 작으면(멀면) 다가오라고 안내 (한 번)
-        if hc['sh_min'] and h[2] and h[2] < hc['sh_min']:
+        # 거리: 설정할 때 선 거리(어깨 폭)와 많이 다르면 안내 (한 번). 단안 카메라라 거리가 다르면 같은 높이도 y 가 달라짐
+        sh0 = calib.get('sh_w')
+        if sh0 and h[2]:
+            if h[2] < sh0 * 0.75:
+                io.say('조금 더 가까이 와 주세요.')
+                h = self.look(ref, hc['look_sec']) or h
+            elif h[2] > sh0 * 1.25:
+                io.say('조금만 뒤로 가 주세요.')
+                h = self.look(ref, hc['look_sec']) or h
+        elif hc['sh_min'] and h[2] and h[2] < hc['sh_min']:
             io.say('조금 더 가까이 와 주세요.')
             h = self.look(ref, hc['look_sec']) or h
         # ① 좌우: 바퀴로 제자리 회전 (팔은 들고 있는 자세 그대로). 두 번까지 다시 보고 고침

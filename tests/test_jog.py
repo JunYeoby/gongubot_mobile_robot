@@ -1,64 +1,82 @@
-"""give_setup 의 키보드 높이 찾기 (jog_range): 가짜 팔·키보드."""
+"""give_setup 연속 이동 (Jogger): 가짜 팔 서버·키보드."""
 import pytest
 
 from vicpinky_mission import give_setup as gs
 
-
-class KB:
-    def __init__(self, keys): self.k = list(keys)
-    def clear(self): pass
-    def get(self, timeout=None):
-        if not self.k:
-            raise SystemExit('키 다 씀')
-        return self.k.pop(0)
-
-
-class Arm:
-    """보낸 자세로 가는 팔. wall 보다 아래(elbow 큰 쪽)로 가면 막혀서 못 감. sag 는 항상 있는 처짐."""
-    def __init__(self, wall=None, sag=4.0):
-        self.cmd, self.wall, self.sag, self.sent = None, wall, sag, []
-    def send(self, cmd, **k):
-        if cmd == 'run':
-            self.cmd = k['qs'][0]['q']
-            self.sent.append(self.cmd['elbow_flex'])
-            return {'ok': True}
-        if cmd == 'sense':
-            q = dict(self.cmd)
-            q['elbow_flex'] += self.sag                     # 늘 있는 처짐 (닿음 아님)
-            if self.wall is not None and self.cmd['elbow_flex'] > self.wall:
-                q['elbow_flex'] = self.wall + self.sag
-            return {'q': q}
-        return {'ok': True}
-
-
 GIVE = {'shoulder_pan': 97.0, 'shoulder_lift': -11.1, 'elbow_flex': -22.4, 'wrist_flex': 21.1, 'wrist_roll': 0.5}
 
 
-def jog(keys, arm):
-    return gs.jog_range(arm.send, lambda: 'holding', KB(keys), GIVE, 'elbow_flex', 1.0, -1.0)
+class Clock:
+    def __init__(self): self.t = 0.0
+    def now(self): return self.t
+    def sleep(self, x): self.t += x
 
 
-def test_up_then_down(monkeypatch):
-    monkeypatch.setattr(gs, 'STEP_SEC', 0)
-    top, bottom = jog(['w', 'w', 'w', '\n'] + ['s'] * 8 + ['\n'], Arm())
-    assert top == -3 and bottom == 5                     # w = elbow 감소(위), s = 증가(아래)
+class KB:
+    """(시각, 키) 목록. 그 시각이 되면 키가 들어옴."""
+    def __init__(self, clock, events): self.c, self.ev = clock, list(events)
+    def clear(self): pass
+    def get(self, timeout=None):
+        self.c.t += timeout or 0
+        if self.ev and self.c.t >= self.ev[0][0]:
+            return self.ev.pop(0)[1]
+        if not self.ev and self.c.t > 100:
+            raise SystemExit('키 다 씀')
+        return None
 
 
-def test_constant_sag_is_not_contact(monkeypatch):
-    monkeypatch.setattr(gs, 'STEP_SEC', 0)
-    top, bottom = jog(['w', '\n', 's', 's', 's', 's', '\n'], Arm(sag=5.0))   # 처짐 5 여도 출발점 대비 변화만 봄
-    assert (top, bottom) == (-1, 3)
+class Server:
+    def __init__(self, block_after=None):
+        self.state, self.sent, self.block_after, self.starts = 'tracking', [], block_after, 0
+    def __call__(self, cmd, **k):
+        if cmd == 'track_start':
+            self.starts += 1
+            self.state = 'tracking'
+            return {'ok': True}
+        if cmd == 'track':
+            e = k['q']['elbow_flex']
+            self.sent.append(e)
+            if self.block_after is not None and e > self.block_after:   # 닿아서 팔 서버가 멈춤
+                self.state = 'holding'
+            return {'ok': True}
+        if cmd == 'status':
+            return {'state': self.state, 'msg': '부딪힘?', 'track': {'settled': True}}
+        if cmd == 'sense':
+            return {'q': {'elbow_flex': self.block_after}}
+        return {'ok': True}
 
 
-def test_contact_backs_off_two_steps(monkeypatch):
-    monkeypatch.setattr(gs, 'STEP_SEC', 0)
-    arm = Arm(wall=-22.4 + 4)                            # 아래로 4칸 넘게 가면 막힘
-    top, bottom = jog(['\n'] + ['s'] * 8 + ['\n'], arm)        # 8칸째에 닿음 감지 → 4칸까지 물러남
-    assert bottom <= 4                                   # 막힌 곳(4칸)까지 되돌아와서 멈춤
-    assert max(arm.sent) <= -22.4 + 8 + 1e-9
+def jog(events, srv, label='최대', want_hand=True, hand_v=300):
+    c = Clock()
+    jg = gs.Jogger(srv, KB(c, events), GIVE, 'elbow_flex', 1.0, -1.0, hand=lambda: hand_v, now=c.now, sleep=c.sleep)
+    jg.start()
+    return jg, jg.run(label, want_hand, lambda j: {'u': 330, 'v': hand_v, 'sh_w': 200, 'n': 20} if hand_v else None)
 
 
-def test_reverse_key(monkeypatch):
-    monkeypatch.setattr(gs, 'STEP_SEC', 0)
-    top, bottom = jog(['r', 'w', 'w', '\n', 's', 's', 's', 's', 's', '\n'], Arm())
-    assert top == 2 and bottom == -3
+def test_hold_w_moves_up_smoothly_then_stop_and_save():
+    srv = Server()
+    jg, (dv, m) = jog([(0.1, 'w'), (1.1, 's'), (1.5, '\n')], srv)
+    assert -5.5 <= dv <= -4.5                                   # 1초 × 5 단위/s, 위 = 팔꿈치 값 감소
+    steps = [b - a for a, b in zip(srv.sent, srv.sent[1:])]
+    assert max(abs(x) for x in steps) <= gs.JOG_SPEED * 0.06    # 한 틱(0.05s)에 조금씩 = 부드럽게
+    assert m['v'] == 300
+
+
+def test_x_moves_down_and_min_without_hand_ok():
+    srv = Server()
+    jg, (dv, m) = jog([(0.1, 'x'), (2.1, 's'), (2.2, '\n')], srv, want_hand=False, hand_v=None)
+    assert 9 <= dv <= 11 and m is None
+    assert gs.end_points(300, None, 480) == (300, 480 - gs.EDGE_V)
+
+
+def test_contact_stops_and_resyncs():
+    srv = Server(block_after=-22.4 + 3)                         # 아래로 3 넘게 가면 닿음
+    jg, (dv, m) = jog([(0.1, 'x'), (3.0, '\n')], srv, want_hand=False, hand_v=None)
+    assert srv.starts >= 2                                      # 멈춘 뒤 실제 자세에서 다시 시작
+    assert abs(dv - 3) < 1e-6                                   # 닿은 곳(실제 자세)에 맞춰짐
+
+
+def test_need_hand_at_max():
+    srv = Server()
+    with pytest.raises(SystemExit):                             # 손이 안 잡히면 저장 안 하고 계속 기다림
+        jog([(0.1, '\n')], srv, hand_v=None)
