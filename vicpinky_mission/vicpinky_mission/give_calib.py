@@ -1,17 +1,21 @@
-"""손 따라 건네기 보정: give_grid 자세마다 "그리퍼가 화면 어디에 있나"를 사람 손으로 잰다.
+"""손 따라 건네기 보정: 높이(y)만. 건넴 자세(give)에서 joint2(shoulder_lift)를 단계별로 바꿔 가며
+"그 높이일 때 그리퍼가 화면 어디에 있나"를 사람 손으로 잰다. 좌우(x, pan)는 그대로 (+쪽은 ±100 경계).
 
-준비
-  1. tray_teach.py teach give_grid 로 건넴 자세 3개를 찍어 둠 (높게 → 가운데 → 낮게, pan 은 give 와 같게)
-  2. robot hand_give:=true 실행 중 (카메라 + 손 인식 + 팔 서버). 공구는 빼 둠
+자세는 찍지 않고 만든다: give 자세에서 shoulder_lift += d, wrist_flex -= d × wrist_comp
+  (wrist_comp 1 = 손목을 반대로 돌려 그리퍼 각도 유지. 찍은 자세들에서 lift+elbow+wrist 합이 일정했음)
+  만든 자세는 tray_seq.json 의 give_grid 로 저장 (예전 것은 give_grid_taught 로 보관) → 팔 서버 범위·임무가 그대로 씀
 
+준비: robot hand_give:=true 실행 중, 공구는 빼 둠, 팔은 home
 실행 [노트북, 다른 터미널]
-  ros2 run vicpinky_mission give_calib
+  ros2 run vicpinky_mission give_calib                       # joint2 범위 -10 ~ +10, 5단계
+  ros2 run vicpinky_mission give_calib --lo -15 --hi 12 --steps 6 --wrist-comp 1
+  ros2 run vicpinky_mission give_calib --taught              # 예전처럼 찍어 둔 give_grid 로
 
-순서: home → (release 를 거꾸로) 건넴 자세 → give_grid 1, 2, 3 번 자세마다
-      손바닥을 그리퍼 바로 앞에 대고 Enter → 1.5초 동안 손목 위치를 잼 → 다음
-      끝나면 release 로 home. 결과 ~/give_grid.json
-Ctrl+C: 팔을 그 자리에 멈춤 (힘 유지)
+순서: home → (release 거꾸로) 건넴 자세 → 가운데부터 위로, 다시 아래로 한 단계씩 (천천히)
+      자세마다 손바닥을 그리퍼 바로 앞에 대고 Enter. 끝나면 release 로 home. 결과 ~/give_grid.json
+Ctrl+C: 팔을 그 자리에 멈춤 (힘 유지) → "핑키야, 제자리로 가"
 """
+import argparse
 import json
 import statistics
 import threading
@@ -81,7 +85,26 @@ def measure(node, ref, sec=1.5):
     return statistics.median(us), statistics.median(vs), (statistics.median(shs) if shs else None), len(us)
 
 
+def make_grid(give_q, lo, hi, steps, comp):
+    """give 자세에서 joint2 만 lo~hi 로 바꾼 자세들 (손목 반대 보정). d 오름차순."""
+    out = []
+    for k in range(steps):
+        d = lo + (hi - lo) * k / (steps - 1)
+        q = dict(give_q)
+        q['shoulder_lift'] = give_q['shoulder_lift'] + d
+        q['wrist_flex'] = give_q['wrist_flex'] - d * comp
+        out.append({'q': {m: round(v, 2) for m, v in q.items()}, 'slow': True, 'd': round(d, 2)})
+    return out
+
+
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--lo', type=float, default=-10.0, help='joint2 를 give 에서 이만큼 (단위, 1≈1.8°)')
+    ap.add_argument('--hi', type=float, default=10.0)
+    ap.add_argument('--steps', type=int, default=5)
+    ap.add_argument('--wrist-comp', type=float, default=1.0, help='1: 손목 반대 보정, 0: 끔, -1: 방향 반대')
+    ap.add_argument('--taught', action='store_true', help='만들지 않고 찍어 둔 give_grid 사용')
+    a = ap.parse_args()
     rclpy.init()
     node = Calib()
     ex = SingleThreadedExecutor()
@@ -91,9 +114,18 @@ def main():
     try:
         with open(SEQ_FILE) as f:
             d = json.load(f)
-        grid = d.get('give_grid', [])
-        if len(grid) < 2 or not d.get('give') or not d.get('release'):
-            raise SystemExit('give_grid(2개 이상)·give·release 경로가 필요합니다')
+        if not d.get('give') or not d.get('release'):
+            raise SystemExit('give·release 경로가 필요합니다')
+        if a.taught:
+            grid = d.get('give_grid', [])
+            if len(grid) < 2:
+                raise SystemExit('찍어 둔 give_grid(2개 이상)가 없습니다')
+        else:
+            if a.steps < 2 or a.lo >= a.hi:
+                raise SystemExit('--steps 2 이상, --lo < --hi')
+            grid = make_grid(d['give'][0]['q'], a.lo, a.hi, a.steps, a.wrist_comp)
+            print('joint2(shoulder_lift) / joint4(wrist_flex):  '
+                  + '  '.join(f"{w['q']['shoulder_lift']:.1f}/{w['q']['wrist_flex']:.1f}" for w in grid))
         pan = d['give'][0]['q']['shoulder_pan']
         off = [i + 1 for i, w in enumerate(grid) if abs(w['q']['shoulder_pan'] - pan) > 3.0]
         if off:
@@ -105,7 +137,13 @@ def main():
                              + '\n  python tray_teach.py retake give_grid <번호> 로 안쪽(pan 97 근처)으로 다시 찍으세요')
         st = send('status')['state']
         if st != 'idle':
-            raise SystemExit(f'팔이 idle(home)이 아닙니다: {st}. robot 을 켜고 home 에서 시작하세요')
+            raise SystemExit(f'팔이 idle(home)이 아닙니다: {st}. "핑키야, 제자리로 가" 뒤 다시')
+        if not a.taught:                               # 팔 서버 범위·임무가 쓰도록 저장 (예전 것은 보관)
+            if d.get('give_grid') and 'give_grid_taught' not in d:
+                d['give_grid_taught'] = d['give_grid']
+            d['give_grid'] = [{'q': w['q'], 'slow': True} for w in grid]
+            with open(SEQ_FILE, 'w') as f:
+                json.dump(d, f, indent=1)
         time.sleep(1.0)
         if not node.msg:
             raise SystemExit('/person/wrists 가 안 옵니다. robot hand_give:=true 로 켰는지 확인하세요')
@@ -115,10 +153,14 @@ def main():
         w, h = node.msg.get('w', 640), node.msg.get('h', 480)
         ref = (w / 2, h / 2)
         points = []
-        for i, wq in enumerate(grid, 1):
+        # 가운데(give 와 가장 가까운 것)부터 위로, 다시 아래로: 한 번에 한 단계씩만 움직이게
+        mid = min(range(len(grid)), key=lambda k: abs(grid[k]['q']['shoulder_lift'] - d['give'][0]['q']['shoulder_lift']))
+        order = list(range(mid, len(grid))) + list(range(mid - 1, -1, -1))
+        for n, k in enumerate(order, 1):
+            i, wq = k + 1, grid[k]
             run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
             while True:
-                input(f'[{i}/{len(grid)}] 손바닥을 그리퍼 바로 앞에 대고 Enter ')
+                input(f'[{n}/{len(grid)}] joint2 {wq["q"]["shoulder_lift"]:.1f}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
                 r = measure(node, ref)
                 if r:
                     print(f'   손목 u={r[0]:.0f} v={r[1]:.0f} (어깨 폭 {r[2] or 0:.0f}px, {r[3]}프레임)')
@@ -127,6 +169,7 @@ def main():
                     ref = (r[0], r[1])
                     break
                 print('   손을 못 찾았습니다. 손목이 카메라에 보이게 해서 다시')
+        points.sort(key=lambda p: p['i'])
         u_ref = statistics.mean(p['u'] for p in points)
         out = {'u_ref': round(u_ref, 1), 'w': w, 'h': h, 'points': points,
                'made': time.strftime('%Y-%m-%d %H:%M')}

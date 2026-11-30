@@ -195,3 +195,4 @@ ros2 topic echo /voice/command
 - 말: "핑키야, 제자리로 가" / "홈으로 가" / "원래 자리로 돌아가". 멈춰·됐어가 같이 들리면 그쪽이 먼저.
 - command_node → /mission/request {"cmd":"home"} → 임무 노드: 가져와줘 중이면 멈추고 공구를 제자리에 넣음 / STOPPED 면 정리 / 아니면 arm_server `home`.
 - arm_server `home`: 지금 자세와 가장 가까운 '찍어 둔 길'의 점부터 그 길 끝(home)까지 (release, cycle 됐어 구간, pick_* 거꾸로). 받쳐줘 중이면 됐어 길. 공구를 꽉 쥐고 있으면 거절, 가장 가까운 점이 25 단위보다 멀면 거절(직선으로 가면 부딪힐 수 있음).
+- 2026-11-30: 높이(y)만, joint2 매핑으로 변경 (사용자 결정). give_calib 가 give 자세에서 shoulder_lift±d, wrist_flex∓d 자세를 만들어 보정 (찍은 세 자세에서 lift+elbow+wrist 합이 ≈일정했던 걸 근거로 손목 반대 보정). 좌우(pan)는 고정.
