@@ -51,9 +51,13 @@ def wait_arm(port=5577):
         time.sleep(0.2)
 
 
-def run(**kw):
+def run(home_on_fail=False, **kw):
     r = send('run', **kw)
     if not r.get('ok'):
+        if home_on_fail:                              # 건넴 자세에서 거절되면 찍어 둔 길로 home 에 돌려놓고 끝냄
+            print(f'팔 거절: {r.get("msg")} → home 으로 돌아갑니다')
+            send('run', seq='release', after='idle')
+            wait_arm()
         raise SystemExit(f'팔 거절: {r.get("msg")}')
     st = wait_arm()
     if st not in ('holding', 'idle'):
@@ -94,6 +98,11 @@ def main():
         off = [i + 1 for i, w in enumerate(grid) if abs(w['q']['shoulder_pan'] - pan) > 3.0]
         if off:
             print(f'⚠ give_grid {off}번의 pan 이 give({pan:.1f})와 3 넘게 다릅니다. 좌우는 바퀴가 맞추니 pan 은 같게 찍는 게 좋습니다')
+        hard = [(i + 1, m, w['q'][m]) for i, w in enumerate(grid) for m in ho_arm(w['q']) if abs(w['q'][m]) > 98.5]
+        if hard:
+            raise SystemExit('팔을 움직이기 전에 멈춤: give_grid 자세가 경계(±98.5)를 넘음 → '
+                             + ', '.join(f'{i}번 {m}={v:.1f}' for i, m, v in hard)
+                             + '\n  python tray_teach.py retake give_grid <번호> 로 안쪽(pan 97 근처)으로 다시 찍으세요')
         st = send('status')['state']
         if st != 'idle':
             raise SystemExit(f'팔이 idle(home)이 아닙니다: {st}. robot 을 켜고 home 에서 시작하세요')
@@ -107,7 +116,7 @@ def main():
         ref = (w / 2, h / 2)
         points = []
         for i, wq in enumerate(grid, 1):
-            run(seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
+            run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
             while True:
                 input(f'[{i}/{len(grid)}] 손바닥을 그리퍼 바로 앞에 대고 Enter ')
                 r = measure(node, ref)
