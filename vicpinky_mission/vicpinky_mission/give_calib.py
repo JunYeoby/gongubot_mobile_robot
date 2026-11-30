@@ -85,13 +85,14 @@ def measure(node, ref, sec=1.5):
     return statistics.median(us), statistics.median(vs), (statistics.median(shs) if shs else None), len(us)
 
 
-def make_grid(give_q, lo, hi, steps, comp):
-    """give 자세에서 joint2 만 lo~hi 로 바꾼 자세들 (손목 반대 보정). d 오름차순."""
+def make_grid(give_q, lo, hi, steps, comp, joint='shoulder_lift'):
+    """give 자세에서 joint(joint2 shoulder_lift 또는 joint3 elbow_flex) 만 lo~hi 로 바꾼 자세들
+    (손목 반대 보정: lift+elbow+wrist 합 = 그리퍼 각도 유지). d 오름차순."""
     out = []
     for k in range(steps):
         d = lo + (hi - lo) * k / (steps - 1)
         q = dict(give_q)
-        q['shoulder_lift'] = give_q['shoulder_lift'] + d
+        q[joint] = give_q[joint] + d
         q['wrist_flex'] = give_q['wrist_flex'] - d * comp
         out.append({'q': {m: round(v, 2) for m, v in q.items()}, 'slow': True, 'd': round(d, 2)})
     return out
@@ -104,6 +105,8 @@ def main():
     ap.add_argument('--steps', type=int, default=5)
     ap.add_argument('--wrist-comp', type=float, default=1.0, help='1: 손목 반대 보정, 0: 끔, -1: 방향 반대')
     ap.add_argument('--taught', action='store_true', help='만들지 않고 찍어 둔 give_grid 사용')
+    ap.add_argument('--joint', default='shoulder_lift', choices=['shoulder_lift', 'elbow_flex'],
+                    help='높이에 쓸 관절. 위팔이 세워진 자세면 joint2 는 앞뒤로 움직임 → elbow_flex(joint3)')
     a = ap.parse_args()
     rclpy.init()
     node = Calib()
@@ -123,9 +126,9 @@ def main():
         else:
             if a.steps < 2 or a.lo >= a.hi:
                 raise SystemExit('--steps 2 이상, --lo < --hi')
-            grid = make_grid(d['give'][0]['q'], a.lo, a.hi, a.steps, a.wrist_comp)
-            print('joint2(shoulder_lift) / joint4(wrist_flex):  '
-                  + '  '.join(f"{w['q']['shoulder_lift']:.1f}/{w['q']['wrist_flex']:.1f}" for w in grid))
+            grid = make_grid(d['give'][0]['q'], a.lo, a.hi, a.steps, a.wrist_comp, a.joint)
+            print(f'{a.joint} / wrist_flex:  '
+                  + '  '.join(f"{w['q'][a.joint]:.1f}/{w['q']['wrist_flex']:.1f}" for w in grid))
         pan = d['give'][0]['q']['shoulder_pan']
         off = [i + 1 for i, w in enumerate(grid) if abs(w['q']['shoulder_pan'] - pan) > 3.0]
         if off:
@@ -155,7 +158,8 @@ def main():
         ref = (w / 2, h / 2)
         points = []
         # 가운데(give 와 가장 가까운 것)부터 위로, 다시 아래로: 한 번에 한 단계씩만 움직이게
-        mid = min(range(len(grid)), key=lambda k: abs(grid[k]['q']['shoulder_lift'] - d['give'][0]['q']['shoulder_lift']))
+        jn = 'shoulder_lift' if a.taught else a.joint
+        mid = min(range(len(grid)), key=lambda k: abs(grid[k]['q'][jn] - d['give'][0]['q'][jn]))
         order = list(range(mid, len(grid))) + list(range(mid - 1, -1, -1))
         asked = a.taught
         for n, k in enumerate(order, 1):
@@ -163,7 +167,7 @@ def main():
             run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
             if not asked and k != mid:                 # 처음으로 높이가 바뀐 자세에서 손목 보정 방향 확인
                 asked = True
-                ans = input('   그리퍼가 처음(건넴 자세)과 같은 각도를 유지하나요? 기울었으면 n [Y/n] ').strip().lower()
+                ans = input('   (손 위치 말고) 그리퍼 끝이 향하는 방향이 처음과 같나요? 위·아래로 꺾였으면 n [Y/n] ').strip().lower()
                 if ans.startswith('n'):
                     print('   손목 보정 방향이 반대인 것 같습니다 → 저장하지 않고 home 으로.\n'
                           f'   다시: ros2 run vicpinky_mission give_calib --wrist-comp {-a.wrist_comp:g}  (끄려면 0)')
@@ -171,7 +175,7 @@ def main():
                     run(seq='release', after='idle')
                     return
             while True:
-                input(f'[{n}/{len(grid)}] joint2 {wq["q"]["shoulder_lift"]:.1f}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
+                input(f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
                 r = measure(node, ref)
                 if r:
                     print(f'   손목 u={r[0]:.0f} v={r[1]:.0f} (어깨 폭 {r[2] or 0:.0f}px, {r[3]}프레임)')
