@@ -332,11 +332,33 @@ def auto_point(node, q, i, label, tries=3):
             print(f'{label}: 재는 동안 사람이 들어옴, 다시')
             continue
         r, why = gl.locate_jaws(img_open, img_closed)
+        save_debug(i, img_open, img_closed, r)
         if r:
             print(f'{label}: 집게 u={r["u"]:.0f} v={r["v"]:.0f} (바뀐 곳 {r["area"]}px²)')
             return {'i': i, 'u': round(r['u'], 1), 'v': round(r['v'], 1), 'area': r['area']}
         print(f'{label}: {why}, 다시 ({t + 1}/{tries})')
-    raise SystemExit(f'{label}: 집게를 못 찾았습니다. 그리퍼가 카메라에 보이는지, 조명이 깜빡이지 않는지 확인하세요')
+    raise SystemExit(f'{label}: 집게를 못 찾았습니다. 그리퍼가 카메라에 보이는지, 조명이 깜빡이지 않는지 확인하세요\n'
+                     f'  사진: {DEBUG_DIR}/{i}_open.jpg (열림) / {i}_closed.jpg (닫힘) / {i}_diff.jpg (차이)')
+
+
+DEBUG_DIR = __import__('os').path.expanduser('~/give_calib_debug')
+
+
+def save_debug(i, img_open, img_closed, r):
+    """자세마다 열림·닫힘·차이 사진을 저장 (그리퍼가 화면에 보이는지 사람이 확인). 찾은 곳은 초록 상자."""
+    import os
+    import cv2
+    os.makedirs(DEBUG_DIR, exist_ok=True)
+    diff = cv2.absdiff(img_open, img_closed)
+    diff = cv2.normalize(diff, None, 0, 255, cv2.NORM_MINMAX)
+    show = img_open.copy()
+    if r:
+        x, y, w, h = r['box']
+        cv2.rectangle(show, (x, y), (x + w, y + h), (0, 255, 0), 2)
+        cv2.circle(show, (int(r['u']), int(r['v'])), 4, (0, 0, 255), -1)
+    cv2.imwrite(os.path.join(DEBUG_DIR, f'{i}_open.jpg'), show)
+    cv2.imwrite(os.path.join(DEBUG_DIR, f'{i}_closed.jpg'), img_closed)
+    cv2.imwrite(os.path.join(DEBUG_DIR, f'{i}_diff.jpg'), diff)
 
 
 def wq_v_guess(points, i):
