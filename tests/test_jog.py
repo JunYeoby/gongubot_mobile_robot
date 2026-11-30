@@ -53,7 +53,7 @@ def test_constant_sag_is_not_contact(monkeypatch):
 def test_contact_backs_off_two_steps(monkeypatch):
     monkeypatch.setattr(gs, 'STEP_SEC', 0)
     arm = Arm(wall=-22.4 + 4)                            # 아래로 4칸 넘게 가면 막힘
-    top, bottom = jog(['\n'] + ['s'] * 10 + ['\n'], arm)
+    top, bottom = jog(['\n'] + ['s'] * 8 + ['\n'], arm)        # 8칸째에 닿음 감지 → 4칸까지 물러남
     assert bottom <= 4                                   # 막힌 곳(4칸)까지 되돌아와서 멈춤
     assert max(arm.sent) <= -22.4 + 8 + 1e-9
 
