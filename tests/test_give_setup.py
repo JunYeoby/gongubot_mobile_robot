@@ -40,3 +40,9 @@ def test_calib_out_maps_linearly_in_runtime():
     assert ho.blend_height(370, pairs)['elbow_flex'] == -22.0      # 화면 가운데 → 팔 가운데
     assert ho.blend_height(200, pairs)['elbow_flex'] == -32.0      # 범위 위 → 위 끝
     assert ho.blend_height(479, pairs)['elbow_flex'] == -12.0
+
+
+def test_within_soft_ignores_pan_at_safe_set():
+    q = gs.shifted(P(gs.SAFE_SET)['q'], 'elbow_flex', -5.0)
+    assert gs.within_soft(q)                                   # pan 97.0 이어도 높이 찾기는 됨 (실제로 막혔던 버그)
+    assert not gs.within_soft(dict(q, elbow_flex=-96.0))

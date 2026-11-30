@@ -71,8 +71,9 @@ def shifted(give_q, joint, dv, comp=1.0):
     return q
 
 
-def within_soft(q):
-    return all(abs(q[m]) <= JOINT_SOFT for m in ARM if m in q)
+def within_soft(q, moving=('elbow_flex', 'shoulder_lift', 'wrist_flex')):
+    """움직이는 관절만 ±JOINT_SOFT 안인지 (pan 은 그대로라 검사하지 않음 — ①에서 97.0 으로 정리됨)."""
+    return all(abs(q[m]) <= JOINT_SOFT for m in moving if m in q)
 
 
 def y_range(vs, lo_pct=5, hi_pct=95):
@@ -122,6 +123,7 @@ def main():
         return keys.pop(0).strip().lower()
 
     d = None
+    moved = False
     try:
         with open(SEQ_FILE) as f:
             d = json.load(f)
@@ -154,6 +156,7 @@ def main():
             raise SystemExit('/person/wrists 가 안 옵니다. robot hand_give:=true 로 켰는지 확인하세요')
         ask('② 팔 높이 범위. 공구를 빼고 팔 주변을 비워 주세요. 시작하려면 Enter (건넴 자세로 갑니다) ')
         run(seq='release', reverse=True, after='holding')
+        moved = True
         give_q = {m: d['give'][0]['q'][m] for m in ARM}
         sign = a.up_sign
         ends = {}
@@ -236,6 +239,19 @@ def main():
     except KeyboardInterrupt:
         send('stop')
         print('\n멈춤: 팔은 그 자리에서 힘 유지 → "핑키야, 제자리로 가"')
+    except SystemExit as e:
+        print(e)
+        if moved:                                      # 건넴 자세 쪽에 나가 있으면 찍어 둔 길로 home
+            print('home 으로 돌아갑니다')
+            try:
+                send('run', seq='', qs=[{'q': {m: d['give'][0]['q'][m] for m in ARM}, 'slow': True}],
+                     after='holding', setup=True)
+                wait_arm()
+                send('run', seq='release', after='idle')
+                wait_arm()
+            except Exception as e2:
+                print('home 으로 못 감:', e2, '→ "핑키야, 제자리로 가"')
+        raise
     finally:
         ex.shutdown()
         th.join(timeout=1.0)
