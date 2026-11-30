@@ -46,6 +46,7 @@ import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 �
 DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 나가도 되는 여유 [단위]
 HOME_NEAR = 25.0      # "제자리로": 찍어 둔 길의 가장 가까운 점이 이보다 멀면 거절 [단위] (모르는 곳에서 직선으로 가면 부딪힐 수 있음)
 JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
+CLAMP_TOL = 1.2       # 범위를 이만큼까지 넘은 자세는 범위 끝으로 잘라서 씀 (예: 찍은 pan 99.1 → 98.5, ≈1°). 더 넘으면 거절
 # 손 따라가기(track): 위(임무 노드)는 목표만 보내고, 속도·가속 제한과 멈춤은 여기 제어 루프가 한다
 TRACK_VMAX = 8.0      # 관절 최대 속도 [단위/s] (≈14°/s)
 TRACK_AMAX = 20.0     # 관절 최대 가속 [단위/s²] → 손이 튀어도 팔은 서서히 빨라지고 서서히 멈춤
@@ -354,9 +355,14 @@ class Arm:
         path = []
         for w in req['qs']:
             q = {m: float(w['q'][m]) for m in tt.ARM}
-            bad = [m for m in tt.ARM if not env[m][0] <= q[m] <= env[m][1]]
+            bad = [m for m in tt.ARM if not env[m][0] - CLAMP_TOL <= q[m] <= env[m][1] + CLAMP_TOL]
             if bad:
                 return None, '범위 밖 자세 거부: ' + ', '.join(f'{m}={q[m]:.1f}' for m in bad)
+            for m in tt.ARM:                        # 살짝 넘은 건 범위 끝으로 자름
+                c = max(env[m][0], min(env[m][1], q[m]))
+                if abs(c - q[m]) > 0.01:
+                    print(f'[arm] {m} {q[m]:.1f} → {c:.1f} (경계 여유)')
+                    q[m] = c
             q['gripper'] = grip
             path.append((q, bool(w.get('slow', False))))
         return path, ''

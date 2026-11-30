@@ -98,9 +98,9 @@ def main():
         off = [i + 1 for i, w in enumerate(grid) if abs(w['q']['shoulder_pan'] - pan) > 3.0]
         if off:
             print(f'⚠ give_grid {off}번의 pan 이 give({pan:.1f})와 3 넘게 다릅니다. 좌우는 바퀴가 맞추니 pan 은 같게 찍는 게 좋습니다')
-        hard = [(i + 1, m, w['q'][m]) for i, w in enumerate(grid) for m in ho_arm(w['q']) if abs(w['q'][m]) > 98.5]
+        hard = [(i + 1, m, w['q'][m]) for i, w in enumerate(grid) for m in ho_arm(w['q']) if abs(w['q'][m]) > 99.7]
         if hard:
-            raise SystemExit('팔을 움직이기 전에 멈춤: give_grid 자세가 경계(±98.5)를 넘음 → '
+            raise SystemExit('팔을 움직이기 전에 멈춤: give_grid 자세가 경계(±100)에 너무 가까움 → '
                              + ', '.join(f'{i}번 {m}={v:.1f}' for i, m, v in hard)
                              + '\n  python tray_teach.py retake give_grid <번호> 로 안쪽(pan 97 근처)으로 다시 찍으세요')
         st = send('status')['state']
