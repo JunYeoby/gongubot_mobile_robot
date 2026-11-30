@@ -33,7 +33,10 @@ class IO:
         return self.after
 
     def arm_sense(self): return {'grip_pos': self.grip}
-    def wait_take(self, t, corrector=None): return self.got
+    def wait_take(self, t, corrector=None, leave=None):
+        self.waits = getattr(self, 'waits', 0) + 1
+        got = self.got.pop(0) if isinstance(self.got, list) else self.got
+        return got
     def turn(self, d): return False
 
     # 손
@@ -120,3 +123,10 @@ def test_hand_not_seen_falls_back_to_fixed_give():
     io = IO('pull', hand=lambda t: None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert 'give' in seqs(io)
+
+
+def test_follow_resumes_when_hand_moves_then_pull():
+    io = IO(['resume', 'pull'], hand=lambda t: (320, 300 if t < 6 else 200))
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert io.waits == 2                                   # 서서 기다림 → 손 옮겨감 → 다시 따라감 → 서서 당김
+    assert io.runs[-1] == ('release', 2, None)

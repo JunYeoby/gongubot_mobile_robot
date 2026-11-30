@@ -181,7 +181,7 @@ class MissionNode(Node):
         r = send('sense', port=self.port)
         return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp') if k in r}
 
-    def wait_take(self, timeout, corrector=None):
+    def wait_take(self, timeout, corrector=None, leave=None):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
         hot : 그리퍼 모터가 hot_temp 이상 → 더 쥐지 말고 되돌려 넣기
         slip: 당기지 않았는데 그리퍼가 grasp_min 아래로 닫힘 = 공구가 빠짐
@@ -197,6 +197,8 @@ class MissionNode(Node):
             if self.confirm.wait(0.05):
                 self.get_logger().info(f'"됐어" 받음. 그때까지 최대 움직임 {peak:.2f}, 그리퍼 +{gpeak:.2f}')
                 return 'confirm'
+            if leave and leave():                        # 손이 다른 높이로 옮겨 감 → 다시 따라가기
+                return 'resume'
             if corrector and n_base >= 5 and corrector():   # 손 따라 한 번 고쳤으면 기준을 새로 잡는다
                 q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
                 continue

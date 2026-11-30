@@ -122,8 +122,11 @@ class FetchMission:
             io.say(f'{self.name} 여기 있어요. 잡아서 가져가세요.')
         else:
             io.say(f'{self.name} 여기 있어요. 잡으시고 "됐어"라고 말해 주세요.')
-        corrector = self.correct_once if (self.hand_target is not None and not (self.hand or {}).get('track')) else None
-        got = io.wait_take(self.take_timeout, corrector=corrector)   # 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'
+        if self.hand_target is not None and (self.hand or {}).get('track'):
+            got = self.follow_and_wait()               # 가져갈 때까지 손을 따라감 (손이 멈추면 서서 당김 감지)
+        else:
+            corrector = self.correct_once if self.hand_target is not None else None
+            got = io.wait_take(self.take_timeout, corrector=corrector)   # 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'
         if got == 'cancel':
             raise Cancelled()
         if got == 'timeout':
@@ -246,26 +249,55 @@ class FetchMission:
             return False
         self.gave, self.hand_target = True, target
         io.log(f'손 위치 u={h[0]:.0f} v={h[1]:.0f} → 몸 {self.hand_yaw:+.0f}°, 높이 자세로 내밂')
-        if hc.get('track'):
-            self.track_phase(pairs, ref)
+        self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
         return True
 
-    def track_phase(self, pairs, ref):
-        """③ 다가오는 동안 따라가기 → 손이 멈추면 고정. 팔 쪽 안전(속도·가속 제한, 끊기면 감속 정지)은 arm_server.
-        손을 놓치면 목표를 안 보냄 → 팔은 그 자리에 부드럽게 멈춤 → 다시 보이면 거기서 이어서.
-        고정 조건: 손이 freeze_sec 동안 tol 안에서 멈춰 있고 팔도 도착 / 또는 track_sec 지남."""
+    def follow_and_wait(self):
+        """가져갈 때까지: [손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬 → 당김 감지]를 되풀이.
+        서 있는 동안 손이 다른 높이로 옮겨 가면 다시 따라감. 전체 시간은 take_timeout.
+        서 있을 때만 당김을 본다 (움직이는 중의 추종 오차를 당김으로 오인하지 않게)."""
+        io = self.io
+        t_end = io.now() + self.take_timeout
+        while io.now() < t_end:
+            v_hold = self.track_phase(self.pairs, self.ref, t_end)
+            if io.now() >= t_end:
+                return 'timeout'
+            mover = ho.HandFilter(window=0.5, tol=self.hand['freeze_tol'], min_n=5)
+
+            def left():                                # 손이 다른 높이로 옮겨 가서 멈췄나
+                if v_hold is None:
+                    return False
+                m = io.hand_frame()
+                h = ho.offered_hand(m, self.ref) if m else None
+                if not h:
+                    mover.clear()
+                    return False
+                mover.add(io.now(), h['u'], h['v'])
+                st = mover.stable()
+                return bool(st and abs(st[1] - v_hold) > 2 * self.hand['deadband_px'])
+            got = io.wait_take(max(0.5, t_end - io.now()), corrector=None, leave=left)
+            if got != 'resume':
+                return got
+            io.log('손이 옮겨 가서 다시 따라감')
+        return 'timeout'
+
+    def track_phase(self, pairs, ref, t_end=None):
+        """손을 따라가다가 손이 멈추고 팔이 도착하면 고정. 고정한 손 높이(v)를 돌려줌.
+        팔 쪽 안전(속도·가속 제한, 끊기면 감속 정지, 충돌 멈춤)은 arm_server.
+        손을 놓치면 목표를 안 보냄 → 팔은 그 자리에 부드럽게 멈춤 → 다시 보이면 거기서 이어서."""
         io, hc = self.io, self.hand
         ok, msg = io.arm_cmd('track_start')
         if not ok:
             io.log(f'따라가기 시작 못 함 → 지금 자세에서 건넴: {msg}')
-            return
+            return None
         self.state('TRACK')
         f_v, sent_v = None, None
         still = ho.HandFilter(window=hc['freeze_sec'], tol=hc['freeze_tol'], min_n=5)
         t0 = io.now()
+        t_stop = min(t0 + hc['track_sec'], t_end) if t_end else t0 + hc['track_sec']
         why = '시간 다 됨'
         try:
-            while io.now() - t0 < hc['track_sec']:
+            while io.now() < t_stop:
                 if io.cancelled():
                     raise Cancelled()
                 st = io.arm_status()
@@ -297,8 +329,9 @@ class FetchMission:
         pose = io.arm_pose()
         if pose:
             self.hand_target = {**self.hand_target, **pose}   # 놓을 때 '그 자리'
-        io.log(f'따라가기 끝 ({why}) → 고정, 팔 {end}')
+        io.log(f'따라가기 → 고정 ({why}), 팔 {end}')
         io.sleep(0.3)                                  # 완전히 선 뒤에 당김 감지 기준을 잡게
+        return sent_v
 
     def correct_once(self):
         """기다리는 중 딱 한 번: 손이 많이 옮겨졌고 아직 그리퍼에 안 닿았으면 높이만 작게 고친다. 움직였으면 True."""
