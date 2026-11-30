@@ -16,6 +16,15 @@ import statistics
 
 CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
+PALM_K = 0.3            # 손바닥 ≈ 손목 + 0.3 × (손목 − 팔꿈치). 손목 키포인트는 손바닥보다 팔 쪽에 있음
+
+
+def palm(p, side, min_conf=MIN_CONF):
+    """(u, v) 손바닥 추정. 팔꿈치가 안 보이면 손목 그대로."""
+    w, e = p[side + 'w'], p.get(side + 'e')
+    if e and e[2] >= min_conf:
+        return w[0] + PALM_K * (w[0] - e[0]), w[1] + PALM_K * (w[1] - e[1])
+    return w[0], w[1]
 
 
 def load_calib(path=CALIB_FILE):
@@ -37,10 +46,10 @@ def offered_hand(msg, ref_uv, min_conf=MIN_CONF):
         return None
     p = max(people, key=lambda x: (x['box'][2] - x['box'][0]) * (x['box'][3] - x['box'][1]))
     best = None
-    for k in ('lw', 'rw'):
-        u, v, c = p[k]
-        if c < min_conf:
+    for side in ('l', 'r'):
+        if p[side + 'w'][2] < min_conf:
             continue
+        u, v = palm(p, side, min_conf)
         d = math.hypot(u - ref_uv[0], v - ref_uv[1])
         if best is None or d < best[0]:
             best = (d, u, v)

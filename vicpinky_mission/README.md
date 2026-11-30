@@ -122,7 +122,10 @@ ros2 topic echo /mission/state      # 상태 변화 보기
 - `hand_track:=false` 면 예전처럼 한 번만 맞추고(+한 번 보정) 가만히 있는다 (비상용).
 
 준비
-1. (찍기 없음) `robot hand_give:=true`, 공구 없이, 팔은 home → 다른 터미널에서 `ros2 run vicpinky_mission give_calib`
+1. (찍기 없음, 사람 필요 없음) `robot hand_give:=true`, 공구 없이, 팔은 home, **카메라 앞에서 비켜 서기** → 다른 터미널에서 `ros2 run vicpinky_mission give_calib --joint elbow_flex`
+   - **자가 보정**: 자세마다 집게를 열었다 닫아 두 사진의 차이로 집게 위치를 찾는다 (마커 없음, `gripper_locate.py`). 카메라와 팔이 같은 로봇에 붙어 있어 매번 같은 결과. 노트북 각도를 바꾸면 다시 (약 30초).
+   - 실행 중 손 위치는 손바닥 추정(손목 + 0.3×(손목−팔꿈치))으로 그리퍼 높이와 맞춘다.
+   - 사람 손바닥으로 재는 예전 방식은 `--palm` (실측: 같은 자세가 실행마다 ~30px 달라 비추천).
    - 건넴 자세(give)에서 **joint2 만** −10 ~ +10 단위를 5단계로 바꾼 자세를 만들고, 손목(joint4)을 반대로 돌려 그리퍼 각도를 유지한다 (`--lo --hi --steps --wrist-comp`).
    - pan(좌우)은 give 그대로. +쪽은 ±100 경계라 좌우는 맞추지 않는다.
    - 가운데부터 한 단계씩 움직이고, 자세마다 손바닥을 그리퍼 앞에 대고 Enter. 결과는 `~/give_grid.json`, 만든 자세는 tray_seq 의 give_grid (예전 찍은 것은 give_grid_taught).

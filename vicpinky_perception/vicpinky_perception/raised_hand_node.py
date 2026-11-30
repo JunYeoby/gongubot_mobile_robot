@@ -46,7 +46,7 @@ def wrists_json(people, w_img, h_img, now):
     out = []
     for pid, box, kp, cf, _ in people:
         pts = {}
-        for name, i in (('ls', 5), ('rs', 6), ('lw', 9), ('rw', 10)):
+        for name, i in (('ls', 5), ('rs', 6), ('le', 7), ('re', 8), ('lw', 9), ('rw', 10)):
             pts[name] = [round(float(kp[i][0]), 1), round(float(kp[i][1]), 1), round(float(cf[i]), 2)]
         out.append({'id': int(pid), 'box': [round(float(v), 1) for v in box], **pts})
     return {'t': now, 'w': w_img, 'h': h_img, 'people': out}

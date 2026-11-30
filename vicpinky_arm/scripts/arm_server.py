@@ -366,6 +366,8 @@ class Arm:
         held = self.state == 'holding' and g is not None and g <= tt.GRIP_FIRM + 0.5
         if req.get('grip') == 'open':
             grip = tt.GRIP_OPEN
+        elif isinstance(req.get('grip'), (int, float)) and not held:   # 빈손일 때만 그리퍼 위치 직접 (자가 보정용)
+            grip = max(tt.GRIP_FIRM, min(tt.GRIP_OPEN, float(req['grip'])))
         else:
             grip = tt.GRIP_FIRM if held else cur['gripper']
         path = []

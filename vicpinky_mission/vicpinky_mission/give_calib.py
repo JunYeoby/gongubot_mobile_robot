@@ -1,5 +1,10 @@
-"""손 따라 건네기 보정: 높이(y)만. 건넴 자세(give)에서 joint2(shoulder_lift)를 단계별로 바꿔 가며
-"그 높이일 때 그리퍼가 화면 어디에 있나"를 사람 손으로 잰다. 좌우(x, pan)는 그대로 (+쪽은 ±100 경계).
+"""손 따라 건네기 보정: 높이(y)만. 건넴 자세(give)에서 관절 하나를 단계별로 바꿔 가며
+"그 높이일 때 그리퍼가 화면 어디에 있나"를 잰다. 좌우(x, pan)는 그대로 (+쪽은 ±100 경계).
+
+기본(자가 보정, 사람 필요 없음): 자세마다 집게를 열었다 닫아서, 두 사진의 차이로 집게 위치를 찾는다
+  (gripper_locate.py). 마커 없음. 카메라와 팔이 같은 로봇에 붙어 있어서 결과가 매번 같다.
+  → 화면에 사람이 없어야 함 (비켜 서기). 노트북 각도를 바꾸면 다시 돌리면 됨 (약 30초)
+--palm: 예전처럼 사람이 손바닥을 그리퍼 앞에 댐 (재현성 낮음, 비상용)
 
 자세는 찍지 않고 만든다: give 자세에서 shoulder_lift += d, wrist_flex -= d × wrist_comp
   (wrist_comp 1 = 손목을 반대로 돌려 그리퍼 각도 유지. 찍은 자세들에서 lift+elbow+wrist 합이 일정했음)
@@ -7,6 +12,7 @@
 
 준비: robot hand_give:=true 실행 중, 공구는 빼 둠, 팔은 home
 실행 [노트북, 다른 터미널]
+  ros2 run vicpinky_mission give_calib --joint elbow_flex    # 자가 보정 (권장)
   ros2 run vicpinky_mission give_calib                       # joint2 범위 -10 ~ +10, 5단계
   ros2 run vicpinky_mission give_calib --lo -15 --hi 12 --steps 6 --wrist-comp 1
   ros2 run vicpinky_mission give_calib --taught              # 예전처럼 찍어 둔 give_grid 로
@@ -24,11 +30,17 @@ import time
 import rclpy
 from rclpy.executors import SingleThreadedExecutor
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
 from std_msgs.msg import String
 
 from vicpinky_arm.arm_client import send
 
+from . import gripper_locate as gl
 from . import handover as ho
+
+SETTLE = 0.8            # 자세·집게가 움직인 뒤 흔들림이 가라앉을 때까지 [s]
+CLOSE_TO = 25.0         # 자가 보정 때 집게를 이만큼 닫음 (빈손, 꽉 쥐기 아님)
 
 SEQ_FILE = __import__('os').path.expanduser('~/tray_seq.json')
 
@@ -37,7 +49,32 @@ class Calib(Node):
     def __init__(self):
         super().__init__('give_calib')
         self.msg, self.t = None, 0.0
+        self.frames, self.lock = [], threading.Lock()   # (시각, BGR) 최근 몇 장
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
+        self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+
+    def on_image(self, m):
+        try:
+            img = gl.image_to_bgr(m)
+        except ValueError:
+            return
+        with self.lock:
+            self.frames = (self.frames + [(time.time(), img)])[-15:]
+
+    def grab(self, n=5, timeout=3.0):
+        """지금부터 새로 들어온 n 장의 중앙값 (잡음·깜빡임 제거)."""
+        t0, t_end = time.time(), time.time() + timeout
+        while time.time() < t_end:
+            with self.lock:
+                new = [f for t, f in self.frames if t > t0]
+            if len(new) >= n:
+                return gl.median_frame(new[:n])
+            time.sleep(0.03)
+        return None
+
+    def people(self):
+        """지금 화면에 사람이 있나 (자가 보정은 배경이 가만있어야 함)."""
+        return bool(self.msg and time.time() - self.t < 0.5 and self.msg.get('people'))
 
     def on_wrists(self, m):
         try:
@@ -121,6 +158,7 @@ def main():
     ap.add_argument('--steps', type=int, default=5)
     ap.add_argument('--wrist-comp', type=float, default=1.0, help='1: 손목 반대 보정, 0: 끔, -1: 방향 반대')
     ap.add_argument('--taught', action='store_true', help='만들지 않고 찍어 둔 give_grid 사용')
+    ap.add_argument('--palm', action='store_true', help='사람 손바닥으로 재기 (예전 방식, 재현성 낮음)')
     ap.add_argument('--joint', default='shoulder_lift', choices=['shoulder_lift', 'elbow_flex'],
                     help='높이에 쓸 관절. 위팔이 세워진 자세면 joint2 는 앞뒤로 움직임 → elbow_flex(joint3)')
     a = ap.parse_args()
@@ -173,7 +211,11 @@ def main():
             raise SystemExit('/person/wrists 가 15초 동안 안 옵니다. robot hand_give:=true 로 켰는지, '
                              'robot 로그에 raised_hand_node "준비 완료" 와 카메라 에러가 없는지 확인하세요')
 
-        input('공구를 빼고, 팔 앞에 서 주세요. 시작하려면 Enter (팔이 건넴 자세로 갑니다) ')
+        if a.palm:
+            input('공구를 빼고, 팔 앞에 서 주세요. 시작하려면 Enter (팔이 건넴 자세로 갑니다) ')
+        else:
+            input('공구를 빼고, 카메라 앞에서 비켜 주세요 (화면에 사람이 없어야 함). '
+                  '팔이 혼자 움직이며 집게를 열었다 닫습니다. 시작하려면 Enter ')
         run(seq='release', reverse=True, after='holding')          # home → 물러난 자세 → 건넴 자세 (찍어 둔 길)
         w, h = node.msg.get('w', 640), node.msg.get('h', 480)
         ref = (w / 2, h / 2)
@@ -182,7 +224,7 @@ def main():
         jn = 'shoulder_lift' if a.taught else a.joint
         mid = min(range(len(grid)), key=lambda k: abs(grid[k]['q'][jn] - d['give'][0]['q'][jn]))
         order = list(range(mid, len(grid))) + list(range(mid - 1, -1, -1))
-        asked = a.taught
+        asked = a.taught or not a.palm                 # 자가 보정은 각도 질문 없이 (끝나고 한 번 확인)
         for n, k in enumerate(order, 1):
             i, wq = k + 1, grid[k]
             run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
@@ -195,7 +237,10 @@ def main():
                     restore_(d, a, prev)
                     run(seq='release', after='idle')
                     return
-            p_new, ref = take_point(node, ref, points, i, f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}')
+            if a.palm:
+                p_new, ref = take_point(node, ref, points, i, f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}')
+            else:
+                p_new = auto_point(node, wq['q'], i, f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}')
             points.append(p_new)
         points.sort(key=lambda p: p['i'])
         bad = check_points(points)
@@ -207,8 +252,11 @@ def main():
             wq = grid[j - 1]
             run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
             others = [p for p in points if p['i'] != j]
-            p_new, _ = take_point(node, (statistics.median(p['u'] for p in others), wq_v_guess(others, j)),
-                                  others, j, f'[다시 {j}번] {jn} {wq["q"][jn]:.1f}')
+            if a.palm:
+                p_new, _ = take_point(node, (statistics.median(p['u'] for p in others), wq_v_guess(others, j)),
+                                      others, j, f'[다시 {j}번] {jn} {wq["q"][jn]:.1f}')
+            else:
+                p_new = auto_point(node, wq['q'], j, f'[다시 {j}번] {jn} {wq["q"][jn]:.1f}')
             points = sorted(others + [p_new], key=lambda p: p['i'])
             bad = check_points(points)
         if bad:
@@ -219,6 +267,7 @@ def main():
             return
         u_ref = statistics.mean(p['u'] for p in points)
         out = {'u_ref': round(u_ref, 1), 'w': w, 'h': h, 'points': points,
+               'kind': 'palm' if a.palm else 'gripper', 'joint': jn,
                'made': time.strftime('%Y-%m-%d %H:%M')}
         with open(ho.CALIB_FILE, 'w') as f:
             json.dump(out, f, indent=1)
@@ -260,6 +309,34 @@ def check_points(points, w=640, h=480):
     if edge:
         return f'{edge}번에서 손이 화면 끝에 걸침 (노트북 각도를 고치거나 범위를 줄여서 다시)'
     return ''
+
+
+def auto_point(node, q, i, label, tries=3):
+    """자가 보정 한 점: (팔은 이미 이 자세) 열린 사진 → 집게 닫기 → 닫힌 사진 → 차이로 집게 위치 → 다시 열기.
+    사람이 화면에 있으면 비킬 때까지 기다림."""
+    arm_q = {m: q[m] for m in ho_arm(q)}
+    for t in range(tries):
+        while node.people():
+            print('   화면에 사람이 보입니다. 비켜 주세요...', end='\r')
+            time.sleep(0.5)
+        time.sleep(SETTLE)
+        img_open = node.grab()
+        run(home_on_fail=True, seq='', qs=[{'q': arm_q, 'slow': True}], grip=CLOSE_TO, after='holding')
+        time.sleep(SETTLE)
+        img_closed = node.grab()
+        run(home_on_fail=True, seq='', qs=[{'q': arm_q, 'slow': True}], grip='open', after='holding')
+        if img_open is None or img_closed is None:
+            print(f'{label}: 카메라 사진을 못 받음, 다시')
+            continue
+        if node.people():
+            print(f'{label}: 재는 동안 사람이 들어옴, 다시')
+            continue
+        r, why = gl.locate_jaws(img_open, img_closed)
+        if r:
+            print(f'{label}: 집게 u={r["u"]:.0f} v={r["v"]:.0f} (바뀐 곳 {r["area"]}px²)')
+            return {'i': i, 'u': round(r['u'], 1), 'v': round(r['v'], 1), 'area': r['area']}
+        print(f'{label}: {why}, 다시 ({t + 1}/{tries})')
+    raise SystemExit(f'{label}: 집게를 못 찾았습니다. 그리퍼가 카메라에 보이는지, 조명이 깜빡이지 않는지 확인하세요')
 
 
 def wq_v_guess(points, i):

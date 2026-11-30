@@ -25,11 +25,13 @@ class _Any:
         pass
 
 
-for n in ('rclpy', 'rclpy.node', 'rclpy.qos', 'rclpy.executors', 'std_msgs', 'std_msgs.msg', 'std_srvs',
+for n in ('rclpy', 'rclpy.node', 'rclpy.qos', 'rclpy.executors', 'std_msgs', 'std_msgs.msg', 'sensor_msgs',
+          'sensor_msgs.msg', 'std_srvs',
           'std_srvs.srv', 'geometry_msgs', 'geometry_msgs.msg', 'nav_msgs', 'nav_msgs.msg'):
     _stub(n)
 _stub('rclpy.node', Node=_Any)
-_stub('rclpy.qos', QoSProfile=_Any, DurabilityPolicy=_Any)
+_stub('rclpy.qos', QoSProfile=_Any, DurabilityPolicy=_Any, qos_profile_sensor_data=None)
+_stub('sensor_msgs.msg', Image=_Any, CompressedImage=_Any)
 _stub('rclpy.executors', SingleThreadedExecutor=_Any)
 _stub('std_msgs.msg', String=_Any, Bool=_Any)
 _stub('geometry_msgs.msg', Twist=_Any)
