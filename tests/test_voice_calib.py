@@ -39,3 +39,12 @@ def test_check_points():
     assert '순서' in gc.check_points(pts([427, 393, 404]))      # 금요일에 실제로 나온 뒤집힌 값
     assert '작음' in gc.check_points(pts([420, 410, 400]))
     assert '끝' in gc.check_points(pts([470, 421, 346], us=[633, 622, 610]))
+
+
+def test_single_outlier_found_from_real_run():
+    # 2026-11-30 실제 결과 (elbow_flex): 가운데(3번)를 처음 잴 때 다른 손을 잡아 u=442 v=438
+    p = [{'i': 1, 'u': 307, 'v': 327}, {'i': 2, 'u': 311, 'v': 359}, {'i': 3, 'u': 442, 'v': 438},
+         {'i': 4, 'u': 331, 'v': 365}, {'i': 5, 'u': 328, 'v': 416}]
+    assert gc.check_points(p) != ''
+    assert gc.single_outlier(p) == 3
+    assert gc.single_outlier(pts([427, 393, 404, 380, 450])) is None

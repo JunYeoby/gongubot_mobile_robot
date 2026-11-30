@@ -82,7 +82,23 @@ def measure(node, ref, sec=1.5):
         time.sleep(0.05)
     if len(us) < 5:
         return None
-    return statistics.median(us), statistics.median(vs), (statistics.median(shs) if shs else None), len(us)
+    mu, mv = statistics.median(us), statistics.median(vs)
+    mad = max(statistics.median(abs(x - mu) for x in us), statistics.median(abs(x - mv) for x in vs))
+    return mu, mv, (statistics.median(shs) if shs else None), len(us), mad
+
+
+MIN_FRAMES = 10        # 한 점을 잴 때 이만큼은 손이 잡혀야
+MAX_MAD = 12.0         # 1.5초 동안 손목 위치 흔들림(중앙값 절대편차)이 이 픽셀 넘으면 다시
+U_JUMP = 60.0          # 앞 점들과 가로 위치가 이만큼 다르면 다른 손을 잡았을 수 있음
+
+
+def single_outlier(points):
+    """한 점만 빼면 순서가 맞는 경우 그 점의 번호(i), 아니면 None."""
+    for j in range(len(points)):
+        rest = points[:j] + points[j + 1:]
+        if len(rest) >= 2 and not check_points(rest):
+            return points[j]['i']
+    return None
 
 
 def make_grid(give_q, lo, hi, steps, comp, joint='shoulder_lift'):
@@ -174,18 +190,22 @@ def main():
                     restore_(d, a, prev)
                     run(seq='release', after='idle')
                     return
-            while True:
-                input(f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
-                r = measure(node, ref)
-                if r:
-                    print(f'   손목 u={r[0]:.0f} v={r[1]:.0f} (어깨 폭 {r[2] or 0:.0f}px, {r[3]}프레임)')
-                    points.append({'i': i, 'u': round(r[0], 1), 'v': round(r[1], 1),
-                                   'sh_w': round(r[2], 1) if r[2] else None})
-                    ref = (r[0], r[1])
-                    break
-                print('   손을 못 찾았습니다. 손목이 카메라에 보이게 해서 다시')
+            p_new, ref = take_point(node, ref, points, i, f'[{n}/{len(grid)}] {jn} {wq["q"][jn]:.1f}')
+            points.append(p_new)
         points.sort(key=lambda p: p['i'])
         bad = check_points(points)
+        for _ in range(2):                             # 한 점만 튀었으면 그 점만 다시 잰다
+            j = single_outlier(points) if bad else None
+            if j is None:
+                break
+            print(f'⚠ {bad}\n   {j}번 한 점만 튀었습니다. 그 자세로 가서 다시 잽니다')
+            wq = grid[j - 1]
+            run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
+            others = [p for p in points if p['i'] != j]
+            p_new, _ = take_point(node, (statistics.median(p['u'] for p in others), wq_v_guess(others, j)),
+                                  others, j, f'[다시 {j}번] {jn} {wq["q"][jn]:.1f}')
+            points = sorted(others + [p_new], key=lambda p: p['i'])
+            bad = check_points(points)
         if bad:
             print('⚠ 보정이 이상해서 저장하지 않았습니다 (예전 보정 그대로): ' + bad)
             restore_(d, a, prev)
@@ -235,6 +255,38 @@ def check_points(points, w=640, h=480):
     if edge:
         return f'{edge}번에서 손이 화면 끝에 걸침 (노트북 각도를 고치거나 범위를 줄여서 다시)'
     return ''
+
+
+def wq_v_guess(points, i):
+    """다시 잴 점의 v 를 이웃 점으로 짐작 (손목 고를 때 기준)."""
+    near = sorted(points, key=lambda p: abs(p['i'] - i))[:2]
+    return statistics.mean(p['v'] for p in near)
+
+
+def take_point(node, ref, points, i, label):
+    """한 점 재기: 손이 충분히 잡히고(MIN_FRAMES) 덜 흔들리고(MAX_MAD) 앞 점들과 가로 위치가 비슷해야 받음.
+    아니면 이유를 말하고 다시 (k = 그래도 이 값으로)."""
+    while True:
+        input(f'{label}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
+        r = measure(node, ref)
+        if not r:
+            print('   손을 못 찾았습니다. 손목이 카메라에 보이게 해서 다시')
+            continue
+        u, v, sh, n, mad = r
+        print(f'   손목 u={u:.0f} v={v:.0f} (흔들림 {mad:.0f}px, {n}프레임, 어깨 폭 {sh or 0:.0f}px)')
+        why = ''
+        if n < MIN_FRAMES:
+            why = f'손이 잡힌 프레임이 적음({n})'
+        elif mad > MAX_MAD:
+            why = f'손이 흔들림({mad:.0f}px)'
+        elif len(points) >= 2 and abs(u - statistics.median(p['u'] for p in points)) > U_JUMP:
+            why = f'앞 점들과 가로 위치가 많이 다름 (다른 손을 잡았을 수 있음, 반대 손은 내려 주세요)'
+        if why:
+            ans = input(f'   ⚠ {why}. 다시 잴까요? [Y / k=이 값 그대로] ').strip().lower()
+            if not ans.startswith('k'):
+                continue
+        p = {'i': i, 'u': round(u, 1), 'v': round(v, 1), 'sh_w': round(sh, 1) if sh else None}
+        return p, (u, v)
 
 
 def restore_(d, a, prev):
