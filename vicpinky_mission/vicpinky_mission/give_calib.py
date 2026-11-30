@@ -164,9 +164,14 @@ def main():
             d['give_grid'] = [{'q': w['q'], 'slow': True} for w in grid]
             with open(SEQ_FILE, 'w') as f:
                 json.dump(d, f, indent=1)
-        time.sleep(1.0)
+        t_wait = time.time() + 15.0                    # 카메라·YOLO 가 막 켜졌으면 몇 초 걸림
+        while not node.msg and time.time() < t_wait:
+            if int(time.time() * 2) % 6 == 0:
+                print('   /person/wrists 기다리는 중...', end='\r')
+            time.sleep(0.5)
         if not node.msg:
-            raise SystemExit('/person/wrists 가 안 옵니다. robot hand_give:=true 로 켰는지 확인하세요')
+            raise SystemExit('/person/wrists 가 15초 동안 안 옵니다. robot hand_give:=true 로 켰는지, '
+                             'robot 로그에 raised_hand_node "준비 완료" 와 카메라 에러가 없는지 확인하세요')
 
         input('공구를 빼고, 팔 앞에 서 주세요. 시작하려면 Enter (팔이 건넴 자세로 갑니다) ')
         run(seq='release', reverse=True, after='holding')          # home → 물러난 자세 → 건넴 자세 (찍어 둔 길)
