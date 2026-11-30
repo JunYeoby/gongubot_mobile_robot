@@ -164,3 +164,13 @@ def test_track_stops_on_collision(seq, monkeypatch):
     track(A, 1.5, P(97.5, 5)['q'])
     A.worker.join(3)
     assert A.state == 'holding' and A.track_tgt is None
+
+
+def test_setup_envelope_allows_height_search_only_with_flag(seq):
+    A = server(P(97.7, -11)['q'])
+    far = dict(P(97.7, -11)['q'], elbow_flex=-20.0)            # give 에서 팔꿈치 20 단위
+    assert A.direct_path({'qs': [{'q': far}]})[0] is None
+    p, e = A.direct_path({'qs': [{'q': far}], 'setup': True})
+    assert not e and p[0][0]['elbow_flex'] == -20.0
+    side = dict(P(92.0, -11)['q'])                              # pan 은 setup 이어도 ±3 까지만
+    assert A.direct_path({'qs': [{'q': side}], 'setup': True})[0] is None

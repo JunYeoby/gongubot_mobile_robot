@@ -47,6 +47,7 @@ DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 
 MOVE_ERR = 12.0       # 경로 이동 중 보낸 자세와 실제 자세 차이가 이 값[단위]을 넘고
 MOVE_ERR_SEC = 0.3    #   이 시간[s] 넘게 이어지면 부딪힌 것으로 보고 그 자리에서 멈춤 (힘 유지)
 HOME_NEAR = 25.0      # "제자리로": 찍어 둔 길의 가장 가까운 점이 이보다 멀면 거절 [단위] (모르는 곳에서 직선으로 가면 부딪힐 수 있음)
+SETUP_REACH = 27.0    # give_setup 높이 찾기에서 give 자세로부터 갈 수 있는 최대 [단위]
 JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
 CLAMP_TOL = 1.2       # 범위를 이만큼까지 넘은 자세는 범위 끝으로 잘라서 씀 (예: 찍은 pan 99.1 → 98.5, ≈1°). 더 넘으면 거절
 # 손 따라가기(track): 위(임무 노드)는 목표만 보내고, 속도·가속 제한과 멈춤은 여기 제어 루프가 한다
@@ -290,6 +291,19 @@ class Arm:
         # 빈손으로 가는 길: 그리퍼는 열어 둔다 (pick 거꾸로의 '꽉 쥐기' 구간도 열린 채)
         return [(dict(q, gripper=max(q['gripper'], tt.GRIP_OPEN)), slow) for q, slow in best[2]], ''
 
+    def setup_envelope(self, cur):
+        """give_setup 의 높이 찾기용: give 자세 ± SETUP_REACH (pan·roll 은 ±3). |관절| ≤ JOINT_HARD."""
+        d = tt.load()
+        if not d.get('give'):
+            return None
+        g = d['give'][0]['q']
+        out = {}
+        for m in tt.ARM:
+            r = 3.0 if m in ('shoulder_pan', 'wrist_roll') else SETUP_REACH
+            lo, hi = min(g[m], cur[m]) - r, max(g[m], cur[m]) + r
+            out[m] = (max(-JOINT_HARD, lo), min(JOINT_HARD, hi))
+        return out
+
     def envelope(self, cur=None):
         """give_grid·give 자세(+지금 자세)를 감싸는 상자 ±DIRECT_MARGIN, 그리고 |관절| ≤ JOINT_HARD."""
         d = tt.load()
@@ -359,7 +373,7 @@ class Arm:
         """{"qs":[{"q":{관절},"slow":bool}], "grip":"keep"|"open"} → path. 범위 밖이면 거부.
         범위 = give_grid·give 자세들과 지금 자세를 감싸는 상자 (±DIRECT_MARGIN). 그 밖으로 가는 자세는 받지 않는다."""
         cur = tt.now(self.r)
-        env = self.envelope(cur)
+        env = self.setup_envelope(cur) if req.get('setup') else self.envelope(cur)
         if env is None:
             return None, 'give_grid / give 경로가 없음'
         g = self.grip_cmd
