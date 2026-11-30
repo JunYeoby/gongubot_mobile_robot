@@ -27,6 +27,10 @@
   hand_turn_sign (1.0) 도는 방향이 반대로 나오면 -1
   hand_sh_min (0.0)    어깨 폭이 이 픽셀보다 작으면 "가까이 와 주세요" (0 = 안 함)
   hand_look_sec (3.0)  손을 찾는 시간 [s]
+  hand_track (true)    내민 뒤 다가오는 손을 따라 높이를 실시간으로 맞춤 → 손이 멈추면 고정 (false = 한 번만 맞추기)
+  track_sec (8.0)      따라가는 최대 시간 [s]
+  freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
+  track_deadband_px (12) / track_alpha (0.35)  이만큼 안 바뀌면 목표 그대로 / 손 높이 저역통과 비율
 """
 import json
 import math
@@ -67,7 +71,10 @@ class MissionNode(Node):
         if p('hand_give', False).value:
             self.hand_cfg = {'hfov': p('hand_hfov', 70.0).value, 'deadband': p('hand_deadband', 4.0).value,
                              'max_turn': p('hand_max_turn', 20.0).value, 'turn_sign': p('hand_turn_sign', 1.0).value,
-                             'sh_min': p('hand_sh_min', 0.0).value, 'look_sec': p('hand_look_sec', 3.0).value}
+                             'sh_min': p('hand_sh_min', 0.0).value, 'look_sec': p('hand_look_sec', 3.0).value,
+                             'track': p('hand_track', True).value, 'track_sec': p('track_sec', 8.0).value,
+                             'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
+                             'deadband_px': p('track_deadband_px', 12.0).value, 'alpha': p('track_alpha', 0.35).value}
         self.wrists, self.wrists_t = None, 0.0
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -123,7 +130,7 @@ class MissionNode(Node):
                 send('stop', port=self.port)
                 sent_stop = True
             st = send('status', port=self.port)['state']
-            if st != 'moving_run':
+            if st not in ('moving_run', 'tracking'):
                 return st
             time.sleep(0.2)
 
@@ -156,6 +163,13 @@ class MissionNode(Node):
                 return [w['q'] for w in json.load(f).get(name, [])]
         except (OSError, ValueError):
             return []
+
+    def arm_cmd(self, cmd, **kw):
+        r = send(cmd, port=self.port, **kw)
+        return bool(r.get('ok')), r.get('msg', '')
+
+    def arm_status(self):
+        return send('status', port=self.port)
 
     def arm_pose(self):
         return self.arm_sense().get('q')

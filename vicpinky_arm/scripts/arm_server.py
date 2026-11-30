@@ -44,6 +44,13 @@ import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 �
 
 
 DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 나가도 되는 여유 [단위]
+JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
+# 손 따라가기(track): 위(임무 노드)는 목표만 보내고, 속도·가속 제한과 멈춤은 여기 제어 루프가 한다
+TRACK_VMAX = 8.0      # 관절 최대 속도 [단위/s] (≈14°/s)
+TRACK_AMAX = 20.0     # 관절 최대 가속 [단위/s²] → 손이 튀어도 팔은 서서히 빨라지고 서서히 멈춤
+TRACK_KP = 2.0        # 목표까지 거리 → 원하는 속도 (가까울수록 느려짐)
+TRACK_STALE = 0.5     # 목표가 이 시간[s] 넘게 안 오면 그 자리에 부드럽게 멈춤 (손을 놓침·통신 끊김)
+TRACK_ERR = 6.0       # 보낸 자세와 실제 자세 차이가 이 값[단위]을 0.3초 넘게 넘으면 멈춤 (부딪힘)
 
 
 def load_path(name, reverse=False, holding=False):
@@ -81,6 +88,8 @@ class Arm:
         self.resume = 'idle'          # 다시 연결됐을 때 돌아갈 상태
         self.wrap_msg = ''
         self.hold_q = None            # 마지막으로 도착한 목표 자세 (팔 밀림 기준)
+        self.track_tgt, self.track_t, self.track_env = None, 0.0, None
+        self.track_info, self.track_end = {}, threading.Event()
         self.grip_cmd = None          # 마지막으로 보낸 그리퍼 목표 (10 = 꽉 쥐는 중)
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
         self.last_err = None
@@ -229,16 +238,78 @@ class Arm:
             self.state = 'error'
             self.drop(e)
 
-    def direct_path(self, req):
-        """{"qs":[{"q":{관절},"slow":bool}], "grip":"keep"|"open"} → path. 범위 밖이면 거부.
-        범위 = give_grid·give 자세들과 지금 자세를 감싸는 상자 (±DIRECT_MARGIN). 그 밖으로 가는 자세는 받지 않는다."""
+    def envelope(self, cur=None):
+        """give_grid·give 자세(+지금 자세)를 감싸는 상자 ±DIRECT_MARGIN, 그리고 |관절| ≤ JOINT_HARD."""
         d = tt.load()
         ref = [w['q'] for w in d.get('give_grid', [])] + [w['q'] for w in d.get('give', [])]
         if not ref:
-            return None, 'give_grid / give 경로가 없음'
+            return None
+        if cur is not None:
+            ref.append(cur)
+        return {m: (max(-JOINT_HARD, min(q[m] for q in ref) - DIRECT_MARGIN),
+                    min(JOINT_HARD, max(q[m] for q in ref) + DIRECT_MARGIN)) for m in tt.ARM}
+
+    def track_loop(self):
+        """따라가기 제어 루프 (HZ). 목표 → 속도 제한(가까울수록 느리게) → 가속 제한 → 보냄.
+        목표가 끊기면 감속해서 그 자리에 멈추고, 다시 오면 거기서부터 이어서 감."""
+        dt = 1.0 / tt.HZ
+        try:
+            base = self.hold_q or tt.now(self.r)
+            sp = {m: base[m] for m in tt.ARM}
+            vel = {m: 0.0 for m in tt.ARM}
+            g = self.grip_cmd
+            grip = g if g is not None else tt.now(self.r)['gripper']
+            err_since, why = None, ''
+            stopping = False
+            while True:
+                if self.stop_evt.is_set() or self.track_end.is_set():
+                    stopping = True
+                tgt, t = self.track_tgt, self.track_t
+                if stopping or tgt is None or time.time() - t > TRACK_STALE:
+                    tgt = sp                            # 목표 없음 → 감속해서 멈춤
+                for m in tt.ARM:
+                    want = max(-TRACK_VMAX, min(TRACK_VMAX, TRACK_KP * (tgt[m] - sp[m])))
+                    dv = max(-TRACK_AMAX * dt, min(TRACK_AMAX * dt, want - vel[m]))
+                    vel[m] += dv
+                    sp[m] += vel[m] * dt
+                    lo, hi = self.track_env[m]
+                    sp[m] = max(lo, min(hi, sp[m]))
+                self.r.send_action({**{f'{m}.pos': v for m, v in sp.items()}, 'gripper.pos': grip})
+                meas = tt.now(self.r)
+                err = max(abs(meas[m] - sp[m]) for m in tt.ARM)
+                moving = max(abs(v) for v in vel.values())
+                self.track_info = {'err': round(err, 2), 'speed': round(moving, 2),
+                                   'settled': moving < 0.3 and max(abs(tgt[m] - sp[m]) for m in tt.ARM) < 0.8}
+                if err > TRACK_ERR:
+                    err_since = err_since or time.time()
+                    if time.time() - err_since > 0.3:
+                        why = f'따라가다 멈춤: 자세 차이 {err:.1f} (부딪힘?)'
+                        sp = {m: meas[m] for m in tt.ARM}
+                        self.r.send_action({**{f'{m}.pos': v for m, v in sp.items()}, 'gripper.pos': grip})
+                        break
+                else:
+                    err_since = None
+                if stopping and moving < 0.05:
+                    break
+                time.sleep(dt)
+            self.hold_q = {**sp, 'gripper': grip}
+            self.gc.hold()
+            self.track_tgt = None
+            if self.stop_evt.is_set():
+                self.set('stopped', '따라가다 멈춤 (멈춰)')
+            else:
+                self.set('holding', why)
+        except Exception as e:
+            self.state = 'error'
+            self.drop(e)
+
+    def direct_path(self, req):
+        """{"qs":[{"q":{관절},"slow":bool}], "grip":"keep"|"open"} → path. 범위 밖이면 거부.
+        범위 = give_grid·give 자세들과 지금 자세를 감싸는 상자 (±DIRECT_MARGIN). 그 밖으로 가는 자세는 받지 않는다."""
         cur = tt.now(self.r)
-        ref.append(cur)
-        env = {m: (min(q[m] for q in ref) - DIRECT_MARGIN, max(q[m] for q in ref) + DIRECT_MARGIN) for m in tt.ARM}
+        env = self.envelope(cur)
+        if env is None:
+            return None, 'give_grid / give 경로가 없음'
         g = self.grip_cmd
         held = self.state == 'holding' and g is not None and g <= tt.GRIP_FIRM + 0.5
         if req.get('grip') == 'open':
@@ -271,6 +342,21 @@ class Arm:
                     self.stop_evt.set()
                     return True, '멈추는 중'
                 return True, '움직이는 중이 아님'
+            if cmd == 'track':                      # 따라가기 목표 갱신 (범위 밖이면 범위 끝으로 자름)
+                if self.state != 'tracking' or self.track_env is None:
+                    return False, f'따라가는 중이 아님({self.state})'
+                try:
+                    q = {m: float(req['q'][m]) for m in tt.ARM}
+                except (KeyError, TypeError, ValueError):
+                    return False, 'q 형식 오류'
+                self.track_tgt = {m: max(self.track_env[m][0], min(self.track_env[m][1], q[m])) for m in tt.ARM}
+                self.track_t = time.time()
+                return True, ''
+            if cmd == 'track_stop':
+                if self.state == 'tracking':
+                    self.track_end.set()
+                    return True, '멈추는 중'
+                return True, '따라가는 중이 아님'
             if busy:
                 return False, '아직 움직이는 중'
             if self.r is None:
@@ -286,6 +372,21 @@ class Arm:
                 if self.state not in ('supporting', 'stopped', 'error'):
                     return False, f'지금({self.state})은 됐어를 할 수 없음'
                 path, moving, after = self.done_path, 'moving_done', 'idle'
+            elif cmd == 'track_start':
+                if self.state != 'holding':
+                    return False, f'지금({self.state})은 따라가기를 시작할 수 없음 (내민 뒤 holding 에서)'
+                self.track_env = self.envelope(tt.now(self.r))
+                if self.track_env is None:
+                    return False, 'give_grid / give 경로가 없음'
+                self.track_tgt, self.track_info = None, {}
+                self.track_end.clear()
+                self.stop_evt.clear()
+                self.kind = 'run'
+                self.set('tracking', '')
+                self.gc.full()                      # 움직이는 동안은 최대 힘
+                self.worker = threading.Thread(target=self.track_loop, daemon=True)
+                self.worker.start()
+                return True, '따라가기 시작'
             elif cmd == 'run':
                 if self.state not in ('idle', 'holding', 'stopped', 'error'):
                     return False, f'지금({self.state})은 경로를 실행할 수 없음'
@@ -350,7 +451,9 @@ def main():
                     ok, msg = bool(extra), ''
                 else:
                     ok, msg = arm.handle(cmd, req)
-                if cmd not in ('status', 'sense'):
+                    if cmd == 'status' and arm.state == 'tracking':
+                        extra = {'track': arm.track_info}
+                if cmd not in ('status', 'sense', 'track'):
                     what = f'{cmd} {req.get("seq", "")}{" (거꾸로)" if req.get("reverse") else ""}'.strip()
                     print(f'[arm] 요청 {what!r} → {"OK" if ok else "거절"} {msg}')
                 out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg, **extra}

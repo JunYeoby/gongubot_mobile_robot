@@ -25,7 +25,7 @@ from std_msgs.msg import Bool, String
 
 from .mux_core import Mux, Source
 
-ARM_BUSY = ('moving_support', 'supporting', 'moving_done', 'moving_run', 'holding', 'stopped', 'error')
+ARM_BUSY = ('moving_support', 'supporting', 'moving_done', 'moving_run', 'holding', 'tracking', 'stopped', 'error')
 
 
 class CmdVelMux(Node):

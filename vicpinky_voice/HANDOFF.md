@@ -189,3 +189,4 @@ ros2 topic echo /voice/command
 - 새 것: /person/wrists(JSON), handover.py(계산), give_calib(보정), arm_server run 의 qs/grip/start, tray_teach.open_ramp.
 - 실기 결과: 보정 v 470/421/346 (u 304~336). 손 v=437 → 1·2번 사이, v=357 → 3번 근처로 각각 다른 높이로 내밂. 당김 감지 1.56~1.81 로 매번 놓음. 노트북 위치를 옮기면 give_calib 다시.
 - 다음: 빅핑키 브링업 켜고 몸 돌리기 확인 (방향이 반대면 hand_turn_sign:=-1).
+- 2026-11-30: 따라가기 추가 (에이전트 3명 교차 검증: "다가오는 동안 따라가고 가까워지면 고정"). arm_server `track_start / track / track_stop` (속도·가속 제한, 끊기면 감속 정지, 충돌 감지), 임무 TRACK 단계. 실기 미검증. 할 일: Dynamixel Profile Velocity/Acceleration 으로 모터 쪽 이중 제한, 섞은 자세 훑어보기 검증.

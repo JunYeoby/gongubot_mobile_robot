@@ -69,7 +69,7 @@ class ApproachNode(Node):
         scan_topic = p('scan_topic', '/scan_filtered').value
         # 이 상태일 때는 팔이 작업 중이라 주행 금지 (idle, offline 은 허용)
         self.arm_busy_states = set(p('arm_busy_states', ['moving_support', 'supporting', 'moving_done',
-                                                         'moving_run', 'holding', 'stopped', 'error']).value)
+                                                         'moving_run', 'holding', 'tracking', 'stopped', 'error']).value)
         self.arm_timeout = p('arm_state_timeout', 2.0).value
         self.arm_state = ''
         self.arm_t = 0.0
