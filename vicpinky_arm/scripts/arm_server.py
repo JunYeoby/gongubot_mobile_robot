@@ -44,6 +44,8 @@ import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 �
 
 
 DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 나가도 되는 여유 [단위]
+MOVE_ERR = 12.0       # 경로 이동 중 보낸 자세와 실제 자세 차이가 이 값[단위]을 넘고
+MOVE_ERR_SEC = 0.3    #   이 시간[s] 넘게 이어지면 부딪힌 것으로 보고 그 자리에서 멈춤 (힘 유지)
 HOME_NEAR = 25.0      # "제자리로": 찍어 둔 길의 가장 가까운 점이 이보다 멀면 거절 [단위] (모르는 곳에서 직선으로 가면 부딪힐 수 있음)
 JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
 CLAMP_TOL = 1.2       # 범위를 이만큼까지 넘은 자세는 범위 끝으로 잘라서 씀 (예: 찍은 pan 99.1 → 98.5, ≈1°). 더 넘으면 거절
@@ -196,13 +198,27 @@ class Arm:
         d = max(abs(target[m] - cur[m]) for m in tt.ARM)
         sec = max(0.6, d / vel) / self.speed
         n = max(1, int(sec * tt.HZ))
+        err_since = None
         for i in range(1, n + 1):
             if self.stop_evt.is_set():
                 self.hold_here()
                 return False
             s = 0.5 - 0.5 * math.cos(math.pi * i / n)
-            self.r.send_action({f'{m}.pos': v for m, v in tt.blend(cur, target, s).items()})
+            cmd = tt.blend(cur, target, s)
+            self.r.send_action({f'{m}.pos': v for m, v in cmd.items()})
             self.grip_cmd = target['gripper']
+            if i % 5 == 0:                          # 10Hz 로 '보낸 자세 vs 실제 자세' 확인 → 크게 벌어지면 부딪힌 것
+                meas = tt.now(self.r)
+                err = max(abs(meas[m] - cmd[m]) for m in tt.ARM)
+                if err > MOVE_ERR:
+                    err_since = err_since or time.time()
+                    if time.time() - err_since > MOVE_ERR_SEC:
+                        print(f'[arm] 이동 중 멈춤: 보낸 자세와 실제 차이 {err:.1f} (부딪힘?)')
+                        self.wrap_msg = f'움직이다 무언가에 걸려 멈췄어요 (차이 {err:.0f})'
+                        self.hold_here()
+                        return False
+                else:
+                    err_since = None
             time.sleep(1.0 / tt.HZ)
         time.sleep(0.2)
         return True

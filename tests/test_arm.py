@@ -1,0 +1,166 @@
+"""팔 안전 규칙 (tray_teach.py, arm_server.py): 가짜 팔로."""
+import json
+import threading
+import time
+
+import pytest
+
+import tray_teach as tt
+import arm_server as a
+
+MOT = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper']
+
+
+def P(pan, lift, g=59.0, **k):
+    return dict(q={'shoulder_pan': pan, 'shoulder_lift': lift, 'elbow_flex': 0.0, 'wrist_flex': 0.0,
+                   'wrist_roll': 0.0, 'gripper': g}, slow=False, **k)
+
+
+class FakeArm:
+    """보낸 목표를 매 틱 절반씩 따라가는 팔. blocked 관절은 안 움직임 (부딪힘 흉내)."""
+
+    def __init__(self, q, blocked=()):
+        self.q, self.blocked, self.sent = dict(q), set(blocked), []
+
+    def get_observation(self):
+        return {f'{m}.pos': v for m, v in self.q.items()}
+
+    def send_action(self, x):
+        self.sent.append(dict(x))
+        for k, v in x.items():
+            m = k[:-4]
+            if m not in self.blocked:
+                self.q[m] += (v - self.q[m]) * 0.5
+
+
+class GC:
+    def full(self): pass
+    def hold(self): pass
+
+
+@pytest.fixture
+def seq(tmp_path, monkeypatch):
+    f = tmp_path / 'seq.json'
+    d = {'cycle': [P(0, -60)] + [P(50, -10)] * 5 + [P(99, -10), P(40, -20), P(10, -30), P(0, -50), P(0, -60)],
+         'give': [P(97.7, -11, 47)],
+         'give_grid': [P(97.4, -30), P(97.5, -11), P(97.2, 5)],
+         'release': [P(97.7, -11, 47, grip='open'), P(99.7, -44), P(0.6, -57)],
+         'pick_driver': [P(0.4, -58), P(-5, -8), P(-4, -2), P(-4, 5), P(-4, 5, 57, grip='close'), P(-3, 0, 48),
+                         P(-3, -16, 48)]}
+    f.write_text(json.dumps(d))
+    monkeypatch.setattr(tt, 'FILE', str(f))
+    return d
+
+
+def server(q, state='holding', grip=None, blocked=()):
+    A = object.__new__(a.Arm)
+    A.r, A.state, A.grip_cmd, A.hold_q = FakeArm(q, blocked), state, grip, None
+    A.seq_name, A.support_end, A.speed = 'cycle', 6, 1.0
+    A.worker, A.lock, A.stop_evt, A.track_end = None, threading.Lock(), threading.Event(), threading.Event()
+    A.gc, A.msg, A.kind, A.wrap_msg = GC(), '', 'run', ''
+    A.track_tgt, A.track_t, A.track_env, A.track_info = None, 0.0, None, {}
+    A.drop = lambda e: (_ for _ in ()).throw(e)
+    A.set = lambda st, msg: setattr(A, 'state', st)
+    return A
+
+
+# ---------- tray_teach ----------
+def test_build_grip_marks_and_reverse(seq):
+    fwd = [q['gripper'] for q, _ in tt.build(seq['pick_driver'])]
+    assert fwd[:4] == [59, 59, 59, 59] and fwd[4:] == [tt.GRIP_FIRM] * 3        # c 부터 꽉
+    # 거꾸로 + 쥐기 표시가 있으면 arm_server 는 start_closed=False 로 부름 (앞으로 계산 후 뒤집기)
+    rev = [q['gripper'] for q, _ in tt.build(seq['pick_driver'], reverse=True)]
+    assert rev[:3] == [tt.GRIP_FIRM] * 3 and rev[3] > tt.GRIP_FIRM               # 거꾸로: 쥐었던 자리에서 열림
+    rel = [q['gripper'] for q, _ in tt.build(seq['release'], start_closed=True)]
+    assert rel[0] >= tt.GRIP_OPEN                                                # o 점은 실제로 연다
+
+
+def test_blend_keeps_firm_grip_from_start():
+    cur = {m: 0.0 for m in MOT}
+    cur['gripper'] = 48.7
+    tgt = {m: 50.0 for m in MOT}
+    tgt['gripper'] = tt.GRIP_FIRM
+    assert tt.blend(cur, tgt, 0.05)['gripper'] == tt.GRIP_FIRM
+
+
+def test_wrap_risk_blocks_full_turn():
+    cur = {m: 0.0 for m in tt.ARM}
+    cur['shoulder_pan'] = 99.0
+    tgt = dict(cur, shoulder_pan=-99.0)
+    assert tt.wrap_risk(cur, tgt)
+
+
+def test_at_home(seq):
+    assert tt.at_home(P(0.3, -59)['q'], seq) and not tt.at_home(P(97, -11)['q'], seq)
+
+
+# ---------- arm_server: 직접 자세·범위 ----------
+def test_direct_path_clamps_slightly_over_and_rejects_far(seq):
+    A = server(P(97.5, -16)['q'], grip=tt.GRIP_FIRM)
+    p, e = A.direct_path({'qs': [{'q': P(99.1, -11)['q']}]})
+    assert not e and p[0][0]['shoulder_pan'] == a.JOINT_HARD and p[0][0]['gripper'] == tt.GRIP_FIRM
+    p, e = A.direct_path({'qs': [{'q': P(100.0, -11)['q']}]})
+    assert p is None and '거부' in e
+    p, e = A.direct_path({'qs': [{'q': P(97.5, -60)['q']}]})                    # 찍은 범위 밖 높이
+    assert p is None
+
+
+# ---------- arm_server: 제자리로 ----------
+def test_home_path_choices(seq):
+    A = server(P(96, -15)['q'])
+    p, e = A.home_path()
+    assert not e and p[-1][0]['shoulder_pan'] == 0.6 and all(q['gripper'] >= tt.GRIP_OPEN for q, _ in p)
+    assert server(P(0.3, -59)['q']).home_path()[1] == 'already'
+    assert '멀어서' in server(P(50, 50)['q']).home_path()[1]
+    assert '쥐고' in server(P(96, -15)['q'], grip=tt.GRIP_FIRM).home_path()[1]
+
+
+# ---------- arm_server: 이동 중 충돌 ----------
+def test_move_stops_when_blocked(seq, monkeypatch):
+    monkeypatch.setattr(a, 'MOVE_ERR_SEC', 0.05)
+    A = server(P(0, -60)['q'], blocked={'shoulder_lift'})
+    ok = A.move(P(0, 0)['q'], 40.0)
+    assert ok is False and '걸려' in A.wrap_msg
+
+
+def test_move_ok_when_free(seq):
+    A = server(P(0, -60)['q'])
+    assert A.move(P(0, -50)['q'], 40.0) is True
+
+
+# ---------- arm_server: 따라가기 ----------
+def track(A, seconds, tgt=None):
+    t_end = time.time() + seconds
+    while time.time() < t_end:
+        if tgt is not None:
+            A.handle('track', {'q': {m: v for m, v in tgt.items() if m != 'gripper'}})
+        time.sleep(0.05)
+
+
+def test_track_is_smooth_clamped_and_stops_when_targets_stop(seq):
+    A = server(P(97.5, -11)['q'], grip=tt.GRIP_FIRM)
+    A.hold_q = P(97.5, -11)['q']
+    assert A.handle('track_start')[0]
+    track(A, 0.6, P(97.5, 60)['q'])                            # 손이 범위 밖으로 확 튐
+    lifts = [x['shoulder_lift.pos'] for x in A.r.sent]
+    steps = [b - c for c, b in zip(lifts, lifts[1:])]
+    assert max(steps) <= a.TRACK_VMAX / tt.HZ + 1e-6                 # 속도 제한
+    assert max(lifts) <= 5 + a.DIRECT_MARGIN + 1e-6                   # 찍은 범위 끝에서 잘림
+    n = len(A.r.sent)
+    time.sleep(a.TRACK_STALE + 1.0)                                    # 목표 끊김 → 감속해서 멈춤
+    tail = [x['shoulder_lift.pos'] for x in A.r.sent[n:]]
+    assert abs(tail[-1] - tail[-5]) < 1e-3
+    assert all(x['gripper.pos'] == tt.GRIP_FIRM for x in A.r.sent)    # 따라가는 내내 꽉
+    A.handle('track_stop')
+    A.worker.join(3)
+    assert A.state == 'holding' and A.hold_q['gripper'] == tt.GRIP_FIRM
+
+
+def test_track_stops_on_collision(seq, monkeypatch):
+    A = server(P(97.5, -11)['q'], grip=tt.GRIP_FIRM, blocked={'shoulder_lift'})
+    A.hold_q = P(97.5, -11)['q']
+    monkeypatch.setattr(a, 'TRACK_ERR', 1.0)
+    A.handle('track_start')
+    track(A, 1.5, P(97.5, 5)['q'])
+    A.worker.join(3)
+    assert A.state == 'holding' and A.track_tgt is None

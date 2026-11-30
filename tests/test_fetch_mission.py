@@ -1,0 +1,122 @@
+"""가져와줘 상태 머신 (vicpinky_mission/fetch_mission.py): 가짜 io 로 흐름만."""
+from vicpinky_mission.fetch_mission import FetchMission
+
+
+def Q(lift):
+    return {'shoulder_pan': 97.7, 'shoulder_lift': lift, 'elbow_flex': -22, 'wrist_flex': 21, 'wrist_roll': 0.5,
+            'gripper': 47}
+
+
+class IO:
+    use_pull = True
+
+    def __init__(self, got='pull', grip=50.0, hand=None, track=False):
+        self.got, self.grip, self.hand_fn = got, grip, hand
+        self.t, self.runs, self.said, self.sent, self.st = 0.0, [], [], [], 'holding'
+        self.after = 'idle'
+
+    # 공통
+    def set_state(self, x): pass
+    def say(self, x): self.said.append(x)
+    def log(self, x): pass
+    def arm_state(self): return 'idle'
+    def has_path(self, n): return True
+    def cancelled(self): return False
+
+    def arm_run(self, seq, after, reverse=False, **k):
+        self.after = after
+        self.runs.append((seq + ('-rev' if reverse else ''), k.get('start'), k.get('grip')))
+        return True, ''
+
+    def arm_wait(self):
+        self.st = 'holding'
+        return self.after
+
+    def arm_sense(self): return {'grip_pos': self.grip}
+    def wait_take(self, t, corrector=None): return self.got
+    def turn(self, d): return False
+
+    # 손
+    def now(self): return self.t
+    def sleep(self, x): self.t += x
+
+    def hand_frame(self):
+        if not self.hand_fn:
+            return None
+        uv = self.hand_fn(self.t)
+        if uv is None:
+            return None
+        return {'people': [{'id': 1, 'box': [100, 50, 400, 470], 'ls': [150, 150, .9], 'rs': [260, 150, .9],
+                            'lw': [uv[0], uv[1], .9], 'rw': [0, 0, .1]}]}
+
+    def hand_calib(self): return {'u_ref': 320, 'w': 640, 'points': [{'i': 1, 'v': 150}, {'i': 2, 'v': 250},
+                                                                     {'i': 3, 'v': 350}]}
+    def path_q(self, n): return [Q(-30), Q(-11), Q(5)]
+    def arm_pose(self): return {k: v for k, v in Q(-16).items() if k != 'gripper'}
+
+    def arm_cmd(self, c, **k):
+        if c == 'track_start':
+            self.st = 'tracking'
+            self.after = 'holding'
+        if c == 'track':
+            self.sent.append(round(k['q']['shoulder_lift'], 1))
+        return True, ''
+
+    def arm_status(self): return {'state': self.st, 'track': {'settled': self.t > 4.5}}
+
+
+HAND = {'hfov': 70, 'deadband': 4, 'max_turn': 20, 'turn_sign': 1, 'sh_min': 0, 'look_sec': 3,
+        'track': True, 'track_sec': 8, 'freeze_sec': 0.6, 'freeze_tol': 12, 'deadband_px': 12, 'alpha': 0.35}
+
+
+def seqs(io):
+    return [r[0] for r in io.runs]
+
+
+def test_pull_releases():
+    io = IO('pull')
+    assert FetchMission(io, 'driver').run() == 'DONE'
+    assert seqs(io) == ['pick_driver', 'give', 'release']
+
+
+def test_timeout_puts_back():
+    io = IO('timeout')
+    FetchMission(io, 'driver').run()
+    assert seqs(io)[-2:] == ['give-rev', 'pick_driver-rev']
+
+
+def test_hot_puts_back_and_says_so():
+    io = IO('hot')
+    FetchMission(io, 'driver').run()
+    assert seqs(io)[-2:] == ['give-rev', 'pick_driver-rev']
+    assert any('뜨거워' in s for s in io.said)
+
+
+def test_slip_opens_and_fails():
+    io = IO('slip')
+    assert FetchMission(io, 'driver').run() == 'FAILED'
+    assert seqs(io)[-1] == 'release'
+
+
+def test_empty_grip_retries_once_then_fails():
+    io = IO(grip=47.0)
+    assert FetchMission(io, 'driver').run() == 'FAILED'
+    assert seqs(io) == ['pick_driver', 'pick_driver-rev', 'pick_driver', 'pick_driver-rev']
+
+
+def test_hand_tracking_follows_then_releases_in_place():
+    def hand(t):
+        if 2.0 < t < 2.8:
+            return None                                   # 놓침 → 그동안 목표 안 보냄
+        return (320, 300 if t < 3 else 340)               # 손이 내려감
+    io = IO('pull', hand=hand)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert io.sent and io.sent[0] < io.sent[-1]           # 손이 내려가면 lift 목표도 바뀜 (낮은 쪽 = 5)
+    # 놓기: 그 자리에서 열고(qs, open) → release 2번부터
+    assert io.runs[-2] == ('', None, 'open') and io.runs[-1] == ('release', 2, None)
+
+
+def test_hand_not_seen_falls_back_to_fixed_give():
+    io = IO('pull', hand=lambda t: None)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert 'give' in seqs(io)

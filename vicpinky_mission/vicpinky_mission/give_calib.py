@@ -138,6 +138,7 @@ def main():
         st = send('status')['state']
         if st != 'idle':
             raise SystemExit(f'팔이 idle(home)이 아닙니다: {st}. "핑키야, 제자리로 가" 뒤 다시')
+        prev = d.get('give_grid')                      # 저장 안 하고 끝내면 되돌릴 것 (지금 보정 파일과 짝)
         if not a.taught:                               # 팔 서버 범위·임무가 쓰도록 저장 (예전 것은 보관)
             if d.get('give_grid') and 'give_grid_taught' not in d:
                 d['give_grid_taught'] = d['give_grid']
@@ -156,9 +157,19 @@ def main():
         # 가운데(give 와 가장 가까운 것)부터 위로, 다시 아래로: 한 번에 한 단계씩만 움직이게
         mid = min(range(len(grid)), key=lambda k: abs(grid[k]['q']['shoulder_lift'] - d['give'][0]['q']['shoulder_lift']))
         order = list(range(mid, len(grid))) + list(range(mid - 1, -1, -1))
+        asked = a.taught
         for n, k in enumerate(order, 1):
             i, wq = k + 1, grid[k]
             run(home_on_fail=True, seq='', qs=[{'q': {m: wq['q'][m] for m in ho_arm(wq['q'])}, 'slow': True}], after='holding')
+            if not asked and k != mid:                 # 처음으로 높이가 바뀐 자세에서 손목 보정 방향 확인
+                asked = True
+                ans = input('   그리퍼가 처음(건넴 자세)과 같은 각도를 유지하나요? 기울었으면 n [Y/n] ').strip().lower()
+                if ans.startswith('n'):
+                    print('   손목 보정 방향이 반대인 것 같습니다 → 저장하지 않고 home 으로.\n'
+                          f'   다시: ros2 run vicpinky_mission give_calib --wrist-comp {-a.wrist_comp:g}  (끄려면 0)')
+                    restore_(d, a, prev)
+                    run(seq='release', after='idle')
+                    return
             while True:
                 input(f'[{n}/{len(grid)}] joint2 {wq["q"]["shoulder_lift"]:.1f}: 손바닥을 그리퍼 바로 앞에 대고 Enter ')
                 r = measure(node, ref)
@@ -170,6 +181,13 @@ def main():
                     break
                 print('   손을 못 찾았습니다. 손목이 카메라에 보이게 해서 다시')
         points.sort(key=lambda p: p['i'])
+        bad = check_points(points)
+        if bad:
+            print('⚠ 보정이 이상해서 저장하지 않았습니다 (예전 보정 그대로): ' + bad)
+            restore_(d, a, prev)
+            print('home 으로 돌아갑니다')
+            run(seq='release', after='idle')
+            return
         u_ref = statistics.mean(p['u'] for p in points)
         out = {'u_ref': round(u_ref, 1), 'w': w, 'h': h, 'points': points,
                'made': time.strftime('%Y-%m-%d %H:%M')}
@@ -177,19 +195,54 @@ def main():
             json.dump(out, f, indent=1)
         vs = [p['v'] for p in points]
         print(f'저장 → {ho.CALIB_FILE}  u_ref={u_ref:.0f}, 높이 v {min(vs):.0f}~{max(vs):.0f}')
-        if len(set(round(v / 20) for v in vs)) < len(vs):
-            print('⚠ 자세끼리 손 높이(v) 차이가 작습니다. 높이를 더 벌려 다시 찍으면 좋습니다')
         print('home 으로 돌아갑니다')
         run(seq='release', after='idle')
-    except KeyboardInterrupt:
-        send('stop')
-        print('\n멈춤: 팔은 그 자리에서 힘 유지. robot 쪽에서 "됐어" 또는 tray_teach 로 정리')
+    except (KeyboardInterrupt, SystemExit) as e:
+        if isinstance(e, KeyboardInterrupt):
+            send('stop')
+            print('\n멈춤: 팔은 그 자리에서 힘 유지 → "핑키야, 제자리로 가"')
+        if 'prev' in locals():                         # 끝까지 못 했으면 give_grid 를 예전 것으로 (보정 파일과 짝)
+            restore_(d, a, prev)
+        if isinstance(e, SystemExit):
+            raise
     finally:
         ex.shutdown()                                 # spin 스레드를 먼저 멈춰야 끝날 때 'terminate called' 로 죽지 않음
         th.join(timeout=1.0)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
+
+
+MIN_SPAN_PX = 40.0     # 끝과 끝 손 높이 차이가 이보다 작으면 높이 구분이 안 됨
+EDGE_PX = 8.0          # 화면 끝에서 이만큼 안쪽이어야 (끝에 걸친 손목은 위치가 부정확)
+
+
+def check_points(points, w=640, h=480):
+    """보정점 검사. 문제가 있으면 이유 문자열, 괜찮으면 ''.
+    - 자세 순서대로 v 가 한 방향으로만 바뀌어야 함 (섞기가 뒤집히지 않게)
+    - 끝과 끝 차이 ≥ MIN_SPAN_PX, 화면 끝에 걸치지 않을 것"""
+    vs = [p['v'] for p in points]
+    d = [b - a for a, b in zip(vs, vs[1:])]
+    if not (all(x > 0 for x in d) or all(x < 0 for x in d)):
+        return f'자세 순서와 손 높이 순서가 안 맞음 (v {", ".join(f"{v:.0f}" for v in vs)})'
+    if abs(vs[-1] - vs[0]) < MIN_SPAN_PX:
+        return f'높이 차이가 {abs(vs[-1] - vs[0]):.0f}px 로 작음 (--lo/--hi 를 넓혀서 다시)'
+    edge = [p['i'] for p in points if p['u'] < EDGE_PX or p['u'] > w - EDGE_PX or p['v'] < EDGE_PX or p['v'] > h - EDGE_PX]
+    if edge:
+        return f'{edge}번에서 손이 화면 끝에 걸침 (노트북 각도를 고치거나 범위를 줄여서 다시)'
+    return ''
+
+
+def restore_(d, a, prev):
+    """만든 give_grid 를 원래대로 (저장 안 하고 끝낼 때 → 예전 보정 파일과 다시 짝이 맞게)."""
+    if a.taught:
+        return
+    if prev is None:
+        d.pop('give_grid', None)
+    else:
+        d['give_grid'] = prev
+    with open(SEQ_FILE, 'w') as f:
+        json.dump(d, f, indent=1)
 
 
 def ho_arm(q):

@@ -1,0 +1,43 @@
+"""ROS·LeRobot·실제 팔 없이 도는 단위 테스트.  실행 (저장소 맨 위에서):  python3 -m pytest -q tests
+
+ROS 와 LeRobot 모듈은 빈 껍데기로 바꿔 넣는다 (계산·상태 머신·안전 규칙만 시험).
+"""
+import os
+import sys
+import types
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+for p in ('vicpinky_mission', 'vicpinky_voice', 'vicpinky_arm', 'vicpinky_arm/scripts',
+          'vicpinky_follow', 'vicpinky_safety'):
+    sys.path.insert(0, os.path.join(ROOT, p))
+
+
+def _stub(name, **attrs):
+    m = sys.modules.get(name) or types.ModuleType(name)
+    for k, v in attrs.items():
+        setattr(m, k, v)
+    sys.modules[name] = m
+    return m
+
+
+class _Any:
+    def __init__(self, *a, **k):
+        pass
+
+
+for n in ('rclpy', 'rclpy.node', 'rclpy.qos', 'rclpy.executors', 'std_msgs', 'std_msgs.msg', 'std_srvs',
+          'std_srvs.srv', 'geometry_msgs', 'geometry_msgs.msg', 'nav_msgs', 'nav_msgs.msg'):
+    _stub(n)
+_stub('rclpy.node', Node=_Any)
+_stub('rclpy.qos', QoSProfile=_Any, DurabilityPolicy=_Any)
+_stub('rclpy.executors', SingleThreadedExecutor=_Any)
+_stub('std_msgs.msg', String=_Any, Bool=_Any)
+_stub('geometry_msgs.msg', Twist=_Any)
+_stub('nav_msgs.msg', Odometry=_Any)
+
+# LeRobot (팔): tray_teach 가 import 만 하면 되게
+for n in ('lerobot', 'lerobot.robots', 'lerobot.robots.omx_follower', 'lerobot.teleoperators',
+          'lerobot.teleoperators.omx_leader'):
+    _stub(n)
+_stub('lerobot.robots.omx_follower', OmxFollower=_Any, OmxFollowerConfig=_Any)
+_stub('lerobot.teleoperators.omx_leader', OmxLeader=_Any, OmxLeaderConfig=_Any)

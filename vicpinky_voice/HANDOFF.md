@@ -196,3 +196,8 @@ ros2 topic echo /voice/command
 - command_node → /mission/request {"cmd":"home"} → 임무 노드: 가져와줘 중이면 멈추고 공구를 제자리에 넣음 / STOPPED 면 정리 / 아니면 arm_server `home`.
 - arm_server `home`: 지금 자세와 가장 가까운 '찍어 둔 길'의 점부터 그 길 끝(home)까지 (release, cycle 됐어 구간, pick_* 거꾸로). 받쳐줘 중이면 됐어 길. 공구를 꽉 쥐고 있으면 거절, 가장 가까운 점이 25 단위보다 멀면 거절(직선으로 가면 부딪힐 수 있음).
 - 2026-11-30: 높이(y)만, joint2 매핑으로 변경 (사용자 결정). give_calib 가 give 자세에서 shoulder_lift±d, wrist_flex∓d 자세를 만들어 보정 (찍은 세 자세에서 lift+elbow+wrist 합이 ≈일정했던 걸 근거로 손목 반대 보정). 좌우(pan)는 고정.
+
+## 안전 장치 정리 (2026-11-30)
+- 층별: 모터(Profile_Velocity 상한 30 rpm, 팔 관절) → arm_server(경로 이동 중 추종 오차 > 12 가 0.3초면 멈춤, 따라가기 속도 8·가속 20 제한, 목표 0.5초 끊기면 감속 정지, |관절| ≤ 98.5, 1.2 이내 초과는 잘라 씀, 한 바퀴 위험 거부) → 임무(손 필터·데드밴드, 놓치면 목표 안 보냄, 손이 멈추면 고정 후 당김 감지, 실패 시 고정 자세·제자리 넣기).
+- 보정 검사: give_calib 가 손목 보정 방향을 사람에게 확인, v 순서 뒤집힘·높이 차 < 40px·화면 끝 걸침이면 저장 안 하고 give_grid 를 원래대로.
+- 단위 테스트: `python3 -m pytest -q tests` (ROS·LeRobot 없이 37개: 계산, 상태 머신, 팔 안전 규칙, 따라가기, 제자리로, 명령 해석, 보정 검사).

@@ -157,10 +157,29 @@ def closed_after(pts):
     return bool(g) and g[-1] == 'close'
 
 
+# 모터 자체 속도 상한 (Dynamixel Profile_Velocity, RAM, 1 = 0.229 rpm). 소프트웨어가 아무리 큰 목표를 보내도
+# 모터가 이보다 빨리 돌지 않는다 → 경계를 넘어 한 바퀴 도는 사고가 나도 천천히 돌아 손쓸 시간이 생김.
+# 우리 제일 빠른 이동: VEL_NORMAL 20 단위/s × 속도 1.5 × 곡선 최고 π/2 ≈ 47 단위/s ≈ 14 rpm → 상한은 그 2배 남짓
+PROFILE_RPM = 30.0
+
+
+def apply_profile(r, rpm=PROFILE_RPM):
+    """팔 관절(그리퍼 제외)에 속도 상한. 못 쓰면 경고만 (예전처럼 무제한)."""
+    raw = int(round(rpm / 0.229))
+    try:
+        for m in ARM:
+            r.bus.write('Profile_Velocity', m, raw, normalize=False)
+        got = int(r.bus.read('Profile_Velocity', ARM[0], normalize=False))
+        print(f'  모터 속도 상한: {got * 0.229:.0f} rpm (팔 관절)')
+    except Exception as e:
+        print('  ⚠ 모터 속도 상한을 못 걸었음 (소프트웨어 제한만):', e)
+
+
 def follower(a):
     # 끝나거나 Ctrl+C 해도 팔이 힘을 유지 (트레이를 든 채 떨어지지 않게)
     r = OmxFollower(OmxFollowerConfig(port=a.follower_port, id=a.follower_id, disable_torque_on_disconnect=False))
     r.connect()
+    apply_profile(r)
     return r
 
 
