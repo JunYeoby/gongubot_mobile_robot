@@ -12,6 +12,7 @@
   ○○ 가져와줘 → /mission/request {"cmd":"fetch","tool":...}   (vicpinky_mission, 여러 단계라 임무 노드가 지휘)
   멈춰     → /follow/enable false + /arm/stop (+ 임무 중이면 /mission/request cancel)
   됐어     → 임무가 "잡으세요" 기다리는 중이거나 멈춘 상태면 /mission/request confirm, 아니면 /arm/done
+  제자리로 가 / 홈으로 가 → /mission/request {"cmd":"home"} (임무 노드가 공구 정리 또는 arm_server home)
   ○○로 가  → 아직 맵/장소 등록이 없어서 "갈 수 없어요"라고만 말함 (Nav2 연결 자리)
   그 밖    → "잘 못 알아들었어요"
 
@@ -136,6 +137,10 @@ class CommandNode(Node):
         if self.mission_active():
             self.mission_req(cmd='cancel')
         self.say('멈출게요.')
+
+    def do_home(self, _):
+        # 임무 중이든 아니든 임무 노드가 판단 (공구를 들고 있으면 제자리에 넣고, 아니면 찍어 둔 길로 home)
+        self.mission_req(cmd='home')
 
     def do_go(self, intent):
         # TODO: 맵·장소 등록이 생기면 등록된 장소인지 확인 후 Nav2 NavigateToPose

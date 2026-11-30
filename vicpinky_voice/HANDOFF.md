@@ -190,3 +190,8 @@ ros2 topic echo /voice/command
 - 실기 결과: 보정 v 470/421/346 (u 304~336). 손 v=437 → 1·2번 사이, v=357 → 3번 근처로 각각 다른 높이로 내밂. 당김 감지 1.56~1.81 로 매번 놓음. 노트북 위치를 옮기면 give_calib 다시.
 - 다음: 빅핑키 브링업 켜고 몸 돌리기 확인 (방향이 반대면 hand_turn_sign:=-1).
 - 2026-11-30: 따라가기 추가 (에이전트 3명 교차 검증: "다가오는 동안 따라가고 가까워지면 고정"). arm_server `track_start / track / track_stop` (속도·가속 제한, 끊기면 감속 정지, 충돌 감지), 임무 TRACK 단계. 실기 미검증. 할 일: Dynamixel Profile Velocity/Acceleration 으로 모터 쪽 이중 제한, 섞은 자세 훑어보기 검증.
+
+## 음성 "제자리로 가" (home)
+- 말: "핑키야, 제자리로 가" / "홈으로 가" / "원래 자리로 돌아가". 멈춰·됐어가 같이 들리면 그쪽이 먼저.
+- command_node → /mission/request {"cmd":"home"} → 임무 노드: 가져와줘 중이면 멈추고 공구를 제자리에 넣음 / STOPPED 면 정리 / 아니면 arm_server `home`.
+- arm_server `home`: 지금 자세와 가장 가까운 '찍어 둔 길'의 점부터 그 길 끝(home)까지 (release, cycle 됐어 구간, pick_* 거꾸로). 받쳐줘 중이면 됐어 길. 공구를 꽉 쥐고 있으면 거절, 가장 가까운 점이 25 단위보다 멀면 거절(직선으로 가면 부딪힐 수 있음).

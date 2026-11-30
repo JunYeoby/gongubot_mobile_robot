@@ -330,7 +330,37 @@ class MissionNode(Node):
             self.start(run)
             return
 
+        if cmd == 'home':
+            self.go_home()
+            return
+
         self.log(f'모르는 요청: {cmd}')
+
+    def go_home(self):
+        """"제자리로 가": 공구를 들고 있을 수 있으면 제자리에 넣고 home, 아니면 arm_server 가 찍어 둔 길로 home."""
+        if self.busy():                                # 가져와줘 하는 중 → 멈추고 → 정리
+            self.say('하던 걸 멈추고 공구를 제자리에 넣을게요.')
+            self.cancel.set()
+            send('stop', port=self.port)
+
+            def after():
+                while self.busy():
+                    time.sleep(0.1)
+                if self.cur == 'STOPPED':
+                    tool, gave = self.last_tool, self.last_gave
+                    self.start(lambda: recover(self, tool, gave))
+            threading.Thread(target=after, daemon=True).start()
+            return
+        if self.cur == 'STOPPED':
+            self.say('공구를 제자리에 넣고 돌아갈게요.')
+            tool, gave = self.last_tool, self.last_gave
+            self.start(lambda: recover(self, tool, gave))
+            return
+        r = send('home', port=self.port)
+        if r.get('ok'):
+            self.say('이미 제자리에 있어요.' if r.get('msg') == 'already' else '제자리로 돌아갈게요.')
+        else:
+            self.say(r.get('msg') or '팔이 준비되지 않았어요.')
 
 
 def main():

@@ -1,7 +1,7 @@
 """음성 명령 문장 → 의도(dict). ROS 없음, 단위 테스트 가능.
 
 나중에 5090 서버 LLM 을 붙여도 출력 형식은 같게 둔다:
-  {"action": "support" | "done" | "stop" | "come" | "go" | "fetch" | "unknown",
+  {"action": "support" | "done" | "stop" | "home" | "come" | "go" | "fetch" | "unknown",
    "target": "A구역" (go 일 때) / "driver" (fetch 일 때 공구 id)}
 """
 import re
@@ -9,6 +9,8 @@ import re
 STOP_WORDS = ('멈춰', '멈처', '멈춰요', '스톱', '스탑', '정지', '그만')
 SUPPORT_WORDS = ('받쳐줘', '받쳐', '바쳐줘', '받혀줘', '받처줘', '바처줘', '트레이줘')
 DONE_WORDS = ('됐어', '됬어', '됐다', '됐어요', '돼써', '됐음', '다했어', '끝났어', '끝났다')
+# home 자세로 돌아가기. "대기 위치로 가"(go)와 안 겹치게 '제자리로·홈' 같은 말만
+HOME_WORDS = ('제자리로', '제자리가', '홈으로', '홈포즈', '홈자세', '홈위치', '원래자리', '원위치', '처음자세', '돌아가', '돌아와')
 COME_WORDS = ('이리와', '이리오', '일로와', '이리로와', '여기로와', '여기와', '이쪽으로와', '와줘', '와주세요', '오세요')
 
 # 공구 이름 → 공구 id (tray_teach 경로 이름 pick_<id> 와 맞춤). 긴 이름부터 검사
@@ -41,6 +43,8 @@ def parse(text):
         return {'action': 'support'}
     if any(w in t for w in DONE_WORDS):
         return {'action': 'done'}
+    if any(w in t for w in HOME_WORDS):
+        return {'action': 'home'}
     tool = next((TOOLS[k] for k in sorted(TOOLS, key=len, reverse=True) if k in t), None)
     if tool and any(w in t for w in FETCH_WORDS):      # "드라이버 가져와줘" (이리 와 보다 먼저 봐야 함: '와줘' 겹침)
         return {'action': 'fetch', 'target': tool}

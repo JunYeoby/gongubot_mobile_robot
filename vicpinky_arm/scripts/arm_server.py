@@ -44,6 +44,7 @@ import tray_teach as tt  # noqa: E402  (LeRobot 연결·자세 읽기·파일 �
 
 
 DIRECT_MARGIN = 3.0   # 직접 자세(qs)가 찍어 둔 자세 범위 밖으로 나가도 되는 여유 [단위]
+HOME_NEAR = 25.0      # "제자리로": 찍어 둔 길의 가장 가까운 점이 이보다 멀면 거절 [단위] (모르는 곳에서 직선으로 가면 부딪힐 수 있음)
 JOINT_HARD = 98.5     # 직접 자세·따라가기는 어떤 관절도 이 값을 넘지 않음 (±100 = 엔코더 경계)
 # 손 따라가기(track): 위(임무 노드)는 목표만 보내고, 속도·가속 제한과 멈춤은 여기 제어 루프가 한다
 TRACK_VMAX = 8.0      # 관절 최대 속도 [단위/s] (≈14°/s)
@@ -74,6 +75,7 @@ class Arm:
         n = a.support_end
         if not 1 <= n < len(pts):
             sys.exit(f'--support-end 는 1 ~ {len(pts) - 1} 사이여야 합니다 (경로 점 {len(pts)}개)')
+        self.seq_name, self.support_end = a.seq, n
         self.support_path = [(w['q'], w['slow']) for w in pts[:n]]
         self.done_path = [(w['q'], w['slow']) for w in pts[n:]]
         self.speed = a.speed
@@ -238,6 +240,39 @@ class Arm:
             self.state = 'error'
             self.drop(e)
 
+    def home_path(self):
+        """지금 자세에서 home 까지 '찍어 둔 길'로 가는 경로. 지금 자세와 가장 가까운 점부터 그 길의 끝(home)까지.
+        후보: release(건넴 → 물러나기 → home), cycle 의 됐어 구간(트레이 → home), pick_* 거꾸로(칸 쪽 → home).
+        공구를 꽉 쥐고 있으면 거절 (놓으면 떨어짐 → 임무 노드가 제자리에 넣음)."""
+        cur = tt.now(self.r)
+        if tt.at_home(cur):
+            return None, 'already'
+        g = self.grip_cmd
+        if g is not None and g <= tt.GRIP_FIRM + 0.5:
+            return None, '공구를 쥐고 있어서 그냥은 못 돌아가요. 손으로 받아 주시거나 "됐어"라고 해 주세요.'
+        d = tt.load()
+        cands = []
+        if d.get('release'):
+            cands.append(('release', tt.build(d['release'])))
+        if d.get(self.seq_name) and len(d[self.seq_name]) > self.support_end:
+            cands.append((f'{self.seq_name} 됐어 구간', tt.build(d[self.seq_name])[self.support_end:]))
+        for name in d:
+            if name.startswith('pick_') and d[name]:
+                cands.append((f'{name} 거꾸로', tt.build(d[name], reverse=True)))
+        best = None
+        for name, path in cands:
+            for i, (q, _) in enumerate(path):
+                dist = max(abs(q[m] - cur[m]) for m in tt.ARM)
+                if best is None or dist < best[0]:
+                    best = (dist, name, path[i:])
+        if best is None:
+            return None, '돌아갈 길(release / cycle / pick_*)이 저장돼 있지 않아요.'
+        if best[0] > HOME_NEAR:
+            return None, f'찍어 둔 길과 너무 멀어서 못 돌아가요 (가장 가까운 점과 {best[0]:.0f} 단위). 손으로 home 근처로 옮겨 주세요.'
+        print(f'[arm] home: {best[1]} 에서 가장 가까운 점(차이 {best[0]:.1f})부터 {len(best[2])}점')
+        # 빈손으로 가는 길: 그리퍼는 열어 둔다 (pick 거꾸로의 '꽉 쥐기' 구간도 열린 채)
+        return [(dict(q, gripper=max(q['gripper'], tt.GRIP_OPEN)), slow) for q, slow in best[2]], ''
+
     def envelope(self, cur=None):
         """give_grid·give 자세(+지금 자세)를 감싸는 상자 ±DIRECT_MARGIN, 그리고 |관절| ≤ JOINT_HARD."""
         d = tt.load()
@@ -372,6 +407,21 @@ class Arm:
                 if self.state not in ('supporting', 'stopped', 'error'):
                     return False, f'지금({self.state})은 됐어를 할 수 없음'
                 path, moving, after = self.done_path, 'moving_done', 'idle'
+            elif cmd == 'home':
+                if self.state == 'supporting':      # 트레이를 받치는 중이면 '됐어'와 같은 길
+                    path, moving, after = self.done_path, 'moving_done', 'idle'
+                else:
+                    if self.state not in ('idle', 'holding', 'stopped', 'error'):
+                        return False, f'지금({self.state})은 돌아갈 수 없음'
+                    path, err = self.home_path()
+                    if err == 'already':
+                        if self.state != 'idle' and tt.at_home(tt.now(self.r)):
+                            self.torque(False)
+                            self.set('idle', '')
+                        return True, 'already'
+                    if err:
+                        return False, err
+                    moving, after = 'moving_run', 'idle'
             elif cmd == 'track_start':
                 if self.state != 'holding':
                     return False, f'지금({self.state})은 따라가기를 시작할 수 없음 (내민 뒤 holding 에서)'
