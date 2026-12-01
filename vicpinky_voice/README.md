@@ -45,8 +45,8 @@ ros2 run vicpinky_voice stt_test --mic 10 --wake
 
 ## 4. ROS 2 노드
 ```bash
-ros2 launch vicpinky_voice stt.launch.xml mic_device:=10      # 기본: GPU + large-v3-turbo
-ros2 launch vicpinky_voice stt.launch.xml mic_device:=10 device:=cpu model:=small   # GPU 없을 때
+ros2 launch vicpinky_voice stt.launch.xml mic_name:=MATA      # 기본: GPU + large-v3-turbo, 마이크는 이름으로
+ros2 launch vicpinky_voice stt.launch.xml mic_name:=MATA device:=cpu model:=small   # GPU 없을 때
 ros2 topic echo /voice/command   # 다른 터미널에서 확인
 ```
 
@@ -100,7 +100,7 @@ ros2 topic pub --once /robot/say std_msgs/msg/String "{data: '안녕하세요, �
 
 ```bash
 # [노트북] 음성 전체 한 번에: 듣기 + 해석 + 말하기
-ros2 launch vicpinky_voice voice.launch.xml mic_device:=10
+ros2 launch vicpinky_voice voice.launch.xml mic_name:=MATA
 # 마이크 없이 시험
 ros2 run vicpinky_voice command_node
 ros2 topic pub --once /voice/command std_msgs/msg/String "{data: '이리 와'}"

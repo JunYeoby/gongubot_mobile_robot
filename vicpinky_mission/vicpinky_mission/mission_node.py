@@ -4,15 +4,14 @@
         {"cmd": "fetch", "tool": "driver"}   가져와줘 시작
         {"cmd": "confirm"}                   "됐어" (공구를 잡았음 / 멈춘 뒤 정리)
         {"cmd": "cancel"}                    "멈춰"
-      /odom (nav_msgs/Odometry)              turn_deg 를 쓸 때만 (제자리 회전)
+      /odom (nav_msgs/Odometry)              손 쪽으로 몸 돌릴 때 (제자리 회전)
 발행  /mission/state   (std_msgs/String, 마지막 값 유지)  IDLE / CHECK / PICK / ... / STOPPED
       /robot/say       (std_msgs/String)     → tts_node
-      /cmd_vel_mission (geometry_msgs/Twist) → cmd_vel_mux (turn_deg 를 쓸 때만)
+      /cmd_vel_mission (geometry_msgs/Twist) → cmd_vel_mux (손 쪽으로 몸 돌릴 때)
 
 팔은 arm_server 에 소켓으로 "run" 명령을 보낸다 (vicpinky_arm.arm_client). 경로는 ~/tray_seq.json.
 파라미터
   take_timeout (30.0)  내민 뒤 "됐어"를 기다리는 시간 [s]. 지나면 공구를 칸에 도로 넣음
-  turn_deg (0.0)       공구를 집은 뒤 로봇을 제자리에서 돌릴 각도. 0 이면 안 돎 (팔이 뒤로 돌아 내미는 경로면 필요 없음)
   grasp_min (48.2)     집은 뒤 그리퍼 위치가 이보다 작으면 빈손 → 한 번 다시 집기
                        (측정: 빈손 47.5 / 꽉 쥐기로 드라이버 48.8~50.5. 49 는 쥐었는데 빈손으로 봄)
   use_pull (true)      내민 뒤 사람이 당기면 "됐어" 없이 놓기
@@ -25,9 +24,7 @@
   hand_deadband (4.0)  손이 이 각도 안이면 몸을 안 돌림 [°]
   hand_max_turn (20.0) 손 쪽으로 최대 이만큼만 돎 [°]
   hand_turn_sign (1.0) 도는 방향이 반대로 나오면 -1
-  hand_sh_min (0.0)    어깨 폭이 이 픽셀보다 작으면 "가까이 와 주세요" (0 = 안 함)
   hand_look_sec (3.0)  손을 찾는 시간 [s]
-  hand_track (true)    내민 뒤 다가오는 손을 따라 높이를 실시간으로 맞춤 → 손이 멈추면 고정 (false = 한 번만 맞추기)
   track_sec (8.0)      따라가는 최대 시간 [s]
   freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
   track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
@@ -60,7 +57,6 @@ class MissionNode(Node):
         super().__init__('mission_node')
         p = self.declare_parameter
         self.take_timeout = p('take_timeout', 30.0).value
-        self.turn_deg = p('turn_deg', 0.0).value
         self.port = int(p('arm_port', 5577).value)
         self.grasp_min = p('grasp_min', 48.2).value
         self.use_pull = p('use_pull', True).value
@@ -72,8 +68,8 @@ class MissionNode(Node):
         if p('hand_give', False).value:
             self.hand_cfg = {'hfov': p('hand_hfov', 70.0).value, 'deadband': p('hand_deadband', 4.0).value,
                              'max_turn': p('hand_max_turn', 20.0).value, 'turn_sign': p('hand_turn_sign', 1.0).value,
-                             'sh_min': p('hand_sh_min', 0.0).value, 'look_sec': p('hand_look_sec', 3.0).value,
-                             'track': p('hand_track', True).value, 'track_sec': p('track_sec', 8.0).value,
+                             'look_sec': p('hand_look_sec', 3.0).value,
+                             'track_sec': p('track_sec', 8.0).value,
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
                              'deadband_px': p('track_deadband_px', 12.0).value,
                              'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
@@ -86,6 +82,8 @@ class MissionNode(Node):
         self.create_subscription(String, '/mission/request', self.on_request, 10)
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
+        self.pub_dbg = self.create_publisher(String, '/handover/debug', 10)
+        self.pub_rec = self.create_publisher(String, '/handover/record', 10)
 
         self.cur = 'IDLE'
         self.worker = None
@@ -142,6 +140,13 @@ class MissionNode(Node):
         except ValueError:
             pass
 
+    # 녹화 (handover_recorder 노드가 받음)
+    def debug(self, d):
+        self.pub_dbg.publish(String(data=json.dumps(d)))
+
+    def record(self, cmd):
+        self.pub_rec.publish(String(data=cmd))
+
     # 손 따라 건네기용 io
     def now(self):
         return time.time()
@@ -183,7 +188,7 @@ class MissionNode(Node):
         r = send('sense', port=self.port)
         return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp') if k in r}
 
-    def wait_take(self, timeout, corrector=None, leave=None):
+    def wait_take(self, timeout, leave=None):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
         hot : 그리퍼 모터가 hot_temp 이상 → 더 쥐지 말고 되돌려 넣기
         slip: 당기지 않았는데 그리퍼가 grasp_min 아래로 닫힘 = 공구가 빠짐
@@ -201,9 +206,6 @@ class MissionNode(Node):
                 return 'confirm'
             if leave and leave():                        # 손이 다른 높이로 옮겨 감 → 다시 따라가기
                 return 'resume'
-            if corrector and n_base >= 5 and corrector():   # 손 따라 한 번 고쳤으면 기준을 새로 잡는다
-                q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
-                continue
             if not self.use_pull:
                 continue
             s = self.arm_sense()
@@ -323,7 +325,7 @@ class MissionNode(Node):
                 self.say('지금 공구를 가져가는 중이에요.')
                 return
             tool = req.get('tool', '')
-            m = FetchMission(self, tool, take_timeout=self.take_timeout, turn_deg=self.turn_deg,
+            m = FetchMission(self, tool, take_timeout=self.take_timeout,
                              grasp_min=self.grasp_min, hand=self.hand_cfg)
             self.last_tool = tool
 

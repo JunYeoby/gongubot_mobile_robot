@@ -57,6 +57,7 @@ TRACK_KP = 2.0        # 목표까지 거리 → 원하는 속도 (가까울수�
 TRACK_STALE = 0.5     # 목표가 이 시간[s] 넘게 안 오면 그 자리에 부드럽게 멈춤 (손을 놓침·통신 끊김)
 TRACK_ERR = 10.0      # 보낸 자세와 실제 자세 차이가 이 값[단위]을 0.3초 넘게 넘으면 멈춤 (절대 상한)
 TRACK_JUMP = 3.5      # 늘 있는 처짐(느린 평균) 대비 차이가 이만큼 갑자기 커져 0.3초 이어지면 멈춤 (닿음)
+JOG_LEAD = 2.5        # jog: 지금 자세보다 이만큼 앞을 목표로 → 속도 ≈ TRACK_KP × JOG_LEAD = 5 단위/s
 TRACK_ERR_TAU = 1.5   # 처짐 평균이 따라가는 시간[s]
 TRACK_LAG_SEC = 1.2   # 움직일 때 실제 팔이 목표보다 늦는 정도 [s]: 기준 += 속도 × 이 값 (5 단위/s → +6)
 
@@ -99,6 +100,7 @@ class Arm:
         self.hold_q = None            # 마지막으로 도착한 목표 자세 (팔 밀림 기준)
         self.track_tgt, self.track_t, self.track_env = None, 0.0, None
         self.track_info, self.track_end = {}, threading.Event()
+        self.track_sp = None
         self.track_jump = TRACK_JUMP
         self.grip_cmd = None          # 마지막으로 보낸 그리퍼 목표 (10 = 꽉 쥐는 중)
         self.kind = 'tray'            # 마지막으로 움직인 동작 종류: tray(받쳐줘/됐어) / run(가져와줘 경로)
@@ -319,6 +321,27 @@ class Arm:
         return {m: (max(-JOINT_HARD, min(q[m] for q in ref) - DIRECT_MARGIN),
                     min(JOINT_HARD, max(q[m] for q in ref) + DIRECT_MARGIN)) for m in tt.ARM}
 
+    def start_track(self, setup=False):
+        """holding → tracking (따라가기 제어 루프 시작). setup: give 자세 ± SETUP_REACH 범위(give_setup jog)."""
+        if self.state != 'holding':
+            return False, f'지금({self.state})은 따라가기를 시작할 수 없음 (holding 에서)'
+        cur = tt.now(self.r)
+        self.track_env = self.setup_envelope(cur) if setup else self.envelope(cur)
+        if self.track_env is None:
+            return False, 'give_grid / give 경로가 없음'
+        self.track_jump = TRACK_JUMP
+        self.track_tgt, self.track_info = None, {}
+        base = self.hold_q or cur
+        self.track_sp = {m: base[m] for m in tt.ARM}
+        self.track_end.clear()
+        self.stop_evt.clear()
+        self.kind = 'run'
+        self.set('tracking', '')
+        self.gc.full()                      # 움직이는 동안은 최대 힘
+        self.worker = threading.Thread(target=self.track_loop, daemon=True)
+        self.worker.start()
+        return True, '따라가기 시작'
+
     def track_loop(self):
         """따라가기 제어 루프 (HZ). 목표 → 속도 제한(가까울수록 느리게) → 가속 제한 → 보냄.
         목표가 끊기면 감속해서 그 자리에 멈추고, 다시 오면 거기서부터 이어서 감."""
@@ -347,6 +370,7 @@ class Arm:
                     lo, hi = self.track_env[m]
                     sp[m] = max(lo, min(hi, sp[m]))
                 self.r.send_action({**{f'{m}.pos': v for m, v in sp.items()}, 'gripper.pos': grip})
+                self.track_sp = dict(sp)
                 meas = tt.now(self.r)
                 e = {m: meas[m] - sp[m] for m in tt.ARM}
                 if ebase is None:
@@ -395,8 +419,6 @@ class Arm:
         held = self.state == 'holding' and g is not None and g <= tt.GRIP_FIRM + 0.5
         if req.get('grip') == 'open':
             grip = tt.GRIP_OPEN
-        elif isinstance(req.get('grip'), (int, float)) and not held:   # 빈손일 때만 그리퍼 위치 직접 (자가 보정용)
-            grip = max(tt.GRIP_FIRM, min(tt.GRIP_OPEN, float(req['grip'])))
         else:
             grip = tt.GRIP_FIRM if held else cur['gripper']
         path = []
@@ -440,6 +462,31 @@ class Arm:
                 self.track_tgt = {m: max(self.track_env[m][0], min(self.track_env[m][1], q[m])) for m in tt.ARM}
                 self.track_t = time.time()
                 return True, ''
+            if cmd == 'jog':                        # give_setup: dir +1/-1 = 그 방향으로, 0 = 멈춤. 0.5초 안 오면 스스로 멈춤(데드맨)
+                if self.state == 'holding':
+                    ok, msg = self.start_track(True)
+                    if not ok:
+                        return False, msg
+                if self.state != 'tracking':
+                    return False, f'지금({self.state})은 jog 불가'
+                try:
+                    d = max(-1, min(1, int(req.get('dir', 0))))
+                    joint = req.get('joint', 'elbow_flex')
+                    comp = float(req.get('comp', 1.0))
+                except (TypeError, ValueError):
+                    return False, 'jog 형식 오류'
+                if joint not in ('elbow_flex', 'shoulder_lift'):
+                    return False, f'jog 관절 불가: {joint}'
+                sp = dict(self.track_sp or {})
+                if not sp:
+                    return False, '아직 준비 중'
+                tgt = dict(sp)
+                if d:                               # 지금 자세보다 JOG_LEAD 만큼 앞 → 따라가기 루프가 KP×LEAD 속도로 부드럽게
+                    tgt[joint] += d * JOG_LEAD
+                    tgt['wrist_flex'] -= d * JOG_LEAD * comp   # 손목 반대로 → 그리퍼 각도 유지
+                self.track_tgt = {m: max(self.track_env[m][0], min(self.track_env[m][1], tgt[m])) for m in tt.ARM}
+                self.track_t = time.time()
+                return True, ''
             if cmd == 'track_stop':
                 if self.state == 'tracking':
                     self.track_end.set()
@@ -476,22 +523,7 @@ class Arm:
                         return False, err
                     moving, after = 'moving_run', 'idle'
             elif cmd == 'track_start':
-                if self.state != 'holding':
-                    return False, f'지금({self.state})은 따라가기를 시작할 수 없음 (내민 뒤 holding 에서)'
-                cur = tt.now(self.r)                # setup: give_setup 의 w/x 연속 이동 (give 자세 ± SETUP_REACH)
-                self.track_env = self.setup_envelope(cur) if req.get('setup') else self.envelope(cur)
-                self.track_jump = TRACK_JUMP
-                if self.track_env is None:
-                    return False, 'give_grid / give 경로가 없음'
-                self.track_tgt, self.track_info = None, {}
-                self.track_end.clear()
-                self.stop_evt.clear()
-                self.kind = 'run'
-                self.set('tracking', '')
-                self.gc.full()                      # 움직이는 동안은 최대 힘
-                self.worker = threading.Thread(target=self.track_loop, daemon=True)
-                self.worker.start()
-                return True, '따라가기 시작'
+                return self.start_track(bool(req.get('setup')))
             elif cmd == 'run':
                 if self.state not in ('idle', 'holding', 'stopped', 'error'):
                     return False, f'지금({self.state})은 경로를 실행할 수 없음'
@@ -558,7 +590,7 @@ def main():
                     ok, msg = arm.handle(cmd, req)
                     if cmd == 'status' and arm.state == 'tracking':
                         extra = {'track': arm.track_info}
-                if cmd not in ('status', 'sense', 'track'):
+                if cmd not in ('status', 'sense', 'track', 'jog'):
                     what = f'{cmd} {req.get("seq", "")}{" (거꾸로)" if req.get("reverse") else ""}'.strip()
                     print(f'[arm] 요청 {what!r} → {"OK" if ok else "거절"} {msg}')
                 out = {'ok': ok, 'state': arm.state, 'msg': msg or arm.msg, **extra}

@@ -18,7 +18,6 @@
   <arg name="arm_speed" default="1.5"/>
   <!-- 가져와줘 (임무 노드) -->
   <arg name="take_timeout" default="30.0"/>
-  <arg name="turn_deg" default="0.0"/>
   <arg name="grasp_min" default="48.2"/>
   <arg name="pull_delta" default="0.8"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
@@ -52,11 +51,15 @@
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
   <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="screen" if="$(var arm)">
     <param name="take_timeout" value="$(var take_timeout)"/>
-    <param name="turn_deg" value="$(var turn_deg)"/>
     <param name="grasp_min" value="$(var grasp_min)"/>
     <param name="pull_delta" value="$(var pull_delta)"/>
     <param name="hand_give" value="$(var hand_give)"/>
   </node>
+
+  <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
+  <arg name="record" default="true"/>
+  <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="screen"
+        if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')"/>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
   <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="screen"/>

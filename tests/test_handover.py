@@ -57,12 +57,16 @@ def test_blend_keeps_pitch_sum_when_grid_keeps_it():
     assert abs((q['shoulder_lift'] + q['elbow_flex'] + q['wrist_flex']) - (-21 - 22 + 31)) < 1e-9
 
 
-def test_envelope_and_step():
-    env = ho.envelope([Q(-30), Q(5)], margin=2)
-    assert ho.inside(Q(0), env) and not ho.inside(Q(20), env)
-    assert ho.step_toward(Q(-30), Q(5), 2)['shoulder_lift'] == -28
-
-
 def test_yaw_error_sign():
     assert ho.yaw_error_deg(400, 320, 640, 70) > 0             # 손이 오른쪽 → 양수
     assert ho.yaw_error_deg(240, 320, 640, 70) < 0
+
+
+def test_side_lock_keeps_same_hand():
+    # 두 손이 다 보임: 고르지 않으면 그리퍼에 가까운 손, 고정하면 다른 손이 더 가까워도 그 손만
+    msg = {'people': [person((300, 250, .9), (340, 240, .9))]}
+    assert ho.offered_hand(msg, (345, 240))['side'] == 'r'
+    h = ho.offered_hand(msg, (345, 240), side='l')
+    assert h['side'] == 'l' and h['u'] == 300
+    msg2 = {'people': [person((300, 250, .2), (340, 240, .9))]}
+    assert ho.offered_hand(msg2, (345, 240), side='l') is None   # 고른 손이 안 보이면 다른 손으로 안 바꿈

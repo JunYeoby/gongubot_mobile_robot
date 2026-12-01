@@ -2,12 +2,13 @@
 
 나눈 역할 (팔을 뻗은 채로는 바퀴를 움직이지 않는다)
   좌우: 바퀴로 제자리 회전 → 손이 화면에서 그리퍼 열(u_ref)에 오게
-  높이: 팔. tray_teach 로 찍은 give_grid 3자세(높게·가운데·낮게)를 손 높이(v)에 맞게 섞음. pan 은 그대로
-  거리: 어깨 폭(픽셀)으로 대략 판단 → 너무 멀면 "조금 더 가까이 와 주세요"
+  높이: 팔. give_setup 으로 정한 위·아래 두 자세를 손목 높이(v)에 맞게 직선으로 섞음. pan 은 그대로
+  거리: 어깨 폭(픽셀)을 보정 때와 비교 → 많이 다르면 "가까이/뒤로"
+  손: 한 번 고른 손(왼/오른)만 끝까지 따라감
 
-보정 파일 ~/give_grid.json (give_calib 이 만듦)
-  {"u_ref": 그리퍼가 화면에 보이는 가로 위치,
-   "points": [{"i": 1, "u": .., "v": ..}, ...]}   ← give_grid 의 i번 자세일 때 그리퍼 앞에 댄 손목 위치
+보정 파일 ~/give_grid.json (give_setup 이 만듦)
+  {"u_ref": 위 끝에서 손목 가로 위치(몸 돌리기 기준), "sh_w": 그때 어깨 폭,
+   "points": [{"i": 1, "v": 위 끝 손목 y}, {"i": 2, "v": 아래 끝 손목 y}]}   ← give_grid 의 1·2번 자세와 짝
 """
 import json
 import math
@@ -16,51 +17,29 @@ import statistics
 
 CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
-PALM_K = 0.3            # 손바닥 ≈ 손목 + 0.3 × (손목 − 팔꿈치). 손목 키포인트는 손바닥보다 팔 쪽에 있음
-USE_PALM = False        # False: 손목 키포인트 그대로. 손바닥 추정은 팔꿈치 떨림까지 더해져 더 튐(실기 12/1).
-                        #   보정(give_setup)과 실행이 같은 점을 쓰면 손목-손바닥 차이는 보정에 흡수됨
-
-
-def palm(p, side, min_conf=MIN_CONF):
-    """(u, v) 손바닥 추정. 팔꿈치가 안 보이면 손목 그대로."""
-    w, e = p[side + 'w'], p.get(side + 'e')
-    if e and e[2] >= min_conf:
-        return w[0] + PALM_K * (w[0] - e[0]), w[1] + PALM_K * (w[1] - e[1])
-    return w[0], w[1]
-
-
-def load_calib(path=CALIB_FILE):
-    try:
-        with open(path) as f:
-            c = json.load(f)
-        if c.get('points') and 'u_ref' in c:
-            return c
-    except (OSError, ValueError):
-        pass
-    return None
-
-
-def offered_hand(msg, ref_uv, min_conf=MIN_CONF):
-    """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v','sh_w','id'} 또는 None.
-    가장 가까운 사람 = 박스가 가장 큰 사람. 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽."""
+def offered_hand(msg, ref_uv, min_conf=MIN_CONF, side=None):
+    """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v','sh_w','id','side'} 또는 None.
+    가장 가까운 사람 = 박스가 가장 큰 사람. 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽.
+    side('l'/'r')를 주면 그 손만 (한 번 고른 손을 끝까지: 왼손·오른손을 오가며 y 가 튀지 않게).
+    손목 키포인트를 그대로 쓴다 (보정과 실행이 같은 점을 쓰면 손목-손바닥 차이는 보정에 흡수됨)."""
     people = msg.get('people') or []
     if not people:
         return None
     p = max(people, key=lambda x: (x['box'][2] - x['box'][0]) * (x['box'][3] - x['box'][1]))
     best = None
-    for side in ('l', 'r'):
-        if p[side + 'w'][2] < min_conf:
+    for sd in ((side,) if side else ('l', 'r')):
+        if p[sd + 'w'][2] < min_conf:
             continue
-        u, v = palm(p, side, min_conf) if USE_PALM else (p[side + 'w'][0], p[side + 'w'][1])
+        u, v = p[sd + 'w'][0], p[sd + 'w'][1]
         d = math.hypot(u - ref_uv[0], v - ref_uv[1])
         if best is None or d < best[0]:
-            best = (d, u, v)
+            best = (d, u, v, sd)
     if best is None:
         return None
     sh_w = None
     if p['ls'][2] >= min_conf and p['rs'][2] >= min_conf:
         sh_w = abs(p['ls'][0] - p['rs'][0])
-    return {'u': best[1], 'v': best[2], 'sh_w': sh_w, 'id': p['id']}
+    return {'u': best[1], 'v': best[2], 'sh_w': sh_w, 'id': p['id'], 'side': best[3]}
 
 
 class OneEuro:
@@ -169,22 +148,3 @@ def blend_height(v, pairs):
             s = (v - v0) / (v1 - v0) if v1 > v0 else 0.0
             return {m: q0[m] + (q1[m] - q0[m]) * s for m in q0}
     return dict(pairs[-1][1])
-
-
-def envelope(qs, margin=2.0):
-    """찍어 둔 자세들의 관절별 [최소-margin, 최대+margin]. 섞은 자세가 이 밖이면 거부."""
-    keys = qs[0].keys()
-    return {m: (min(q[m] for q in qs) - margin, max(q[m] for q in qs) + margin) for m in keys}
-
-
-def inside(q, env):
-    return all(env[m][0] <= q[m] <= env[m][1] for m in env if m in q)
-
-
-def step_toward(cur, target, max_step):
-    """cur → target 을 관절마다 max_step 이하로 (따라가기를 부드럽게)."""
-    return {m: cur[m] + max(-max_step, min(max_step, target[m] - cur[m])) for m in target}
-
-
-def max_diff(a, b):
-    return max(abs(a[m] - b[m]) for m in a if m in b)

@@ -42,17 +42,11 @@ python tray_teach.py retake cycle 8     # 마음에 안 드는 점만 다시 (ad
 
 ## 2. 실행
 ```bash
-# [노트북] 터미널 1: 팔 서버 (LeRobot venv)
-source ~/venv/il/bin/activate
-python ~/vicpinky_ws/src/vicpinky_voice/vicpinky_arm/scripts/arm_server.py --seq cycle --support-end 6 --speed 1.5
+# [노트북] 한 번에 (팔 서버 + 브리지 + 음성 + 임무 + 바퀴 교통정리)
+robot                      # = ros2 launch mobile_robot_bringup robot.launch.xml
+robot hand_give:=true      # + 카메라·손 인식·건네기 녹화
 
-# [노트북] 터미널 2: 브리지 (ROS)
-source /opt/ros/jazzy/setup.bash
-source ~/vicpinky_ws/install/setup.bash
-ros2 launch vicpinky_arm arm_bridge.launch.xml
-
-# [노트북] 터미널 3: 음성 (듣기 + 해석 + 말하기)
-ros2 launch vicpinky_voice voice.launch.xml mic_device:=10
+# 팔만 따로: ros2 launch vicpinky_arm arm.launch.xml
 ```
 음성 없이 시험: `ros2 service call /arm/support std_srvs/srv/Trigger`, `/arm/done`, `/arm/stop`
 

@@ -33,7 +33,7 @@ class IO:
         return self.after
 
     def arm_sense(self): return {'grip_pos': self.grip}
-    def wait_take(self, t, corrector=None, leave=None):
+    def wait_take(self, t, leave=None):
         self.waits = getattr(self, 'waits', 0) + 1
         got = self.got.pop(0) if isinstance(self.got, list) else self.got
         return got
@@ -68,8 +68,8 @@ class IO:
     def arm_status(self): return {'state': self.st, 'track': {'settled': self.t > 4.5}}
 
 
-HAND = {'hfov': 70, 'deadband': 4, 'max_turn': 20, 'turn_sign': 1, 'sh_min': 0, 'look_sec': 3,
-        'track': True, 'track_sec': 8, 'freeze_sec': 0.6, 'freeze_tol': 12, 'deadband_px': 12, 'alpha': 0.35}
+HAND = {'hfov': 70, 'deadband': 4, 'max_turn': 20, 'turn_sign': 1, 'look_sec': 3,
+        'track_sec': 8, 'freeze_sec': 0.6, 'freeze_tol': 12, 'deadband_px': 12}
 
 
 def seqs(io):

@@ -206,3 +206,9 @@ ros2 topic echo /voice/command
 
 ## 개발 기록 (포트폴리오용)
 - `docs/ENGINEERING_LOG.md`: 결정마다 문제 → 선택지 → 판단 근거 → 결과(측정값), 실수와 교훈. 새 결정이 생기면 여기에 이어 적을 것.
+
+## 2026-12-01 정리 + 새 보정 + 녹화
+- 지움: give_calib.py, gripper_locate.py, grip_probe.py, arm_bridge.launch.xml, correct_once, turn_deg, hand_sh_min, hand_track, 손바닥 추정.
+- 새 give_setup: w 꾹/x 꾹/Enter (팔 서버 `jog`, 데드맨 0.5초). 기록 ~/handover_logs/setup-*/setup.log.
+- 손 고정: 처음 고른 손(왼/오른)만 끝까지 (`offered_hand(side=)`).
+- 녹화: handover_recorder (robot hand_give:=true 면 같이), ~/handover_logs/<시각>-<이름>/video.mp4·frames.csv. 다음 할 일: 녹화 파일로 튐 원인 분석.

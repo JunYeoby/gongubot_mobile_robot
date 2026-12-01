@@ -191,3 +191,34 @@ def test_track_moving_lag_is_not_collision(seq, monkeypatch):
     assert A.state == 'tracking'                        # 멈추지 않고 계속 따라감
     A.handle('track_stop')
     A.worker.join(3)
+
+
+def test_jog_moves_smoothly_and_stops_by_itself(seq):
+    """jog: holding 에서 바로 시작, 보내는 동안 움직이고, 안 보내면(키 뗌·프로그램 죽음) 스스로 섬."""
+    A = server(P(97.7, -11)['q'], grip=59.0)
+    A.hold_q = P(97.7, -11)['q']
+    for _ in range(20):                                  # 1초 동안 w 꾹
+        ok, msg = A.handle('jog', {'dir': -1, 'joint': 'elbow_flex'})
+        assert ok, msg
+        time.sleep(0.05)
+    assert A.state == 'tracking'
+    e1 = A.track_sp['elbow_flex']
+    assert -6.0 < e1 < -1.0                               # 위(값 감소)로 몇 단위
+    w1 = A.track_sp['wrist_flex']
+    assert abs((e1 - 0.0) + (w1 - 0.0)) < 0.5             # 손목 반대 보정 (합 유지)
+    time.sleep(a.TRACK_STALE + 1.0)                       # 안 보냄
+    e2 = A.track_sp['elbow_flex']
+    time.sleep(0.3)
+    assert abs(A.track_sp['elbow_flex'] - e2) < 1e-3      # 멈춰 있음
+    A.handle('track_stop')
+    A.worker.join(3)
+
+
+def test_jog_rejects_other_joints(seq):
+    A = server(P(97.7, -11)['q'])
+    A.hold_q = P(97.7, -11)['q']
+    ok, msg = A.handle('jog', {'dir': 1, 'joint': 'shoulder_pan'})
+    assert not ok
+    A.handle('track_stop')
+    if A.worker:
+        A.worker.join(3)
