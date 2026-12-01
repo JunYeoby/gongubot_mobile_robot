@@ -1,11 +1,12 @@
-"""건네기 보정: 손목이 화면 어디에 보일 때 팔을 어느 높이로 둘지 정한다.  환경(노트북 위치·각도)이 바뀌면 다시.
+"""건네기 1단계: 팔이 손을 따라갈 위·아래 끝(로봇 한계)을 정한다. 손은 필요 없음 → 노트북 앞에서 키보드로.
+2단계(손 높이 매핑)는 give_sweep (정면에 서서, 키보드 없이).
 
   ros2 run vicpinky_mission give_setup          # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
 
 조작 (팔이 건넴 자세로 간 뒤)
   w 꾹  위로      x 꾹  아래로      떼면  멈춤      Enter  저장      r  위아래 반대      q  그만
-  1) 위 끝에서 손바닥을 그리퍼 바로 앞에 대고 Enter  → 팔 자세 + 손목 y (+ 가로 위치·어깨 폭, 그 손으로 고정)
-  2) 아래 끝에서 Enter                               → 팔 자세 + 손목 y (안 보이면 화면 아래 끝)
+  1) 팔을 위 끝까지 올리고 Enter      2) 아래 끝까지 내리고 Enter
+  (한글 입력 상태여도 ㅈ/ㅌ 로 동작)
 
 움직이는 방식
   키를 누르고 있는 동안 팔 서버에 jog(방향)을 0.05초마다 보낸다. 속도·가속 제한과 '0.5초 안 오면 멈춤'(데드맨)은
@@ -13,9 +14,8 @@
   팔꿈치를 움직이고 손목은 반대로 돌려 그리퍼 각도를 유지한다.
 
 저장
-  tray_seq.json 의 give_grid = [위 자세, 아래 자세] (원본 → tray_seq.json.bak-setup),
-  ~/give_grid.json = {u_ref, sh_w, points: [위 y, 아래 y]}
-  기록: ~/handover_logs/setup-날짜/ (setup.log: 키 입력·팔 응답 / 녹화 노드가 켜져 있으면 video.mp4·frames.csv)
+  tray_seq.json 의 give_limits = [위 자세, 아래 자세] (원본 → tray_seq.json.bak-setup).
+  기록: ~/handover_logs/setup-날짜/setup.log
 """
 import json
 import math
@@ -108,25 +108,14 @@ def key_dir(last_key, t_key, now, up=UP):
     return up if last_key == 'w' else -up
 
 
-def save_result(d, top, bottom, w, h):
-    """top/bottom = {'q': 팔 자세, 'v': 손목 y 또는 None, 'u', 'sh_w'} → (tray_seq dict, calib dict).
-    문제가 있으면 ValueError."""
-    if top['v'] is None:
-        raise ValueError('위 끝에서 손이 안 잡혔습니다')
-    v_top = top['v']
-    v_bot = bottom['v'] if bottom['v'] is not None else h - EDGE_V
-    if v_bot - v_top < MIN_SPAN_PX:
-        raise ValueError(f'위·아래 손 높이 차이가 {v_bot - v_top:.0f}px 로 작습니다 '
-                         f'(위 끝은 손을 위로, 아래 끝은 아래로. 위·아래가 바뀌었으면 r)')
-    if abs(top['q'][JOINT] - bottom['q'][JOINT]) < 3:
-        raise ValueError('위·아래 팔 높이 차이가 너무 작습니다')
+def save_limits(d, top_q, bottom_q):
+    """위·아래 팔 자세 → tray_seq dict (give_limits). 문제가 있으면 ValueError."""
+    if abs(top_q[JOINT] - bottom_q[JOINT]) < 3:
+        raise ValueError('위·아래 팔 높이 차이가 너무 작습니다 (w/x 로 움직인 뒤 Enter)')
     d = dict(d)
-    d['give_grid'] = [{'q': {**{m: round(top['q'][m], 2) for m in ARM}, 'gripper': 47.0}, 'slow': True},
-                      {'q': {**{m: round(bottom['q'][m], 2) for m in ARM}, 'gripper': 47.0}, 'slow': True}]
-    calib = {'u_ref': round(top['u'], 1), 'sh_w': top.get('sh_w'), 'w': w, 'h': h, 'kind': 'range', 'joint': JOINT,
-             'points': [{'i': 1, 'v': round(v_top, 1)}, {'i': 2, 'v': round(v_bot, 1)}],
-             'made': time.strftime('%Y-%m-%d %H:%M')}
-    return d, calib
+    d['give_limits'] = [{'q': {**{m: round(q[m], 2) for m in ARM}, 'gripper': 47.0}, 'slow': True}
+                        for q in (top_q, bottom_q)]
+    return d
 
 
 def status_line(elbow, dr, up, hv):
@@ -180,7 +169,8 @@ def main():
             ex.spin()
         except Exception:
             pass
-    threading.Thread(target=spin, daemon=True).start()
+    spin_t = threading.Thread(target=spin, daemon=True)
+    spin_t.start()
     kb = Keys()
 
     def call(cmd, **kw):
@@ -233,7 +223,7 @@ def main():
             raise SystemExit('건넴 자세로 못 갔습니다')
 
         print('\n  w 꾹 = 위로   x 꾹 = 아래로   떼면 멈춤   Enter = 저장   r = 위아래 반대   q = 그만')
-        labels = ['위 끝에서 손바닥을 그리퍼 바로 앞에 대고 Enter', '아래 끝에서 Enter (손이 안 보여도 됨)']
+        labels = ['팔을 위 끝까지 올리고 Enter', '팔을 아래 끝까지 내리고 Enter']
         print('  [1/2] ' + labels[0])
         up, side, ref = UP, None, (w / 2, h / 2)
         disp = ho.OneEuro()
@@ -286,31 +276,10 @@ def main():
                 while time.time() < t_end and not (call('status').get('track') or {}).get('settled', True):
                     time.sleep(0.05)
                 pose = arm_pose()
-                us, vs, shs, sides = [], [], [], []
-                t_end = time.time() + MEASURE_SEC
-                while time.time() < t_end:
-                    hd = node.hand(ref, side)
-                    if hd:
-                        us.append(hd['u'])
-                        vs.append(hd['v'])
-                        sides.append(hd['side'])
-                        if hd['sh_w']:
-                            shs.append(hd['sh_w'])
-                    time.sleep(0.05)
-                got = {'q': pose, 'v': statistics.median(vs) if len(vs) >= 8 else None,
-                       'u': statistics.median(us) if us else w / 2,
-                       'sh_w': statistics.median(shs) if shs else None}
                 print()
-                log('save', len(saved) + 1, got, 'frames', len(vs), 'sides', sides[:5])
-                if not saved and got['v'] is None:
-                    print('  손이 안 잡혔습니다. 반대 손은 내리고, 손바닥을 그리퍼 바로 앞에 대고 다시 Enter')
-                    shown = ''
-                    continue
-                if not saved and sides:
-                    side = max(set(sides), key=sides.count)     # 위 끝에서 댄 손으로 고정
-                saved.append(got)
-                print(f'  저장 {len(saved)}/2: 팔꿈치 {pose.get(JOINT, 0):.1f}, 손 y='
-                      + (f'{got["v"]:.0f}' if got['v'] is not None else '안 보임 → 화면 아래 끝'))
+                log('save', len(saved) + 1, pose)
+                saved.append(pose)
+                print(f'  저장 {len(saved)}/2: 팔꿈치 {pose.get(JOINT, 0):.1f}')
                 if len(saved) < 2:
                     print('  [2/2] ' + labels[1])
                 shown = ''
@@ -318,18 +287,16 @@ def main():
 
         call('jog', dir=0, joint=JOINT)
         try:
-            d2, calib = save_result(d, saved[0], saved[1], w, h)
+            d2 = save_limits(d, saved[0], saved[1])
         except ValueError as e:
             raise SystemExit(f'저장 안 함: {e}')
         with open(SEQ_FILE + '.bak-setup', 'w') as f:
             json.dump(d, f, indent=1)
         with open(SEQ_FILE, 'w') as f:
             json.dump(d2, f, indent=1)
-        with open(ho.CALIB_FILE, 'w') as f:
-            json.dump(calib, f, indent=1)
-        print(f'저장 → 손 y {calib["points"][0]["v"]:.0f}(위) ~ {calib["points"][1]["v"]:.0f}(아래)  ↔  '
-              f'팔꿈치 {d2["give_grid"][0]["q"][JOINT]:.1f} ~ {d2["give_grid"][1]["q"][JOINT]:.1f}')
-        log('saved', calib)
+        print(f'저장 → 팔꿈치 {d2["give_limits"][0]["q"][JOINT]:.1f}(위) ~ {d2["give_limits"][1]["q"][JOINT]:.1f}(아래)')
+        print('다음: 로봇 정면, 그리퍼에 손이 닿는 자리에서  ros2 run vicpinky_mission give_sweep')
+        log('saved', d2['give_limits'])
     except KeyboardInterrupt:
         print('\n멈춤')
     except SystemExit as e:
@@ -354,7 +321,8 @@ def main():
         time.sleep(0.3)
         print(f'기록: {log_dir}')
         logf.close()
-        ex.shutdown()
+        ex.shutdown(timeout_sec=1.0)
+        spin_t.join(timeout=2.0)          # 도는 스레드를 먼저 끝냄 ('terminate called without an active exception' 방지)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

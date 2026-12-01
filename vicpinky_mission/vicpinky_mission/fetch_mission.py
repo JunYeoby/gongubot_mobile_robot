@@ -364,7 +364,9 @@ class FetchMission:
                         self.hand_target = tgt
                     elif sent_v is not None:            # 목표 유지 신호 (안 보내면 팔이 멈춤)
                         io.arm_cmd('track', q={m: self.hand_target[m] for m in self.hand_target if m != 'gripper'})
-                    self.dbg(raw_v=h['v'], gated=v_ok, filt=round(f_v, 1), sent=round(sent_v, 1),
+                    self.dbg(raw_v=h.get('v_raw', h['v']), band_v=round(h['v'], 1),
+                             r=None if h.get('r') is None else round(h['r'], 2), gated=v_ok, filt=round(f_v, 1),
+                             sent=round(sent_v, 1),
                              tgt=round(self.hand_target.get('elbow_flex', 0), 2),
                              arm=(tr.get('sp') or {}).get('elbow_flex'), err=tr.get('err'), jump=tr.get('jump'))
                     if still.stable() and st.get('track', {}).get('settled'):

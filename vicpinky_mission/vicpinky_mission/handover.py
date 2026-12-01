@@ -19,6 +19,10 @@ CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
 REACH_MIN = -0.2     # 이보다 높아야 '내민 손' (내린 손 ≈ -0.5 ~ -1, 내민 손 ≈ 0 ~ +0.6, 2026-12-01 녹화 4회)
 REACH_MARGIN = 0.3   # 두 손 다 내밀었으면 이만큼 더 높은 손으로
+# 몸 기준 띠 (사람이 받기 편한 높이): 손목 높이를 어깨 0 ~ 엉덩이 1 로 잰 값 r 을 이 범위로 자름.
+# 원시 화면 y 끼리 비교하지 않는 이유: 아래에서 올려다보는 카메라라 앞으로 뻗은 손은 실제보다 높게 보임
+# → 위쪽은 넉넉히(-0.5). 값은 녹화(r)를 보고 맞춘다. 어깨·엉덩이가 안 보이면 띠 없이 팔 한계만.
+BAND_LO, BAND_HI = -0.5, 1.0
 
 
 def load_calib(path=CALIB_FILE):
@@ -62,8 +66,25 @@ def reaching_side(p, min_conf=MIN_CONF):
     return best if other is None or ok[best] - other >= REACH_MARGIN else None
 
 
+def body_band(p, v, min_conf=MIN_CONF, lo=None, hi=None):
+    """손목 y 를 그 사람의 어깨~엉덩이 기준 띠 안으로 → (자른 v, r). 어깨·엉덩이가 안 보이면 (v, None)."""
+    lo = BAND_LO if lo is None else lo
+    hi = BAND_HI if hi is None else hi
+    sh = [p[k][1] for k in ('ls', 'rs') if k in p and p[k][2] >= min_conf]
+    hp = [p[k][1] for k in ('lh', 'rh') if k in p and p[k][2] >= min_conf]
+    if not sh or not hp:
+        return v, None
+    s_v, h_v = sum(sh) / len(sh), sum(hp) / len(hp)
+    span = h_v - s_v
+    if span < 20:                                  # 몸이 너무 작게/눕게 보이면 판단 안 함
+        return v, None
+    r = (v - s_v) / span
+    rc = min(hi, max(lo, r))
+    return s_v + rc * span, r
+
+
 def offered_hand(msg, ref_uv, min_conf=MIN_CONF, side=None):
-    """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v','sh_w','id','side'} 또는 None.
+    """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v'(몸 기준 띠로 자름),'v_raw','r','sh_w','id','side'} 또는 None.
     가장 가까운 사람 = 박스가 가장 큰 사람. side 가 없으면 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽 (고르기는 reaching_side).
     side('l'/'r')를 주면 그 손만 (한 번 고른 손을 끝까지: 왼손·오른손을 오가며 y 가 튀지 않게).
     손목 키포인트를 그대로 쓴다 (보정과 실행이 같은 점을 쓰면 손목-손바닥 차이는 보정에 흡수됨)."""
@@ -83,7 +104,8 @@ def offered_hand(msg, ref_uv, min_conf=MIN_CONF, side=None):
     sh_w = None
     if p['ls'][2] >= min_conf and p['rs'][2] >= min_conf:
         sh_w = abs(p['ls'][0] - p['rs'][0])
-    return {'u': best[1], 'v': best[2], 'sh_w': sh_w, 'id': p['id'], 'side': best[3]}
+    v_band, r = body_band(p, best[2], min_conf)
+    return {'u': best[1], 'v': v_band, 'v_raw': best[2], 'r': r, 'sh_w': sh_w, 'id': p['id'], 'side': best[3]}
 
 
 class OneEuro:
@@ -193,3 +215,14 @@ def blend_height(v, pairs):
             s = (v - v0) / (v1 - v0) if v1 > v0 else 0.0
             return {m: q0[m] + (q1[m] - q0[m]) * s for m in q0}
     return dict(pairs[-1][1])
+
+
+def monotonic_points(pts):
+    """[(f, v)] (f: 팔 위 0 → 아래 1 순서) → 손 y 가 아래로 갈수록 커지는 점만 남김 (뒤집힌 점은 버림, 테스트 가능)."""
+    out = []
+    for f, v in sorted(pts):
+        if v is None:
+            continue
+        if not out or v > out[-1][1] + 5:          # 5px 이상 커져야 (같은 높이로 두 번 = 의미 없음)
+            out.append((f, v))
+    return out

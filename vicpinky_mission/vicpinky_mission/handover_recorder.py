@@ -27,8 +27,8 @@ from std_msgs.msg import String
 
 LOG_ROOT = os.path.expanduser('~/handover_logs')
 MAX_SEC = 180.0
-KP = ('ls', 'rs', 'le', 're', 'lw', 'rw')
-DBG = ('side', 'raw_v', 'gated', 'filt', 'sent', 'tgt', 'arm', 'err', 'jump', 'lost')
+KP = ('ls', 'rs', 'le', 're', 'lw', 'rw', 'lh', 'rh')
+DBG = ('side', 'raw_v', 'r', 'band_v', 'gated', 'filt', 'sent', 'tgt', 'arm', 'err', 'jump', 'lost')
 HEADER = (['t', 'img_stamp', 'wr_t', 'wrists_age', 'n_people', 'box_area']
           + [f'{k}_{c}' for k in KP for c in ('u', 'v', 'c')]
           + [f'dbg_{k}' for k in DBG] + ['dbg_age', 'arm_state'])

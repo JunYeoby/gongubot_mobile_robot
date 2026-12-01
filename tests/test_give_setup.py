@@ -16,24 +16,17 @@ def Q(e):
     return {'shoulder_pan': 97.0, 'shoulder_lift': -11.1, 'elbow_flex': e, 'wrist_flex': 21.1, 'wrist_roll': 0.5}
 
 
-def test_save_result_ok_and_bottom_unseen():
+def test_save_limits_keeps_other_paths():
     d = {'give': [{'q': Q(-22.4)}], 'release': [], 'cycle': [1]}
-    d2, c = gs.save_result(d, {'q': Q(-35), 'v': 320, 'u': 330, 'sh_w': 200},
-                           {'q': Q(-5), 'v': None, 'u': 0, 'sh_w': None}, 640, 480)
-    assert [p['v'] for p in c['points']] == [320, 480 - gs.EDGE_V]
-    assert c['u_ref'] == 330 and c['sh_w'] == 200
-    assert d2['give_grid'][0]['q']['elbow_flex'] == -35 and d2['give_grid'][1]['q']['gripper'] == 47.0
-    assert d2['cycle'] == [1] and 'give_grid' not in d                # 다른 경로는 그대로, 원본은 안 바뀜
+    d2 = gs.save_limits(d, Q(-35), Q(-5))
+    assert [p['q']['elbow_flex'] for p in d2['give_limits']] == [-35, -5]
+    assert d2['give_limits'][0]['q']['gripper'] == 47.0
+    assert d2['cycle'] == [1] and 'give_limits' not in d                # 다른 경로는 그대로, 원본은 안 바뀜
 
 
-@pytest.mark.parametrize('top,bot,why', [
-    ({'q': Q(-35), 'v': None, 'u': 0}, {'q': Q(-5), 'v': 400, 'u': 0}, '안 잡혔'),
-    ({'q': Q(-35), 'v': 390, 'u': 0}, {'q': Q(-5), 'v': 410, 'u': 0}, '작습니다'),
-    ({'q': Q(-35), 'v': 300, 'u': 0}, {'q': Q(-34), 'v': 410, 'u': 0}, '팔 높이'),
-])
-def test_save_result_rejects(top, bot, why):
-    with pytest.raises(ValueError, match=why):
-        gs.save_result({}, top, bot, 640, 480)
+def test_save_limits_rejects_no_motion():
+    with pytest.raises(ValueError, match='팔 높이'):
+        gs.save_limits({}, Q(-35), Q(-34))
 
 
 def test_status_line_short():

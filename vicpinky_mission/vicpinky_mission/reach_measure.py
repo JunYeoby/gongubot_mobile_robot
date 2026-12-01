@@ -97,7 +97,8 @@ def main():
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
-    threading.Thread(target=lambda: ex.spin(), daemon=True).start()
+    spin_t = threading.Thread(target=lambda: ex.spin(), daemon=True)
+    spin_t.start()
 
     def call(cmd, **kw):
         try:
@@ -194,7 +195,8 @@ def main():
             wait_state(('idle',))
         print(f'기록: {out_dir}')
         time.sleep(0.3)
-        ex.shutdown()
+        ex.shutdown(timeout_sec=1.0)
+        spin_t.join(timeout=2.0)          # 도는 스레드를 먼저 끝냄 ('terminate called without an active exception' 방지)
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

@@ -23,6 +23,7 @@ setup(
             'mission_node = vicpinky_mission.mission_node:main',
             'give_setup = vicpinky_mission.give_setup:main',
             'reach_measure = vicpinky_mission.reach_measure:main',
+            'give_sweep = vicpinky_mission.give_sweep:main',
             'handover_recorder = vicpinky_mission.handover_recorder:main',
         ],
     },
