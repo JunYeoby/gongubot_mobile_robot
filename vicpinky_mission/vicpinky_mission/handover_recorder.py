@@ -104,6 +104,7 @@ class Recorder(Node):
         self.dir = self.vw = self.csv_f = self.csv_w = self.wr_f = None
         self.t0 = self.t_last = 0.0
         self.n = 0
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.create_subscription(String, '/handover/record', self.on_rec, 10)
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
         self.create_subscription(String, '/handover/debug', self.on_dbg, 10)
@@ -163,6 +164,11 @@ class Recorder(Node):
         if self.wr_f:
             self.wr_f.close()
         self.get_logger().info(f'녹화 끝 ({self.n}장) → {self.dir}')
+        try:
+            self.pub_event.publish(String(data=json.dumps({'icon': '🎥', 'text': f'기록: {os.path.basename(self.dir)}',
+                                                           'src': 'recorder'}, ensure_ascii=False)))
+        except Exception:
+            pass
         self.dir = self.vw = self.csv_f = self.csv_w = self.wr_f = None
 
     def on_image(self, m):

@@ -85,6 +85,8 @@ class MissionNode(Node):
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_state = self.create_publisher(String, '/mission/state', latched)
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
+        self.last_said = ''
         self.pub_cmd = self.create_publisher(Twist, '/cmd_vel_mission', 10)
         self.create_subscription(String, '/mission/request', self.on_request, 10)
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
@@ -110,10 +112,16 @@ class MissionNode(Node):
 
     def say(self, text):
         self.get_logger().info(f'말하기: {text}')
+        self.last_said = text
         self.pub_say.publish(String(data=text))
 
     def log(self, text):
-        self.get_logger().warn(text)
+        self.get_logger().info(text)                 # 자세한 기록은 파일로 (터미널엔 event 만)
+
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': 'mission'},
+                                                      ensure_ascii=False)))
 
     def arm_state(self):
         return send('status', port=self.port)['state']
@@ -320,6 +328,7 @@ class MissionNode(Node):
                 result = fn()
             except Exception as e:                     # 코드 문제로 임무가 죽어도 팔은 멈춘 채 들고 있고, 정리할 길을 남긴다
                 self.get_logger().error(f'임무 중 오류: {e!r}\n{traceback.format_exc()}')
+                self.event('❌', f'임무 중 오류: {e!r} → "됐어"로 공구를 제자리에')
                 send('stop', port=self.port)
                 self.say('문제가 생겨서 멈췄어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
                 self.set_state('STOPPED')

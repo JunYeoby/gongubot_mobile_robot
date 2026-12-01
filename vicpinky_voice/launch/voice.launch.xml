@@ -1,6 +1,7 @@
 <?xml version="1.0"?>
 <!-- 음성 전체: 듣기(stt) + 해석(command) + 말하기(tts) -->
 <launch>
+  <arg name="output" default="screen"/>
   <arg name="mic_device" default="-1"/>
   <arg name="mic_name" default="MATA"/>
   <arg name="model" default="large-v3-turbo"/>
@@ -13,10 +14,12 @@
     <arg name="mic_name" value="$(var mic_name)"/>
     <arg name="model" value="$(var model)"/>
     <arg name="device" value="$(var device)"/>
+    <arg name="output" value="$(var output)"/>
   </include>
   </group>
   <include file="$(find-pkg-share vicpinky_voice)/launch/tts.launch.xml">
     <arg name="engine" value="$(var tts_engine)"/>
+    <arg name="output" value="$(var output)"/>
   </include>
-  <node pkg="vicpinky_voice" exec="command_node" name="command_node" output="screen"/>
+  <node pkg="vicpinky_voice" exec="command_node" name="command_node" output="$(var output)"/>
 </launch>

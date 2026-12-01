@@ -15,6 +15,7 @@
 표준 twist_mux 대신 직접 만든 이유: Jazzy 의 twist_mux 는 TwistStamped 출력 설정을 따로 맞춰야 하고,
 팔 상태(/arm/state)로 막는 기능이 없어서. 규칙은 twist_mux 와 같다.
 """
+import json
 import time
 
 import rclpy
@@ -53,15 +54,22 @@ class CmdVelMux(Node):
         self.pub = self.create_publisher(Twist, out, 10)
         self.pub_active = self.create_publisher(String, '/cmd_vel_mux/active', 10)
         self.create_timer(0.05, self.tick)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.last_report = None
         self.get_logger().info(f'cmd_vel_mux 시작 → {out}')
+
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': self.get_name()},
+                                                      ensure_ascii=False)))
 
     def on_cmd(self, name, m):
         self.mux.feed(name, m.linear.x, m.angular.z, time.time())
 
     def on_lock(self, m):
         if m.data != self.mux.stop_lock:
-            self.get_logger().warn('멈춤 잠금 ON: 바퀴 명령 전부 막음' if m.data else '멈춤 잠금 OFF')
+            self.get_logger().info('멈춤 잠금 ON: 바퀴 명령 전부 막음' if m.data else '멈춤 잠금 OFF')
+            self.event('🛑', '멈춤: 바퀴 잠금') if m.data else self.event('▶️', '바퀴 잠금 풀림')
         self.mux.stop_lock = m.data
 
     def on_arm(self, m):

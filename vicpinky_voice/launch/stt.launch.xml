@@ -1,5 +1,6 @@
 <?xml version="1.0"?>
 <launch>
+  <arg name="output" default="screen"/>
   <arg name="model" default="large-v3-turbo"/>
   <arg name="mic_device" default="-1"/>
   <!-- 마이크 이름 일부 (예: MATA). 있으면 번호보다 우선. 번호는 USB 를 뺐다 꽂으면 바뀜 -->
@@ -7,7 +8,7 @@
   <arg name="device" default="cuda"/>
   <arg name="require_wake" default="true"/>
 
-  <node pkg="vicpinky_voice" exec="stt_node" name="stt_node" output="screen">
+  <node pkg="vicpinky_voice" exec="stt_node" name="stt_node" output="$(var output)">
     <param name="model" value="$(var model)"/>
     <param name="mic_device" value="$(var mic_device)"/>
     <param name="mic_name" value="$(var mic_name)"/>

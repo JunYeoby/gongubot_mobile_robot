@@ -7,6 +7,7 @@
 번호는 USB 장치를 뺐다 꽂으면 바뀌므로 mic_name 을 쓰는 게 안전하다.
 마이크가 없거나 중간에 빠지면 죽지 않고 3초마다 다시 찾는다.
 """
+import json
 import threading
 import time
 
@@ -33,6 +34,7 @@ class SttNode(Node):
                              max_sec=p('max_sec', 8.0).value)
 
         self.pub_text = self.create_publisher(String, '/voice/text', 10)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.pub_cmd = self.create_publisher(String, '/voice/command', 10)
         self.gate = WakeGate(window=wake_window)
 
@@ -71,7 +73,13 @@ class SttNode(Node):
             return False
         self._last_warn = None
         self.get_logger().info(f'마이크 {dev} 연결. 시작 기준 RMS = {th:.4f}. 듣는 중...')
+        self.event('🎤', '듣는 중 ("핑키야, …")')
         return True
+
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': self.get_name()},
+                                                      ensure_ascii=False)))
 
     def _loop(self):
         while not self._stop.is_set():
@@ -81,7 +89,8 @@ class SttNode(Node):
             try:
                 audio = self.rec.listen(stop=self._stop.is_set)
             except MicLost:
-                self.get_logger().warn('마이크가 끊겼습니다. 다시 찾는 중...')
+                self.get_logger().info('마이크가 끊겼습니다. 다시 찾는 중...')
+                self.event('⚠️', '마이크가 끊김 → 다시 찾는 중')
                 self.rec.close()
                 self.rec = None
                 continue

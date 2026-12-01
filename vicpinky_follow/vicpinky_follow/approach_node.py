@@ -22,6 +22,7 @@
   · 따라가는 중에 팔이 작업을 시작하면 멈추고 꺼진다
   · /arm/state 가 arm_state_timeout 넘게 안 오면 (팔 노드를 안 켰으면) 막지 않는다
 """
+import json
 import math
 import time
 
@@ -44,6 +45,16 @@ from .smooth import SmoothFollower
 
 def clamp(v, lo, hi):
     return max(lo, min(hi, v))
+
+
+def approach_event(s):
+    """이리 와 상태 → 터미널 한 줄 (icon, text) 또는 None (테스트 가능)."""
+    kind, rest = (s.split(' ', 1) + [''])[:2]
+    table = {'APPROACH': ('🚗', f'손 든 분께 가는 중 ({rest})'), 'BLOCKED': ('🚧', f'앞이 막혀서 멈춤 ({rest})'),
+             'ARRIVED': ('🚗', f'도착 ({rest})'), 'NO_TARGET': ('👀', '손 든 사람을 찾는 중'),
+             'LOST': ('👀', '사람을 놓침'), 'TIMEOUT': ('⚠️', '사람을 못 찾아 멈춤'),
+             'ARM_BUSY': ('🦾', '팔 작업 중이라 멈춤')}
+    return table.get(kind)
 
 
 class ApproachNode(Node):
@@ -91,6 +102,7 @@ class ApproachNode(Node):
         self.pub_cmd = self.create_publisher(Twist, out_topic, 10)
         self.pub_state = self.create_publisher(String, '/follow/state', 10)
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.create_subscription(String, '/arm/state', self.on_arm, 10)
         self.create_service(SetBool, '/follow/enable', self.on_enable)
         # 부드럽게: 필터·데드밴드·연속 감속·잠깐 놓쳐도 유지·히스테리시스·가속도 제한 (smooth.py)
@@ -140,7 +152,7 @@ class ApproachNode(Node):
         return time.time() - self.arm_t < self.arm_timeout and self.arm_state in self.arm_busy_states
 
     def say(self, text):
-        self.get_logger().warn(text)
+        self.get_logger().info(f'말하기: {text}')
         self.pub_say.publish(String(data=text))
 
     def on_enable(self, req, res):
@@ -164,9 +176,16 @@ class ApproachNode(Node):
         t.angular.z = float(ang)
         self.pub_cmd.publish(t)
 
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': self.get_name()}, ensure_ascii=False)))
+
     def set_state(self, s):
         if s.split()[0] != (self.state or '').split(' ')[0]:      # 종류가 바뀔 때만 로그 (숫자 변화는 토픽으로)
             self.get_logger().info(f'상태: {s}')
+            ev = approach_event(s)
+            if ev:
+                self.event(*ev)
         self.state = s
         self.pub_state.publish(String(data=s))
 

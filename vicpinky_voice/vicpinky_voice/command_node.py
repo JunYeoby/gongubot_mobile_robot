@@ -27,13 +27,14 @@ from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 from std_srvs.srv import SetBool, Trigger
 
-from .command_rules import parse
+from .command_rules import intent_text, parse
 
 
 class CommandNode(Node):
     def __init__(self):
         super().__init__('command_node')
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.pub_intent = self.create_publisher(String, '/command/intent', 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_lock = self.create_publisher(Bool, '/robot/stop_lock', latched)
@@ -52,6 +53,11 @@ class CommandNode(Node):
         self.get_logger().info('command_node 시작: /voice/command 대기')
 
     # ---------- 공통 ----------
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': self.get_name()},
+                                                      ensure_ascii=False)))
+
     def say(self, text):
         self.get_logger().info(f'말하기: {text}')
         self.pub_say.publish(String(data=text))
@@ -73,6 +79,7 @@ class CommandNode(Node):
     def on_command(self, msg):
         intent = parse(msg.data)
         self.get_logger().info(f'"{msg.data}" → {intent}')
+        self.event('🎤', f'"{msg.data.strip()}" → {intent_text(intent)}')
         self.pub_intent.publish(String(data=json.dumps(intent, ensure_ascii=False)))
         getattr(self, 'do_' + intent['action'])(intent)
 

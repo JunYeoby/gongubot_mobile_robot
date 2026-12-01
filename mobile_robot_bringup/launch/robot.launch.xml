@@ -5,6 +5,12 @@
      ros2 launch mobile_robot_bringup robot.launch.xml                       책상: 팔 + 음성
      ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false   로봇 위: 이리 와 까지 -->
 <launch>
+  <!-- 터미널 출력: 기본은 사건만 한 줄씩(event_console), 노드별 자세한 로그는 ~/.ros/log/latest 파일로.
+       verbose:=true 면 예전처럼 모든 노드 로그를 터미널에 -->
+  <arg name="verbose" default="false"/>
+  <let name="out" value="$(eval '\'screen\' if \'$(var verbose)\' == \'true\' else \'log\'')"/>
+  <node pkg="vicpinky_mission" exec="event_console" name="event_console" output="screen"/>
+
   <!-- 음성 -->
   <arg name="mic_device" default="-1"/>
   <arg name="mic_name" default="MATA"/>
@@ -40,6 +46,7 @@
       <arg name="seq" value="$(var seq)"/>
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
+      <arg name="output" value="$(var out)"/>
     </include>
   </group>
 
@@ -50,11 +57,12 @@
       <arg name="device" value="$(var stt_device)"/>
       <arg name="model" value="$(var stt_model)"/>
       <arg name="tts_engine" value="$(var tts_engine)"/>
+      <arg name="output" value="$(var out)"/>
     </include>
   </group>
 
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
-  <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="screen" if="$(var arm)">
+  <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
     <param name="take_timeout" value="$(var take_timeout)"/>
     <param name="grasp_min" value="$(var grasp_min)"/>
     <param name="pull_delta" value="$(var pull_delta)"/>
@@ -64,14 +72,14 @@
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
   <arg name="record" default="true"/>
-  <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="screen"
+  <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="$(var out)"
         if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')">
     <param name="rotate180" value="$(var camera_rotate180)"/>
     <param name="compressed" value="$(eval '\'$(var camera_source)\' == \'device\'')"/>
   </node>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
-  <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="screen"/>
+  <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="$(var out)"/>
 
   <!-- 카메라 + 사람 인식: 이리 와(follow) 또는 손 따라 건네기(hand_give) 중 하나라도 켜면 -->
   <group if="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')">
@@ -82,11 +90,12 @@
       <arg name="model" value="yolo11n-pose.pt"/>
       <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
       <arg name="select_window" value="8.0"/>
+      <arg name="output" value="$(var out)"/>
     </include>
   </group>
 
   <group if="$(var follow)">
-    <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="screen">
+    <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="$(var out)">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 cmd_vel_mux 를 거친다 -->
       <param name="cmd_topic" value="/cmd_vel_follow"/>

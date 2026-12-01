@@ -26,6 +26,8 @@ setup(
             'give_sweep = vicpinky_mission.give_sweep:main',
             'pull_probe = vicpinky_mission.pull_probe:main',
             'handover_recorder = vicpinky_mission.handover_recorder:main',
+            'event_console = vicpinky_mission.event_console:main',
+            'robot = vicpinky_mission.robot_cli:main',
         ],
     },
 )

@@ -95,6 +95,9 @@ class RaisedHandNode(Node):
         self.create_service(Trigger, '/person/select', self.on_select)
         self.create_service(Trigger, '/person/reset', self.on_reset)
         self.get_logger().info(f'준비 완료 (카메라: {self.source})')
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
+        self.pub_event.publish(String(data=json.dumps({'icon': '📷', 'text': '카메라·사람 인식 준비', 'src': self.get_name()},
+                                                      ensure_ascii=False)))
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until

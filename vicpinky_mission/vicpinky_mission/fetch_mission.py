@@ -49,6 +49,12 @@ class FetchMission:
         self.corrected = False
 
     # ---------- 공통 ----------
+    def ev(self, icon, text):
+        """터미널 한 줄 사건 (io 에 event 가 없으면 조용히 넘어감: 테스트용 가짜 io)."""
+        f = getattr(self.io, 'event', None)
+        if f:
+            f(icon, text)
+
     def state(self, s):
         self.io.set_state(s)
 
@@ -103,6 +109,7 @@ class FetchMission:
             return self.fail()
 
         self.state('PICK')
+        self.ev('🦾', f'{self.name} 집으러 감')
         io.say(f'네, {self.name} 가져다 드릴게요.')
         for attempt in range(self.pick_retry + 1):
             if not self.arm(f'pick_{self.tool}', after='holding'):
@@ -139,12 +146,16 @@ class FetchMission:
             got = io.wait_take(self.take_timeout, leave=self.late_hand())
             if got == 'resume':
                 io.log(f'늦게 온 손: {"왼손" if self.hand_side == "l" else "오른손"} → 따라가기 시작')
+                self.ev('✋', '늦게 내민 손 → 높이 맞춤')
                 self.hand_target = io.arm_pose() or {}
                 got = self.follow_and_wait()           # 시간은 이때부터 다시 take_timeout
         else:
             got = io.wait_take(self.take_timeout)      # 고정 자세: 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'
         if got == 'cancel':
             raise Cancelled()
+        self.ev(*{'pull': ('✅', '당김 감지 → 놓음'), 'confirm': ('✅', '"됐어" → 놓음'),
+                  'timeout': ('↩️', '안 가져가셔서 제자리에 넣음'), 'hot': ('🌡️', '그리퍼가 뜨거워 제자리에 넣음'),
+                  'slip': ('⚠️', '공구가 그리퍼에서 빠짐')}.get(got, ('•', got)))
         if got == 'timeout':
             io.say('안 가져가셔서 다시 넣어 둘게요.')
             return self.put_back()
@@ -173,6 +184,7 @@ class FetchMission:
             return self.fail()
         self.turn_back()
         self.state('DONE')
+        self.ev('🏁', '건네기 끝')
         io.say('필요하면 또 불러 주세요.')
         return 'DONE'
 
@@ -183,6 +195,7 @@ class FetchMission:
             self.io.log('그리퍼 위치를 못 읽음: 잡았나 확인 건너뜀')
             return True
         self.io.log(f'그리퍼 위치 {g:.1f} (기준 {self.grasp_min}) → {"쥠" if g >= self.grasp_min else "빈손"}')
+        self.ev('🦾', f'{self.name} 집음' if g >= self.grasp_min else f'빈손 (그리퍼 {g:.1f}) → 다시 집기')
         return g >= self.grasp_min
 
     def put_back(self):
@@ -195,6 +208,7 @@ class FetchMission:
             self.io.say('넣다가 문제가 생겼어요.')
             return self.fail()
         self.state('DONE')
+        self.ev('↩️', f'{self.name} 제자리에 넣음')
         self.io.say(f'{self.name} 제자리에 넣었어요.')
         return 'DONE'
 
@@ -264,6 +278,7 @@ class FetchMission:
             h = self.look(ref, hc['look_sec'])
         if h is None:
             io.log('손을 못 찾음 → 고정 자세')
+            self.ev('🦾', '손이 안 보여 기본 자세로 내밂 (손을 내밀면 높이를 맞춤)')
             return False
         # 거리: 설정할 때 선 거리(어깨 폭)와 많이 다르면 안내 (한 번). 단안 카메라라 거리가 다르면 같은 높이도 y 가 달라짐
         sh0 = calib.get('sh_w')
@@ -297,6 +312,7 @@ class FetchMission:
             return False
         self.gave, self.hand_target = True, target
         io.log(f'손 위치 u={h[0]:.0f} v={h[1]:.0f} → 몸 {self.hand_yaw:+.0f}°, 높이 자세로 내밂')
+        self.ev('✋', '손 높이로 내밂' + (f' (몸 {self.hand_yaw:+.0f}°)' if abs(self.hand_yaw) >= 1 else ''))
         self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
         self.hand_v = h[1]                              # 맞춘 손 높이 (이 높이에서 서서 기다림)
         return True
@@ -360,6 +376,7 @@ class FetchMission:
             if got != 'resume':
                 return got
             io.log('손이 다른 높이로 옮겨 가서 다시 맞춤')
+            self.ev('↕️', '손이 옮겨 가서 높이 다시 맞춤')
             v_hold = None
         return 'timeout'
 
@@ -435,6 +452,7 @@ class FetchMission:
         return sent_v
 
     def fail(self):
+        self.ev('❌', getattr(self.io, 'last_said', '') or '임무 실패')
         self.state('FAILED')
         return 'FAILED'
 

@@ -16,7 +16,7 @@ COME_WORDS = ('이리와', '이리오', '일로와', '이리로와', '여기로�
 # 공구 이름 → 공구 id (tray_teach 경로 이름 pick_<id> 와 맞춤). 긴 이름부터 검사
 TOOLS = {'십자드라이버': 'driver', '일자드라이버': 'driver', '드라이버': 'driver', '드라이브': 'driver',
          '스패너': 'wrench', '스페너': 'wrench', '렌치': 'wrench', '랜치': 'wrench', '몽키': 'wrench'}
-FETCH_WORDS = ('가져와', '가져다', '갖다', '가지고와', '줘', '주세요', '줄래')
+FETCH_WORDS = ('가져와', '가져다', '갖다', '가지고와', '줘', '주세요', '줄래', '달라', '주라', '죠')   # '드라이버죠' = '드라이버 줘' 오인식 (2026-12-01)
 
 # Whisper 가 알파벳을 한글로 쓰는 경우 (에이구역 → A구역)
 LETTERS = {'에이': 'A', '비': 'B', '씨': 'C', '시': 'C', '디': 'D'}
@@ -57,3 +57,14 @@ def parse(text):
     if m:
         return {'action': 'go', 'target': m.group(1)}
     return {'action': 'unknown'}
+
+
+TOOL_KO = {'driver': '드라이버', 'spanner': '스패너'}
+
+
+def intent_text(intent):
+    """해석 결과 → 사람이 읽는 말 (테스트 가능)."""
+    a = intent.get('action')
+    return {'support': '트레이 받쳐 주기', 'done': '트레이 정리', 'come': '손 든 분께 가기', 'stop': '멈춤',
+            'home': '팔 제자리로', 'fetch': f'{TOOL_KO.get(intent.get("target"), intent.get("target"))} 가져오기',
+            'go': f'{intent.get("target", "")}(으)로 이동'}.get(a, '못 알아들음')

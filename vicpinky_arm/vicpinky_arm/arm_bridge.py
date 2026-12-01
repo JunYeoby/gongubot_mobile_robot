@@ -10,6 +10,9 @@
                        (command_node 없이 팔만 음성으로 시험할 때만 true. 둘 다 켜면 명령이 두 번 들어감)
   host, port           arm_server 주소 (기본 127.0.0.1:5577)
 """
+import json
+import time
+
 import rclpy
 from rclpy.node import Node
 from std_msgs.msg import String
@@ -30,6 +33,17 @@ SAY = {
 }
 
 
+def arm_event(prev, state):
+    """팔 상태 변화 중 사람이 알아야 할 것만 (icon, text) (테스트 가능)."""
+    if state == 'error':
+        return '❌', '팔 오류로 멈춤'
+    if prev in (None, '', 'offline') and state in ('holding', 'stopped'):
+        return '⚠️', '팔이 home 이 아닌 자세로 연결됨 → "핑키야, 제자리로 가"'
+    if prev in (None, '', 'offline') and state not in ('offline', 'error'):
+        return '🦾', '팔 연결됨'
+    return None
+
+
 class ArmBridge(Node):
     def __init__(self):
         super().__init__('arm_bridge')
@@ -39,6 +53,7 @@ class ArmBridge(Node):
         listen = bool(p('listen_voice', False).value)
 
         self.pub = self.create_publisher(String, '/arm/state', 10)
+        self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.pub_say = self.create_publisher(String, '/robot/say', 10)
         for name in ('support', 'done', 'stop'):
             self.create_service(Trigger, f'/arm/{name}', self._srv(name))
@@ -46,6 +61,7 @@ class ArmBridge(Node):
             self.create_subscription(String, '/voice/command', self.on_voice, 10)
         self.create_timer(0.5, self.poll)
         self.last = None
+        self.off_since, self.off_told = None, False
         self.get_logger().info(f'arm_bridge 시작 (arm_server {self.host}:{self.port}, 음성 {"켬" if listen else "끔"})')
 
     def call(self, cmd):
@@ -57,6 +73,11 @@ class ArmBridge(Node):
             self.get_logger().warn(f'{cmd} → 거절 [{r["state"]}] {r["msg"]}')
             self.pub_say.publish(String(data=SAY.get(r['state'], '지금은 할 수 없어요.')))
         return r
+
+    def event(self, icon, text):
+        """터미널 한 줄 사건 (event_console 이 찍음)."""
+        self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': self.get_name()},
+                                                      ensure_ascii=False)))
 
     def _srv(self, cmd):
         def cb(req, res):
@@ -74,8 +95,18 @@ class ArmBridge(Node):
     def poll(self):
         state = send('status', self.host, self.port, timeout=0.3)['state']
         self.pub.publish(String(data=state))
+        if state == 'offline':                    # 켤 때 잠깐 offline 은 정상 → 5초 넘게 이어질 때만 알림
+            self.off_since = self.off_since or time.time()
+            if time.time() - self.off_since > 5.0 and not self.off_told:
+                self.event('⚠️', '팔 연결 안 됨 (USB·12V 전원 확인)')
+                self.off_told = True
+        else:
+            self.off_since, self.off_told = None, False
         if state != self.last:
             self.get_logger().info(f'팔 상태: {state}')
+            ev = arm_event(self.last, state)
+            if ev:
+                self.event(*ev)
             self.last = state
 
 
