@@ -120,8 +120,18 @@ class Arm:
             return False
         self.r, self.last_err = r, None
         self.gc = tt.GripCurrent(r)                 # 다시 연결될 때마다 쥐기 전류를 원래대로
-        if self.resume == 'idle' and self.release_at_home:
-            self.torque(False)
+        if self.resume == 'idle':                   # 처음 켤 때
+            cur = tt.now(r)
+            if tt.at_home(cur):
+                if self.release_at_home:
+                    self.torque(False)
+            else:                                   # home 이 아님 → 힘 유지. 그리퍼가 공구에 막혀 덜 닫혀 있으면 쥔 것으로
+                held = cur['gripper'] < tt.GRIP_OPEN - 4
+                if held:
+                    self.grip_cmd = tt.GRIP_FIRM
+                    self.r.send_action({'gripper.pos': tt.GRIP_FIRM})
+                self.resume = 'holding' if held else 'stopped'
+                print(f'[arm] 켤 때 home 이 아님 → 힘 유지 ({"공구 쥠" if held else "빈손"}). "핑키야, 제자리로 가"')
         self.set(self.resume, '팔 연결됨')
         return True
 
@@ -267,22 +277,28 @@ class Arm:
     def home_path(self):
         """지금 자세에서 home 까지 '찍어 둔 길'로 가는 경로. 지금 자세와 가장 가까운 점부터 그 길의 끝(home)까지.
         후보: release(건넴 → 물러나기 → home), cycle 의 됐어 구간(트레이 → home), pick_* 거꾸로(칸 쪽 → home).
-        공구를 꽉 쥐고 있으면 거절 (놓으면 떨어짐 → 임무 노드가 제자리에 넣음)."""
+        공구를 꽉 쥐고 있으면 pick_* 거꾸로만 (칸까지 쥔 채 → 칸에서 열기 → home). 칸 길과 멀면 거절 → "됐어"로 임무가 정리."""
         cur = tt.now(self.r)
         if tt.at_home(cur):
             return None, 'already'
         g = self.grip_cmd
-        if g is not None and g <= tt.GRIP_FIRM + 0.5:
-            return None, '공구를 쥐고 있어서 그냥은 못 돌아가요. 손으로 받아 주시거나 "됐어"라고 해 주세요.'
+        held = g is not None and g <= tt.GRIP_FIRM + 0.5
         d = tt.load()
         cands = []
-        if d.get('release'):
+        if held:                                    # 공구를 쥐었으면 pick 거꾸로만 = 칸에 넣고(거기서 열고) home
+            for name in d:
+                if name.startswith('pick_') and d[name]:
+                    cands.append((f'{name} 거꾸로 (공구 넣기)', tt.build(d[name], reverse=True)))
+            if not cands:
+                return None, '공구를 쥐고 있어서 그냥은 못 돌아가요. 손으로 받아 주세요.'
+        elif d.get('release'):
             cands.append(('release', tt.build(d['release'])))
-        if d.get(self.seq_name) and len(d[self.seq_name]) > self.support_end:
+        if not held and d.get(self.seq_name) and len(d[self.seq_name]) > self.support_end:
             cands.append((f'{self.seq_name} 됐어 구간', tt.build(d[self.seq_name])[self.support_end:]))
-        for name in d:
-            if name.startswith('pick_') and d[name]:
-                cands.append((f'{name} 거꾸로', tt.build(d[name], reverse=True)))
+        if not held:
+            for name in d:
+                if name.startswith('pick_') and d[name]:
+                    cands.append((f'{name} 거꾸로', tt.build(d[name], reverse=True)))
         best = None
         for name, path in cands:
             for i, (q, _) in enumerate(path):
@@ -294,6 +310,8 @@ class Arm:
         if best[0] > HOME_NEAR:
             return None, f'찍어 둔 길과 너무 멀어서 못 돌아가요 (가장 가까운 점과 {best[0]:.0f} 단위). 손으로 home 근처로 옮겨 주세요.'
         print(f'[arm] home: {best[1]} 에서 가장 가까운 점(차이 {best[0]:.1f})부터 {len(best[2])}점')
+        if held:                                    # 경로대로: 칸까지 꽉, 칸에서 열기
+            return best[2], ''
         # 빈손으로 가는 길: 그리퍼는 열어 둔다 (pick 거꾸로의 '꽉 쥐기' 구간도 열린 채)
         return [(dict(q, gripper=max(q['gripper'], tt.GRIP_OPEN)), slow) for q, slow in best[2]], ''
 

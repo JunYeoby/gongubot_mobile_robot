@@ -8,7 +8,8 @@
 저장  ~/handover_logs/<날짜시각>-<이름>/
       video.mp4   카메라 영상 + 그림: 사람 박스, 어깨(파랑)·팔꿈치(하늘)·왼손목(초록)·오른손목(노랑), 고른 손목(빨강 원),
                   필터 거친 y(빨강 가로선), 아래쪽에 숫자
-      frames.csv  영상 한 장마다 한 줄: 가장 큰 사람의 키포인트 + 마지막 debug 값 + 팔 상태
+      frames.csv  영상 한 장마다 한 줄: 받은 시각·카메라 시각·인식 시각, 가장 큰 사람의 키포인트 + 마지막 debug 값 + 팔 상태
+      wrists.csv  손목 메시지 하나마다 한 줄 (인식이 몇 Hz 로, 끊김 없이 오는지)
 최대 MAX_SEC 초. 너무 길면 스스로 멈춤.
 """
 import csv
@@ -28,7 +29,7 @@ LOG_ROOT = os.path.expanduser('~/handover_logs')
 MAX_SEC = 180.0
 KP = ('ls', 'rs', 'le', 're', 'lw', 'rw')
 DBG = ('side', 'raw_v', 'gated', 'filt', 'sent', 'tgt', 'arm', 'err', 'jump', 'lost')
-HEADER = (['t', 'wrists_age', 'n_people', 'box_area']
+HEADER = (['t', 'img_stamp', 'wr_t', 'wrists_age', 'n_people', 'box_area']
           + [f'{k}_{c}' for k in KP for c in ('u', 'v', 'c')]
           + [f'dbg_{k}' for k in DBG] + ['dbg_age', 'arm_state'])
 
@@ -51,10 +52,13 @@ def biggest(wrists):
     return max(people, key=lambda p: (p['box'][2] - p['box'][0]) * (p['box'][3] - p['box'][1]))
 
 
-def csv_row(t, wrists, w_t, dbg, d_t, arm_state):
-    """한 줄 (테스트 가능). 값이 없으면 빈칸."""
+def csv_row(t, wrists, w_t, dbg, d_t, arm_state, stamp=None):
+    """한 줄 (테스트 가능). 값이 없으면 빈칸.
+    t: 이 프로그램이 받은 시각, img_stamp: 카메라가 찍은 시각, wr_t: 인식 노드가 이 손목을 계산한 시각.
+    셋을 비교하면 끊김이 카메라 탓인지, 인식이 느린 탓인지, 컴퓨터가 바빠서인지 갈린다."""
     p = biggest(wrists)
-    row = [f'{t:.3f}', f'{t - w_t:.3f}' if wrists else '', len((wrists or {}).get('people') or [])]
+    row = [f'{t:.3f}', f'{stamp:.3f}' if stamp else '', f"{wrists['t']:.3f}" if wrists and wrists.get('t') else '',
+           f'{t - w_t:.3f}' if wrists else '', len((wrists or {}).get('people') or [])]
     row.append(round((p['box'][2] - p['box'][0]) * (p['box'][3] - p['box'][1])) if p else '')
     for k in KP:
         row += ([round(p[k][0], 1), round(p[k][1], 1), p[k][2]] if p and k in p else ['', '', ''])
@@ -97,8 +101,8 @@ class Recorder(Node):
     def __init__(self):
         super().__init__('handover_recorder')
         self.wrists, self.w_t, self.dbg, self.d_t, self.arm_state = None, 0.0, None, 0.0, ''
-        self.dir = self.vw = self.csv_f = self.csv_w = None
-        self.t0 = 0.0
+        self.dir = self.vw = self.csv_f = self.csv_w = self.wr_f = None
+        self.t0 = self.t_last = 0.0
         self.n = 0
         self.create_subscription(String, '/handover/record', self.on_rec, 10)
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
@@ -111,7 +115,12 @@ class Recorder(Node):
         try:
             self.wrists, self.w_t = json.loads(m.data), time.time()
         except ValueError:
-            pass
+            return
+        if self.wr_f:                                   # 손목 메시지는 영상과 따로 전부 기록 (인식 속도·끊김)
+            p = biggest(self.wrists)
+            vals = [p[k][i] if p else '' for k in ('lw', 'rw') for i in (1, 2)]
+            self.wr_f.write(','.join(str(x) for x in [f'{self.w_t:.3f}', self.wrists.get('t', ''),
+                                                       len(self.wrists.get('people') or [])] + vals) + '\n')
 
     def on_dbg(self, m):
         try:
@@ -132,6 +141,8 @@ class Recorder(Node):
             self.csv_f = open(os.path.join(self.dir, 'frames.csv'), 'w', newline='')
             self.csv_w = csv.writer(self.csv_f)
             self.csv_w.writerow(HEADER)
+            self.wr_f = open(os.path.join(self.dir, 'wrists.csv'), 'w')
+            self.wr_f.write('recv,t,n_people,lw_v,lw_c,rw_v,rw_c\n')
             self.t0, self.n, self.dbg = time.time(), 0, None
             self.get_logger().info(f'녹화 시작 → {self.dir}')
         elif cmd == 'stop':
@@ -144,8 +155,10 @@ class Recorder(Node):
             self.vw.release()
         if self.csv_f:
             self.csv_f.close()
+        if self.wr_f:
+            self.wr_f.close()
         self.get_logger().info(f'녹화 끝 ({self.n}장) → {self.dir}')
-        self.dir = self.vw = self.csv_f = self.csv_w = None
+        self.dir = self.vw = self.csv_f = self.csv_w = self.wr_f = None
 
     def on_image(self, m):
         if self.dir is None:
@@ -164,8 +177,14 @@ class Recorder(Node):
             self.vw = cv2.VideoWriter(os.path.join(self.dir, 'video.mp4'), cv2.VideoWriter_fourcc(*'mp4v'), 30,
                                       (img.shape[1], img.shape[0]))
         wr = self.wrists if self.wrists and t - self.w_t < 0.5 else None
-        self.vw.write(draw(img, wr, dbg, self.arm_state))
-        self.csv_w.writerow(csv_row(t, wr, self.w_t, dbg, self.d_t, self.arm_state))
+        frame = draw(img, wr, dbg, self.arm_state)
+        # 영상은 30fps 실제 시간으로: 프레임이 늦게 오면 같은 장면을 그만큼 반복 (빨리 감기처럼 보이지 않게)
+        n = 1 if self.n == 0 else max(1, min(90, round((t - self.t_last) * 30)))
+        for _ in range(n):
+            self.vw.write(frame)
+        self.t_last = t
+        stamp = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+        self.csv_w.writerow(csv_row(t, wr, self.w_t, dbg, self.d_t, self.arm_state, stamp))
         self.n += 1
 
 

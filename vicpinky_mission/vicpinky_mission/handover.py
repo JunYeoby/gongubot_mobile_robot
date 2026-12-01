@@ -17,6 +17,18 @@ import statistics
 
 CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
+def load_calib(path=CALIB_FILE):
+    """give_setup 이 저장한 ~/give_grid.json (없거나 깨졌으면 None)."""
+    try:
+        with open(path) as f:
+            c = json.load(f)
+        if c.get('points') and 'u_ref' in c:
+            return c
+    except (OSError, ValueError, AttributeError):
+        pass
+    return None
+
+
 def offered_hand(msg, ref_uv, min_conf=MIN_CONF, side=None):
     """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v','sh_w','id','side'} 또는 None.
     가장 가까운 사람 = 박스가 가장 큰 사람. 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽.

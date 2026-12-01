@@ -34,6 +34,7 @@ import json
 import math
 import os
 import threading
+import traceback
 import time
 
 import rclpy
@@ -288,7 +289,14 @@ class MissionNode(Node):
         self.confirm.clear()
 
         def body():
-            result = fn()
+            try:
+                result = fn()
+            except Exception as e:                     # 코드 문제로 임무가 죽어도 팔은 멈춘 채 들고 있고, 정리할 길을 남긴다
+                self.get_logger().error(f'임무 중 오류: {e!r}\n{traceback.format_exc()}')
+                send('stop', port=self.port)
+                self.say('문제가 생겨서 멈췄어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
+                self.set_state('STOPPED')
+                return
             if result != 'STOPPED':
                 self.set_state('IDLE')
         self.worker = threading.Thread(target=body, daemon=True)

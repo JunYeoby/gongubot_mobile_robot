@@ -112,7 +112,36 @@ def test_home_path_choices(seq):
     assert not e and p[-1][0]['shoulder_pan'] == 0.6 and all(q['gripper'] >= tt.GRIP_OPEN for q, _ in p)
     assert server(P(0.3, -59)['q']).home_path()[1] == 'already'
     assert '멀어서' in server(P(50, 50)['q']).home_path()[1]
-    assert '쥐고' in server(P(96, -15)['q'], grip=tt.GRIP_FIRM).home_path()[1]
+    assert '멀어서' in server(P(96, -15)['q'], grip=tt.GRIP_FIRM).home_path()[1]   # 공구 쥠: 칸 쪽 길만
+
+
+def test_home_with_tool_puts_it_back_in_slot(seq):
+    # 집고 든 자세에서 공구를 쥔 채 '제자리로' → pick 거꾸로: 칸까지 꽉 → 칸에서 열기 → home
+    p, e = server(P(-3, -16, 48)['q'], grip=tt.GRIP_FIRM).home_path()
+    assert not e and p[0][0]['gripper'] == tt.GRIP_FIRM and p[-1][0]['shoulder_pan'] == 0.4
+    opened = [i for i, (q, _) in enumerate(p) if q['gripper'] >= tt.GRIP_OPEN]
+    assert opened and all(q['gripper'] == tt.GRIP_FIRM for q, _ in p[:opened[0]])
+    assert p[opened[0]][0]['elbow_flex'] == 0.0 and p[opened[0]][0]['shoulder_lift'] == 5
+
+
+def connect_at(q, monkeypatch):
+    A = server(q, state='offline')
+    A.resume, A.release_at_home, A.last_err, A.a = 'idle', True, None, None
+    off = []
+    A.torque = lambda on: off.append(on)
+    monkeypatch.setattr(tt, 'follower', lambda _a: A.r)
+    monkeypatch.setattr(tt, 'GripCurrent', lambda r: GC())
+    A.connect()
+    return A, off
+
+
+def test_start_away_from_home_keeps_torque(seq, monkeypatch):
+    A, off = connect_at(P(-3, -16, 50.5)['q'], monkeypatch)      # 공구 쥔 채 꺼졌다 켜짐
+    assert off == [] and A.state == 'holding' and A.grip_cmd == tt.GRIP_FIRM
+    A, off = connect_at(P(96, -15, 59)['q'], monkeypatch)        # 빈손, home 아님
+    assert off == [] and A.state == 'stopped'
+    A, off = connect_at(P(0.3, -59)['q'], monkeypatch)           # home
+    assert off == [False] and A.state == 'idle'
 
 
 # ---------- arm_server: 이동 중 충돌 ----------

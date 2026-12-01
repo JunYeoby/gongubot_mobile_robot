@@ -13,10 +13,12 @@ def person(area_scale=1.0):
 def test_csv_row_columns_and_values():
     w = {'people': [person(0.2), person(1.0)]}
     dbg = {'side': 'r', 'raw_v': 320, 'gated': 320, 'filt': 318.5, 'arm': -25.1}
-    row = hr.csv_row(10.0, w, 9.95, dbg, 9.9, 'tracking')
+    w['t'] = 9.94
+    row = hr.csv_row(10.0, w, 9.95, dbg, 9.9, 'tracking', 9.90)
     assert len(row) == len(hr.HEADER)
     d = dict(zip(hr.HEADER, row))
     assert d['n_people'] == 2 and d['rw_v'] == 320 and d['dbg_side'] == 'r' and d['dbg_filt'] == 318.5
+    assert d['img_stamp'] == '9.900' and d['wr_t'] == '9.940'
     assert d['wrists_age'] == '0.050' and d['arm_state'] == 'tracking' and d['dbg_lost'] == ''
 
 
