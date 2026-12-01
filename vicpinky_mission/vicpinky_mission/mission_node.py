@@ -15,7 +15,9 @@
   grasp_min (48.2)     집은 뒤 그리퍼 위치가 이보다 작으면 빈손 → 한 번 다시 집기
                        (측정: 빈손 47.5 / 꽉 쥐기로 드라이버 48.8~50.5. 49 는 쥐었는데 빈손으로 봄)
   use_pull (true)      내민 뒤 사람이 당기면 "됐어" 없이 놓기
-  pull_delta (0.8)     내민 직후 자세에서 관절이 이만큼 움직이면 당김 (실측 당김 1.3~3.8, 가만히 0.1 이하)
+  pull_delta (0.6)     내민 직후 자세에서 관절이 이만큼 움직이면 당김 (2026-12-01 pull_probe: 당김 2.5~6.7, 가만히 0.05 이하)
+  cur_delta (25)       그리고 관절 모터 전류가 이만큼 바뀌어야 (당김 50~130, 가만히 5 이하). 센서 값이 한 번 튀거나 스친 걸로는 안 놓게.
+                       전류를 못 읽으면 위치만 봄
                        예전엔 '목표와의 차이'가 커지는 걸 봤는데, 당기면 처짐이 펴져 오히려 작아져서 못 잡았음
   grip_delta (1.0)     또는 그리퍼가 이만큼 벌어지면 당김 (꽉 쥔 공구를 빼면 집게가 밀려 벌어짐)
   pull_hold (0.25)     그 상태가 이 시간 넘게 이어져야 당김으로 봄 [s]
@@ -62,7 +64,8 @@ class MissionNode(Node):
         self.port = int(p('arm_port', 5577).value)
         self.grasp_min = p('grasp_min', 48.2).value
         self.use_pull = p('use_pull', True).value
-        self.pull_delta = p('pull_delta', 0.8).value
+        self.pull_delta = p('pull_delta', 0.6).value
+        self.cur_delta = p('cur_delta', 25).value
         self.grip_delta = p('grip_delta', 1.0).value
         self.hot_temp = p('hot_temp', 60).value              # 기다리는 중 그리퍼 모터가 이 온도[°C]면 되돌려 넣기 (한계 70)      # 당겨서 그리퍼가 벌어지는 양으로도 감지
         self.pull_hold = p('pull_hold', 0.25).value
@@ -195,7 +198,7 @@ class MissionNode(Node):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
         hot : 그리퍼 모터가 hot_temp 이상 → 더 쥐지 말고 되돌려 넣기
         slip: 당기지 않았는데 그리퍼가 grasp_min 아래로 닫힘 = 공구가 빠짐
-        당김 = 내민 직후 자세(기준)에서 팔 관절이 pull_delta 이상 움직임 (어느 방향이든),
+        당김 = 내민 직후 자세(기준)에서 팔 관절이 pull_delta 이상 움직이고 관절 전류도 cur_delta 이상 바뀜 (어느 방향이든),
                또는 그리퍼가 grip_delta 이상 벌어짐, pull_hold 초 동안. 1초마다 로그."""
         self.confirm.clear()
         t_end = time.time() + timeout
@@ -228,12 +231,17 @@ class MissionNode(Node):
                 continue
             dq = {m: q[m] - q0[m] for m in q0}
             d_arm = max(abs(v) for v in dq.values())
+            cur = s.get('cur') or {}
+            dc = {m: cur[m] - c0[m] for m in cur if c0 and m in c0 and m != 'gripper'}
+            d_cur = max((abs(v) for v in dc.values()), default=None)   # None = 전류를 못 읽음 → 위치만
             quiet = d_arm < 0.3 * self.pull_delta
             d_grip = g - gbase
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:
                 tmp = s.get('grip_temp')
                 self.get_logger().info(f'당김 대기: 팔 움직임 {d_arm:.2f}/{self.pull_delta} '
+                                       + (f'전류 {d_cur:.0f}/{self.cur_delta} ' if d_cur is not None else '')
+                                       + 
                                        f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 {peak:.2f}, +{gpeak:.2f})'
                                        + (f' 그리퍼 온도 {tmp}°C' if tmp is not None else ''))
                 if tmp is not None and tmp >= 55:
@@ -250,12 +258,11 @@ class MissionNode(Node):
                     return 'slip'
             else:
                 slip_since = None
-            if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
+            pulled = d_arm >= self.pull_delta and (d_cur is None or d_cur >= self.cur_delta)
+            if pulled or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()
                 if time.time() - over_since >= self.pull_hold:
                     # 진단: 어느 관절이 얼마나 (2026-12-01: 안 닿았는데 5.47 로 놓음 → 원인 찾기용)
-                    cur = s.get('cur') or {}
-                    dc = {m: cur[m] - c0[m] for m in cur if c0 and m in c0}
                     self.get_logger().info(
                         f'당김 감지: 팔 {d_arm:.2f}, 그리퍼 +{d_grip:.2f} | 관절 밀림 '
                         + ' '.join(f'{m[:6]}{v:+.2f}' for m, v in dq.items())
