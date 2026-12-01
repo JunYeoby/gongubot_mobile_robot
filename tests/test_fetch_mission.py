@@ -108,14 +108,14 @@ def test_empty_grip_retries_once_then_fails():
     assert seqs(io) == ['pick_driver', 'pick_driver-rev', 'pick_driver', 'pick_driver-rev']
 
 
-def test_hand_tracking_follows_then_releases_in_place():
+def test_reach_hand_once_then_wait_and_release_in_place():
     def hand(t):
         if 3.0 < t < 3.8:
             return None                                   # 놓침 → 그동안 목표 안 보냄
         return (320, 300 if t < 4 else 340)               # 손이 내려감
     io = IO('pull', hand=hand)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert io.sent and io.sent[0] < io.sent[-1]           # 손이 내려가면 lift 목표도 바뀜 (낮은 쪽 = 5)
+    assert io.sent == []                                  # 손 높이로 한 번 내밀고 바로 서서 기다림 (쫓아가지 않음)
     # 놓기: 팔은 그대로 그리퍼만 열고(open_here) → release 2번부터
     assert io.runs[-2] == ('', None, 'open_here') and io.runs[-1] == ('release', 2, None)
 

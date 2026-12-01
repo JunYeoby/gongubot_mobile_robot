@@ -45,6 +45,7 @@ class FetchMission:
         self.hand_target = None      # 손 높이에 맞춰 간 자세 (None 이면 고정 give 자세)
         self.hand_side = None        # 이번 건네기에서 따라갈 손 ('l'/'r'), 처음 고르면 끝까지
         self.pairs = self.ref = None  # 손 y ↔ 팔 자세 짝, 그리퍼 기준 화면 위치 (보정이 있으면)
+        self.hand_v = None            # 손 높이에 맞춰 내민 그때의 손 y (None 이면 먼저 따라가서 맞춤)
         self.corrected = False
 
     # ---------- 공통 ----------
@@ -297,6 +298,7 @@ class FetchMission:
         self.gave, self.hand_target = True, target
         io.log(f'손 위치 u={h[0]:.0f} v={h[1]:.0f} → 몸 {self.hand_yaw:+.0f}°, 높이 자세로 내밂')
         self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
+        self.hand_v = h[1]                              # 맞춘 손 높이 (이 높이에서 서서 기다림)
         return True
 
     def late_hand(self):
@@ -327,18 +329,21 @@ class FetchMission:
         return check
 
     def follow_and_wait(self):
-        """가져갈 때까지: 손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬(= 건넴 구역) → 당김만 기다림.
-        서 있는 동안 손이 다른 높이로(resume_px) 옮겨 resume_sec 머물면 다시 따라감 = 실시간으로 손 높이를 따라감.
+        """가져갈 때까지: 손 높이로 한 번 맞춰 서서 당김을 기다림. 손이 확실히 다른 높이로(resume_px) 옮겨 resume_sec 머물면
+        그때만 다시 맞춤 (2026-12-01 결정: 팔이 느려 계속 따라가면 당김을 볼 시간이 줄어듦 — 21초 중 15초를 못 봄.
+        사람이 마지막 몇 cm 는 스스로 맞춤).
         단, 공구를 잡고 있으면(관절 전류가 바뀜, wait_take 의 quiet) 다시 따라가지 않음 → 잡는 동작으로 팔이 움직이지 않게. 전체 시간은 take_timeout.
         서 있을 때만 당김을 본다 (움직이는 중의 추종 오차를 당김으로 오인하지 않게)."""
         io = self.io
         t_end = io.now() + self.take_timeout
+        v_hold = self.hand_v                           # 이미 손 높이로 내밀었으면 따라가지 않고 바로 서서 기다림
         while io.now() < t_end:
-            v_hold = self.track_phase(self.pairs, self.ref, t_end)
+            if v_hold is None:
+                v_hold = self.track_phase(self.pairs, self.ref, t_end)
             if io.now() >= t_end:
                 return 'timeout'
-            mover = ho.HandFilter(window=self.hand.get('resume_sec', 0.5), tol=self.hand['freeze_tol'])
-            far = self.hand.get('resume_px', 30.0)
+            mover = ho.HandFilter(window=self.hand.get('resume_sec', 0.8), tol=self.hand['freeze_tol'])
+            far = self.hand.get('resume_px', 50.0)
 
             def left():                                # 손이 다른 높이로 옮겨 가서 멈췄나
                 if v_hold is None:
@@ -354,7 +359,8 @@ class FetchMission:
             got = io.wait_take(max(0.5, t_end - io.now()), leave=left)
             if got != 'resume':
                 return got
-            io.log('손이 옮겨 가서 다시 따라감')
+            io.log('손이 다른 높이로 옮겨 가서 다시 맞춤')
+            v_hold = None
         return 'timeout'
 
     def track_phase(self, pairs, ref, t_end=None):

@@ -30,7 +30,7 @@
   track_sec (8.0)      따라가는 최대 시간 [s]
   freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
   track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
-  resume_px (30) / resume_sec (0.5)  서서 기다리다 다시 따라가는 조건: 손이 이만큼 다른 높이로 옮겨 이 시간 머묾.
+  resume_px (50) / resume_sec (0.8)  서서 기다리다 다시 맞추는 조건: 손이 이만큼 다른 높이로 옮겨 이 시간 머묾.
                        잡고 있으면(관절 전류가 바뀜) 다시 따라가지 않음 → 잡는 동작으로 팔이 움직이지 않게
   euro_min_cutoff (0.5) / euro_beta (0.01)  손 높이 One Euro 필터 (낮출수록 가만있을 때 매끄럽게 / 높일수록 움직일 때 빨리)
 """
@@ -78,7 +78,7 @@ class MissionNode(Node):
                              'track_sec': p('track_sec', 8.0).value,
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
                              'deadband_px': p('track_deadband_px', 12.0).value,
-                             'resume_px': p('resume_px', 30.0).value, 'resume_sec': p('resume_sec', 0.5).value,
+                             'resume_px': p('resume_px', 50.0).value, 'resume_sec': p('resume_sec', 0.8).value,
                              'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
         self.wrists, self.wrists_t = None, 0.0
 
