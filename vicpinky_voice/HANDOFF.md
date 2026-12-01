@@ -28,7 +28,7 @@
 |---|---|
 | 노트북 (`yeob`) | MSI Bravo 17, RTX 4060 8 GB, Ubuntu 24.04, ROS 2 Jazzy. **빅핑키 상판 뒤쪽에 올려서 씀.** STT와 카메라 인식은 여기서 돌린다 |
 | 마이크 | MATA STUDIO Wireless (USB-C 무선 수신기). `arecord -l`에서 card 4, **sounddevice 번호 10**, 입력 1채널, **48 kHz만 지원** (코드에서 16 kHz로 변환). **번호는 USB 를 뺐다 꽂으면 바뀜** (수신기를 뺐더니 10번이 hdmi 가 돼서 stt_node 가 죽었음) → `mic_name`(이름 일부)으로 지정하도록 추가. stt_node 는 마이크가 없거나 빠지면 3초마다 다시 찾음 (2026-11-26) |
-| 빅핑키 | `ssh vic1` (vic1.local = 192.168.0.6, 사용자 `vic`). 모터·라이다 |
+| 빅핑키 | `ssh vic1` (vic1.local = 192.168.0.6, 사용자 `vic`). 모터·라이다. **bringup: `ros2 launch vicpinky_bringup bringup.launch.xml`** |
 | 5090 서버 | `ssh gpu5090` (100.125.82.4, Tailscale, 사용자 `team_b`). LLM·학습용 예정. LLM 설치 여부는 아직 확인 안 함 |
 
 ROS_DOMAIN_ID는 52 (노트북·빅핑키 같아야 함. 아직 양쪽 확인 안 함).
