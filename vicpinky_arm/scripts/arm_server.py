@@ -184,11 +184,23 @@ class Arm:
             q = tt.now(self.r)
             temp = self.grip_temp()
         out = {'grip_pos': q['gripper'], 'q': {m: q[m] for m in tt.ARM}}   # q: 관절 자세 그대로 (당김 = 자세가 움직인 양)
+        cur = self.joint_current()
+        if cur:
+            out['cur'] = cur                               # 관절 모터 전류(부하) 원시값: 당김 = 힘의 변화
         if temp is not None:
             out['grip_temp'] = temp
         if self.hold_q is not None:
             out['arm_dev'] = round(max(abs(q[m] - self.hold_q[m]) for m in tt.ARM), 2)
         return out
+
+    def joint_current(self):
+        """팔 관절 + 그리퍼의 Present_Current 원시값 (부호 있음). 모델마다 단위가 달라 '변화량'만 쓴다. 못 읽으면 None."""
+        try:
+            with self.lock:
+                raw = self.r.bus.sync_read('Present_Current', tt.ARM + ['gripper'], normalize=False)
+            return {m: (int(v) - 65536 if int(v) > 32767 else int(v)) for m, v in raw.items()}
+        except Exception:
+            return None
 
     def grip_temp(self):
         """그리퍼 모터 온도 [°C]. 못 읽으면 None (꽉 쥐기가 오래 가면 데워지는지 보려고)."""

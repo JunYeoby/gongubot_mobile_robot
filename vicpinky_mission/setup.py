@@ -24,6 +24,7 @@ setup(
             'give_setup = vicpinky_mission.give_setup:main',
             'reach_measure = vicpinky_mission.reach_measure:main',
             'give_sweep = vicpinky_mission.give_sweep:main',
+            'pull_probe = vicpinky_mission.pull_probe:main',
             'handover_recorder = vicpinky_mission.handover_recorder:main',
         ],
     },
