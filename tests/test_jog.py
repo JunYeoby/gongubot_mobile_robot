@@ -75,8 +75,8 @@ def test_hold_w_moves_up_smoothly_then_stop_and_save():
 
 def test_x_moves_down_and_min_without_hand_ok():
     srv = Server()
-    jg, (dv, m) = jog(held('x', 0.1, 1.0) + [(1.05, 's'), (1.2, '\n')], srv, want_hand=False, hand_v=None)
-    assert 4 <= dv <= 5.5 and m is None                         # s 를 누르면 바로 멈춤
+    jg, (dv, m) = jog(held('x', 0.1, 1.0) + [(2.5, '\n')], srv, want_hand=False, hand_v=None)
+    assert 7 <= dv <= 9.5 and m is None                         # 꾹 누른 0.9초 + 뗀 뒤 HOLD_SEC 동안만
     assert gs.end_points(300, None, 480) == (300, 480 - gs.EDGE_V)
 
 

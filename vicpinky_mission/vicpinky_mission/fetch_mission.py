@@ -300,6 +300,8 @@ class FetchMission:
             return None
         self.state('TRACK')
         f_v, sent_v = None, None
+        euro, gate = ho.OneEuro(hc.get('euro_min_cutoff', 0.5), hc.get('euro_beta', 0.01)), ho.JumpGate()
+        lost_t = None
         still = ho.HandFilter(window=hc['freeze_sec'], tol=hc['freeze_tol'], min_n=5)
         t0 = io.now()
         t_stop = min(t0 + hc['track_sec'], t_end) if t_end else t0 + hc['track_sec']
@@ -315,8 +317,11 @@ class FetchMission:
                 msg_f = io.hand_frame()
                 h = ho.offered_hand(msg_f, ref) if msg_f else None
                 if h:
-                    a = hc['alpha']
-                    f_v = h['v'] if f_v is None else f_v + a * (h['v'] - f_v)   # 튀는 값 거르기
+                    v_ok = gate(h['v'])                         # 한 프레임만 확 튄 값은 버림
+                    if v_ok is None:
+                        io.sleep(0.05)
+                        continue
+                    f_v = euro(io.now(), v_ok)                 # 가만있을 땐 매끄럽게, 움직일 땐 늦지 않게
                     still.add(io.now(), h['u'], h['v'])
                     if sent_v is None or abs(f_v - sent_v) > hc['deadband_px']:   # 조금 떨리는 건 무시
                         tgt = ho.blend_height(f_v, pairs)
@@ -328,8 +333,13 @@ class FetchMission:
                     if still.stable() and st.get('track', {}).get('settled'):
                         why = '손이 멈춤'
                         break
+                    lost_t = None
                 else:
                     still.clear()                       # 놓침: 아무것도 안 보냄 → 팔은 감속해서 그 자리
+                    lost_t = lost_t or io.now()
+                    if io.now() - lost_t > 0.5:         # 오래 놓쳤으면 다시 보일 때 새로 시작 (먼 곳에 나타나도 받게)
+                        gate.reset()
+                        euro.reset()
                 io.sleep(0.1)
         finally:
             io.arm_cmd('track_stop')

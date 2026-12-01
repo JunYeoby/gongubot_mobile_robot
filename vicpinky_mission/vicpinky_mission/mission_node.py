@@ -30,7 +30,8 @@
   hand_track (true)    내민 뒤 다가오는 손을 따라 높이를 실시간으로 맞춤 → 손이 멈추면 고정 (false = 한 번만 맞추기)
   track_sec (8.0)      따라가는 최대 시간 [s]
   freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
-  track_deadband_px (12) / track_alpha (0.35)  이만큼 안 바뀌면 목표 그대로 / 손 높이 저역통과 비율
+  track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
+  euro_min_cutoff (0.5) / euro_beta (0.01)  손 높이 One Euro 필터 (낮출수록 가만있을 때 매끄럽게 / 높일수록 움직일 때 빨리)
 """
 import json
 import math
@@ -74,7 +75,8 @@ class MissionNode(Node):
                              'sh_min': p('hand_sh_min', 0.0).value, 'look_sec': p('hand_look_sec', 3.0).value,
                              'track': p('hand_track', True).value, 'track_sec': p('track_sec', 8.0).value,
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
-                             'deadband_px': p('track_deadband_px', 12.0).value, 'alpha': p('track_alpha', 0.35).value}
+                             'deadband_px': p('track_deadband_px', 12.0).value,
+                             'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
         self.wrists, self.wrists_t = None, 0.0
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)

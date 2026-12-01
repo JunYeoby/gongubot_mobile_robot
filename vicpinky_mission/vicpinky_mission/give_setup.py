@@ -225,7 +225,7 @@ class Jogger:
 
     def run(self, label, want_hand, measure):
         """w/s/x 로 움직이다 Enter → (dv, 손 측정 또는 None). measure(): 1.5초 손 재기 (그동안도 목표 유지)."""
-        print(f'   [{label}]  w 꾹 = 위로, x 꾹 = 아래로, 떼거나 s = 멈춤  (r = 방향 반대, q = 그만)\n'
+        print(f'   [{label}]  w 꾹 = 위로, x 꾹 = 아래로, 떼면 멈춤  (r = 방향 반대, q = 그만)\n'
               f'   원하는 곳에서 {"손바닥을 그리퍼 바로 앞에 대고 " if want_hand else ""}Enter')
         self.kb.clear()
         t = self.now()
@@ -234,8 +234,6 @@ class Jogger:
             if c in ('w', 'x'):
                 self.mode = 1 if c == 'w' else -1
                 self.t_key = self.now()
-            elif c == 's':
-                self.mode = 0
             if self.mode and self.now() - self.t_key > HOLD_SEC:   # 키를 뗌
                 self.mode = 0
             elif c == 'r':
@@ -284,7 +282,12 @@ def main():
     node = Calib()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
-    th = threading.Thread(target=ex.spin, daemon=True)
+    def spin():
+        try:
+            ex.spin()
+        except Exception:                              # 끝낼 때(Ctrl+C) ROS 가 먼저 닫혀도 조용히
+            pass
+    th = threading.Thread(target=spin, daemon=True)
     th.start()
     kb = Keys()
     ask = kb.line
@@ -327,13 +330,14 @@ def main():
         moved = True
         give_q = {m: d['give'][0]['q'][m] for m in ARM}
         ref = [w / 2, h / 2]
+        disp = ho.OneEuro()
 
         def hand_now():
             if node.msg and time.time() - node.t < 0.3:
                 hd = ho.offered_hand(node.msg, tuple(ref))
                 if hd:
                     ref[:] = [hd['u'], hd['v']]
-                    return hd['v']
+                    return disp(time.time(), hd['v'])        # 화면 표시도 실행 때와 같은 필터로
             return None
 
         def measure(jg):                               # 1.5초 손바닥 재기 (그동안 팔은 그 자리 유지)
@@ -401,7 +405,6 @@ def main():
         send('stop')
         print('\n멈춤: 팔은 그 자리에서 힘 유지 → "핑키야, 제자리로 가"')
     except SystemExit as e:
-        print(e)
         if moved:                                      # 건넴 자세 쪽에 나가 있으면 찍어 둔 길로 home
             print('home 으로 돌아갑니다')
             try:

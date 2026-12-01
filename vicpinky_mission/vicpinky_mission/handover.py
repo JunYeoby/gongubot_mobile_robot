@@ -17,6 +17,8 @@ import statistics
 CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
 PALM_K = 0.3            # 손바닥 ≈ 손목 + 0.3 × (손목 − 팔꿈치). 손목 키포인트는 손바닥보다 팔 쪽에 있음
+USE_PALM = False        # False: 손목 키포인트 그대로. 손바닥 추정은 팔꿈치 떨림까지 더해져 더 튐(실기 12/1).
+                        #   보정(give_setup)과 실행이 같은 점을 쓰면 손목-손바닥 차이는 보정에 흡수됨
 
 
 def palm(p, side, min_conf=MIN_CONF):
@@ -49,7 +51,7 @@ def offered_hand(msg, ref_uv, min_conf=MIN_CONF):
     for side in ('l', 'r'):
         if p[side + 'w'][2] < min_conf:
             continue
-        u, v = palm(p, side, min_conf)
+        u, v = palm(p, side, min_conf) if USE_PALM else (p[side + 'w'][0], p[side + 'w'][1])
         d = math.hypot(u - ref_uv[0], v - ref_uv[1])
         if best is None or d < best[0]:
             best = (d, u, v)
@@ -59,6 +61,55 @@ def offered_hand(msg, ref_uv, min_conf=MIN_CONF):
     if p['ls'][2] >= min_conf and p['rs'][2] >= min_conf:
         sh_w = abs(p['ls'][0] - p['rs'][0])
     return {'u': best[1], 'v': best[2], 'sh_w': sh_w, 'id': p['id']}
+
+
+class OneEuro:
+    """One Euro 필터 (Casiez 2012, 사람 손·자세 추적에 흔히 씀): 손이 가만있으면 강하게 걸러 떨림을 없애고,
+    빨리 움직이면 덜 걸러 늦지 않게. min_cutoff 낮을수록 가만있을 때 매끄럽고, beta 클수록 움직일 때 빨리 따라감."""
+
+    def __init__(self, min_cutoff=0.5, beta=0.01, d_cutoff=1.0):   # 15fps 손목 ±12px 떨림 → 1/3, 빠른 이동 지연 ≈9px
+        self.mc, self.beta, self.dc = min_cutoff, beta, d_cutoff
+        self.x = self.dx = self.t = None
+
+    @staticmethod
+    def _a(cutoff, dt):
+        r = 2 * math.pi * cutoff * dt
+        return r / (r + 1)
+
+    def reset(self):
+        self.x = self.dx = self.t = None
+
+    def __call__(self, t, x):
+        if self.x is None or t <= self.t:
+            self.x, self.dx, self.t = x, 0.0, t
+            return x
+        dt = t - self.t
+        dx = (x - self.x) / dt
+        self.dx += self._a(self.dc, dt) * (dx - self.dx)
+        cutoff = self.mc + self.beta * abs(self.dx)
+        self.x += self._a(cutoff, dt) * (x - self.x)
+        self.t = t
+        return self.x
+
+
+class JumpGate:
+    """한 프레임만 확 튄 값(다른 사람·잘못 잡은 손목)은 버림. 같은 쪽으로 n 프레임 이어지면 진짜로 봄."""
+
+    def __init__(self, max_jump=60.0, n=3):
+        self.max_jump, self.n, self.last, self.pending = max_jump, n, None, []
+
+    def reset(self):
+        self.last, self.pending = None, []
+
+    def __call__(self, v):
+        if self.last is None or abs(v - self.last) <= self.max_jump:
+            self.last, self.pending = v, []
+            return v
+        self.pending.append(v)
+        if len(self.pending) >= self.n and max(self.pending) - min(self.pending) <= self.max_jump:
+            self.last, self.pending = v, []
+            return v
+        return None
 
 
 class HandFilter:
