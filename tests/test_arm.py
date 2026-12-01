@@ -174,3 +174,20 @@ def test_setup_envelope_allows_height_search_only_with_flag(seq):
     assert not e and p[0][0]['elbow_flex'] == -20.0
     side = dict(P(92.0, -11)['q'])                              # pan 은 setup 이어도 ±3 까지만
     assert A.direct_path({'qs': [{'q': side}], 'setup': True})[0] is None
+
+
+def test_track_moving_lag_is_not_collision(seq, monkeypatch):
+    """움직이는 동안 팔이 목표보다 늦는 것(지연)은 닿음이 아님 — 실기에서 매번 멈추던 문제."""
+    class LaggyArm(FakeArm):
+        def send_action(self, x):                       # 목표의 10%씩만 따라오는 느린 팔 → 움직일 때 차이 커짐
+            self.sent.append(dict(x))
+            for k, v in x.items():
+                self.q[k[:-4]] += (v - self.q[k[:-4]]) * 0.012
+    A = server(P(97.5, -11)['q'], grip=59.0)
+    A.r = LaggyArm(P(97.5, -11)['q'])
+    A.hold_q = P(97.5, -11)['q']
+    A.handle('track_start', {'setup': True})
+    track(A, 2.0, dict(P(97.5, -11)['q'], elbow_flex=-40.0))
+    assert A.state == 'tracking'                        # 멈추지 않고 계속 따라감
+    A.handle('track_stop')
+    A.worker.join(3)

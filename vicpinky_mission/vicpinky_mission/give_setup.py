@@ -152,14 +152,19 @@ JOG_SPEED = 5.0         # w/x 를 누르고 있는 동안 팔꿈치 속도 [단�
 EDGE_V = 8.0            # 최소 자세에서 손이 안 보이면 화면 아래 끝(h − EDGE_V)을 그 높이로
 
 
+HOLD_SEC = 0.7          # w/x 를 꾹 누르고 있다고 보는 시간: 마지막 키 입력 후 이 시간이 지나면 멈춤
+                        # (터미널 키 반복은 처음 ~0.5초 뒤 시작 → 그보다 길게 잡아 처음 누를 때 끊기지 않게)
+
+
 class Jogger:
-    """w = 위로 계속, s = 멈춤, x = 아래로 계속 (팔 서버 따라가기 루프: 속도·가속 제한, 끊기면 감속 정지, 닿으면 멈춤).
-    키를 누를 때마다 방향만 바뀌고, 목표는 매 틱(20Hz) 조금씩 움직여 보냄 → 꾹 눌러도·한 번 눌러도 부드럽게."""
+    """w 를 꾹 누르고 있는 동안 위로, x 를 꾹 누르는 동안 아래로, 손을 떼거나 s 면 멈춤 (손 떼면 서는 안전 방식).
+    목표는 매 틱(20Hz) 조금씩 움직여 팔 서버 따라가기 루프로 보냄 → 속도·가속 제한으로 부드럽게 출발·정지."""
 
     def __init__(self, send, kb, give_q, joint, comp, up_sign, hand=None, now=time.time, sleep=time.sleep):
         self.send, self.kb, self.give, self.joint, self.comp = send, kb, give_q, joint, comp
         self.up, self.hand, self.now, self.sleep = up_sign, hand, now, sleep
-        self.dv, self.mode = 0.0, 0
+        self.dv, self.mode, self.t_key = 0.0, 0, 0.0
+        self.shown = None
 
     def q(self, dv=None):
         return shifted(self.give, self.joint, self.dv if dv is None else dv, self.comp)
@@ -179,6 +184,18 @@ class Jogger:
 
     def hold_send(self):
         self.send('track', q={m: v for m, v in self.q().items()})
+
+    def show(self, hv, note=''):
+        """상태 한 줄: 바뀔 때만, 짧게(터미널 폭 안), 같은 줄을 지우고 다시 씀. 알림은 따로 한 줄."""
+        arrow = {1: '▲위로', -1: '▼아래로', 0: '■멈춤'}[self.mode]
+        hand = '손 없음' if hv is None else f'손 y={hv:.0f}'
+        line = f'   팔꿈치 {self.give[self.joint] + self.dv:6.1f}  {arrow}  {hand}'
+        if note:
+            print('\r\x1b[2K   ' + note, flush=True)
+            self.shown = None
+        if line != self.shown:
+            print('\r\x1b[2K' + line, end='', flush=True)
+            self.shown = line
 
     def tick(self, dt):
         """한 틱: 방향대로 목표 이동 + 보내기 + 상태 확인. 반환: 알림 문자열 또는 ''."""
@@ -208,17 +225,18 @@ class Jogger:
 
     def run(self, label, want_hand, measure):
         """w/s/x 로 움직이다 Enter → (dv, 손 측정 또는 None). measure(): 1.5초 손 재기 (그동안도 목표 유지)."""
-        print(f'   {label}:  w = 위로   s = 멈춤   x = 아래로   (r = 방향 반대, q = 그만)\n'
+        print(f'   [{label}]  w 꾹 = 위로, x 꾹 = 아래로, 떼거나 s = 멈춤  (r = 방향 반대, q = 그만)\n'
               f'   원하는 곳에서 {"손바닥을 그리퍼 바로 앞에 대고 " if want_hand else ""}Enter')
         self.kb.clear()
         t = self.now()
         while True:
             c = self.kb.get(timeout=0.05)
-            if c == 'w':
-                self.mode = 1
-            elif c == 'x':
-                self.mode = -1
+            if c in ('w', 'x'):
+                self.mode = 1 if c == 'w' else -1
+                self.t_key = self.now()
             elif c == 's':
+                self.mode = 0
+            if self.mode and self.now() - self.t_key > HOLD_SEC:   # 키를 뗌
                 self.mode = 0
             elif c == 'r':
                 self.up = -self.up
@@ -236,12 +254,8 @@ class Jogger:
             n = self.now()
             note, _ = self.tick(n - t)
             t = n
-            if note:
-                print('\n   ' + note)
             hv = self.hand() if self.hand else None
-            arrow = {1: '▲ 올라가는 중', -1: '▼ 내려가는 중', 0: '■ 멈춤'}[self.mode]
-            print(f'   {self.joint} {self.give[self.joint] + self.dv:6.1f}  {arrow:8s}  '
-                  f'손: {"안 보임" if hv is None else f"보임 y={hv:.0f}"}      ', end='\r', flush=True)
+            self.show(hv, note)
 
 
 SETUP_REACH_DV = 58.0   # give 자세에서 팔꿈치를 최대 이만큼 (팔 서버 SETUP_REACH 60 보다 조금 안쪽)

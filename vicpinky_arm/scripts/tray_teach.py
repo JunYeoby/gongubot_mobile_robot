@@ -239,8 +239,8 @@ def safe_end(r, d=None, grip=None):
     except Exception:
         pass
     print('팔이 home 이 아니라서 힘을 유지합니다 (그냥 빼면 떨어져 부딪힘).\n'
-          '  home 으로: (공구를 쥐고 있으면 손으로 먼저 빼고) python tray_teach.py go pick_driver 1  → home 도착 후 off\n'
-          '  손으로 받치고 힘 빼기: python tray_teach.py off')
+          '  robot 을 다시 켜고 "핑키야, 제자리로 가" (찍어 둔 길로 home)\n'
+          '  또는 손으로 받치고 힘 빼기: python tray_teach.py off')
 
 
 def now(r):

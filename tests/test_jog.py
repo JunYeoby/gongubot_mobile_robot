@@ -17,6 +17,8 @@ class KB:
     def __init__(self, clock, events): self.c, self.ev = clock, list(events)
     def clear(self): pass
     def get(self, timeout=None):
+        if self.ev and self.c.t >= self.ev[0][0]:              # 쌓인 키는 기다리지 않고 바로 (실제 Keys 와 같게)
+            return self.ev.pop(0)[1]
         self.c.t += timeout or 0
         if self.ev and self.c.t >= self.ev[0][0]:
             return self.ev.pop(0)[1]
@@ -53,10 +55,19 @@ def jog(events, srv, label='최대', want_hand=True, hand_v=300):
     return jg, jg.run(label, want_hand, lambda j: {'u': 330, 'v': hand_v, 'sh_w': 200, 'n': 20} if hand_v else None)
 
 
+def held(key, t0, t1, first_delay=0.5, rate=0.033):
+    """꾹 누름: 처음 한 번, first_delay 뒤부터 rate 간격으로 반복 (터미널 키 반복과 같게)."""
+    ev, t = [(t0, key)], t0 + first_delay
+    while t < t1:
+        ev.append((round(t, 3), key))
+        t += rate
+    return ev
+
+
 def test_hold_w_moves_up_smoothly_then_stop_and_save():
     srv = Server()
-    jg, (dv, m) = jog([(0.1, 'w'), (1.1, 's'), (1.5, '\n')], srv)
-    assert -5.5 <= dv <= -4.5                                   # 1초 × 5 단위/s, 위 = 팔꿈치 값 감소
+    jg, (dv, m) = jog(held('w', 0.1, 2.1) + [(3.5, '\n')], srv)
+    assert -14.0 <= dv <= -10.0                                 # 꾹 누른 2초(+뗀 뒤 HOLD_SEC) × 5 단위/s, 위 = 감소
     steps = [b - a for a, b in zip(srv.sent, srv.sent[1:])]
     assert max(abs(x) for x in steps) <= gs.JOG_SPEED * 0.06    # 한 틱(0.05s)에 조금씩 = 부드럽게
     assert m['v'] == 300
@@ -64,14 +75,14 @@ def test_hold_w_moves_up_smoothly_then_stop_and_save():
 
 def test_x_moves_down_and_min_without_hand_ok():
     srv = Server()
-    jg, (dv, m) = jog([(0.1, 'x'), (2.1, 's'), (2.2, '\n')], srv, want_hand=False, hand_v=None)
-    assert 9 <= dv <= 11 and m is None
+    jg, (dv, m) = jog(held('x', 0.1, 1.0) + [(1.05, 's'), (1.2, '\n')], srv, want_hand=False, hand_v=None)
+    assert 4 <= dv <= 5.5 and m is None                         # s 를 누르면 바로 멈춤
     assert gs.end_points(300, None, 480) == (300, 480 - gs.EDGE_V)
 
 
 def test_contact_stops_and_resyncs():
     srv = Server(block_after=-22.4 + 3)                         # 아래로 3 넘게 가면 닿음
-    jg, (dv, m) = jog([(0.1, 'x'), (3.0, '\n')], srv, want_hand=False, hand_v=None)
+    jg, (dv, m) = jog(held('x', 0.1, 2.5) + [(3.0, '\n')], srv, want_hand=False, hand_v=None)
     assert srv.starts >= 2                                      # 멈춘 뒤 실제 자세에서 다시 시작
     assert abs(dv - 3) < 1e-6                                   # 닿은 곳(실제 자세)에 맞춰짐
 
@@ -80,3 +91,9 @@ def test_need_hand_at_max():
     srv = Server()
     with pytest.raises(SystemExit):                             # 손이 안 잡히면 저장 안 하고 계속 기다림
         jog([(0.1, '\n')], srv, hand_v=None)
+
+
+def test_single_press_moves_briefly_then_stops_by_itself():
+    srv = Server()
+    jg, (dv, m) = jog([(0.1, 'w'), (3.0, '\n')], srv)
+    assert -gs.JOG_SPEED * (gs.HOLD_SEC + 0.1) <= dv < 0         # 한 번 누르면 HOLD_SEC 만큼만 가고 섬 (떼면 멈춤)

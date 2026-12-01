@@ -58,6 +58,7 @@ TRACK_STALE = 0.5     # 목표가 이 시간[s] 넘게 안 오면 그 자리에 
 TRACK_ERR = 10.0      # 보낸 자세와 실제 자세 차이가 이 값[단위]을 0.3초 넘게 넘으면 멈춤 (절대 상한)
 TRACK_JUMP = 3.5      # 늘 있는 처짐(느린 평균) 대비 차이가 이만큼 갑자기 커져 0.3초 이어지면 멈춤 (닿음)
 TRACK_ERR_TAU = 1.5   # 처짐 평균이 따라가는 시간[s]
+TRACK_LAG_SEC = 1.2   # 움직일 때 실제 팔이 목표보다 늦는 정도 [s]: 기준 += 속도 × 이 값 (5 단위/s → +6)
 
 
 def load_path(name, reverse=False, holding=False):
@@ -358,7 +359,9 @@ class Arm:
                 self.track_info = {'err': round(err, 2), 'jump': round(jump, 2), 'speed': round(moving, 2),
                                    'sp': {m: round(v, 2) for m, v in sp.items()},
                                    'settled': moving < 0.3 and max(abs(tgt[m] - sp[m]) for m in tt.ARM) < 0.8}
-                if jump > self.track_jump or err > TRACK_ERR:
+                # 움직이는 동안은 '따라오는 지연'(속도 × 지연시간)만큼 차이가 원래 생김 → 그만큼 기준을 늘림
+                spd = max(abs(v) for v in vel.values())
+                if jump > self.track_jump + TRACK_LAG_SEC * spd or err > TRACK_ERR + TRACK_LAG_SEC * spd:
                     err_since = err_since or time.time()
                     if time.time() - err_since > 0.3:
                         why = f'따라가다 멈춤: 자세 차이 {err:.1f}, 갑자기 {jump:.1f} (부딪힘?)'
