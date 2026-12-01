@@ -2,6 +2,7 @@
 <launch>
   <arg name="video_device" default="/dev/video0"/>
   <arg name="hfov_deg" default="70.0"/>
+  <arg name="rotate180" default="false"/>
   <arg name="threshold" default="0.3"/>
   <!-- 0 = 항상 대상 고르기 (책상 테스트). 실제 운용은 예: 8.0 -->
   <arg name="select_window" default="0.0"/>
@@ -25,5 +26,6 @@
     <param name="threshold" value="$(var threshold)"/>
     <param name="select_window" value="$(var select_window)"/>
     <param name="model" value="$(var model)"/>
+    <param name="rotate180" value="$(var rotate180)"/>
   </node>
 </launch>

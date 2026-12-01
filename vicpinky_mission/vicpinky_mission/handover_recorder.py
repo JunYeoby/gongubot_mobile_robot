@@ -109,6 +109,7 @@ class Recorder(Node):
         self.create_subscription(String, '/handover/debug', self.on_dbg, 10)
         self.create_subscription(String, '/arm/state', self.on_arm, 10)
         self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.rotate180 = self.declare_parameter('rotate180', False).value   # 인식 노드와 같은 방향으로 (그림 좌표가 맞게)
         self.get_logger().info(f'handover_recorder 대기 중 → {LOG_ROOT}')
 
     def on_wrists(self, m):
@@ -171,6 +172,8 @@ class Recorder(Node):
             img = image_to_bgr(m)
         except ValueError:
             return
+        if self.rotate180:
+            img = cv2.rotate(img, cv2.ROTATE_180)
         t = time.time()
         dbg = self.dbg if self.dbg and t - self.d_t < 1.0 else None
         if self.vw is None:

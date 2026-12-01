@@ -25,7 +25,10 @@
   <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
   <arg name="hand_give" default="false"/>
   <arg name="dry_run" default="true"/>
-  <arg name="video_device" default="/dev/video0"/>
+  <!-- 카메라: 로봇 몸 아래 Lenovo FHD Webcam (거꾸로 달림 → 180° 돌림). 예전 노트북 카메라: video_device:=/dev/video0 camera_rotate180:=false
+       번호(/dev/videoN)는 USB 꽂는 순서로 바뀔 수 있어 이름 경로(/dev/v4l/by-id/...)를 쓴다 -->
+  <arg name="video_device" default="/dev/video2"/>
+  <arg name="camera_rotate180" default="true"/>
   <arg name="camera_x" default="-0.25"/>
 
   <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
@@ -59,7 +62,9 @@
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
   <arg name="record" default="true"/>
   <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="screen"
-        if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')"/>
+        if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')">
+    <param name="rotate180" value="$(var camera_rotate180)"/>
+  </node>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
   <node pkg="vicpinky_safety" exec="cmd_vel_mux" name="cmd_vel_mux" output="screen"/>
@@ -68,6 +73,7 @@
   <group if="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')">
     <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
+      <arg name="rotate180" value="$(var camera_rotate180)"/>
       <arg name="model" value="yolo11n-pose.pt"/>
       <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
       <arg name="select_window" value="8.0"/>

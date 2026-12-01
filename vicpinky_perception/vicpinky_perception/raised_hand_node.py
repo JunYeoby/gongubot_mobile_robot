@@ -59,6 +59,7 @@ class RaisedHandNode(Node):
         self.threshold = p('threshold', 0.3).value
         self.hfov = p('hfov_deg', 70.0).value
         self.device = p('device', '0').value
+        self.rotate180 = p('rotate180', False).value   # 카메라를 거꾸로 달았으면 (로봇 몸 아래 Lenovo 카메라)
         self.select_window = p('select_window', 0.0).value
         debug_rate = p('debug_rate', 5.0).value
         model = p('model', 'yolo11n-pose.pt').value
@@ -104,6 +105,8 @@ class RaisedHandNode(Node):
         except ValueError as e:
             self.get_logger().error(str(e), throttle_duration_sec=5.0)
             return
+        if self.rotate180:
+            frame = cv2.rotate(frame, cv2.ROTATE_180)
         now = time.time()
         h_img, w_img = frame.shape[:2]
 
