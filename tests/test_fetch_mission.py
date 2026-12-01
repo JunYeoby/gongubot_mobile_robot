@@ -25,7 +25,7 @@ class IO:
 
     def arm_run(self, seq, after, reverse=False, **k):
         self.after = after
-        self.runs.append((seq + ('-rev' if reverse else ''), k.get('start'), k.get('grip')))
+        self.runs.append((seq + ('-rev' if reverse else ''), k.get('start'), 'open_here' if k.get('open_here') else k.get('grip')))
         return True, ''
 
     def arm_wait(self):
@@ -110,14 +110,14 @@ def test_empty_grip_retries_once_then_fails():
 
 def test_hand_tracking_follows_then_releases_in_place():
     def hand(t):
-        if 2.0 < t < 2.8:
+        if 3.0 < t < 3.8:
             return None                                   # 놓침 → 그동안 목표 안 보냄
-        return (320, 300 if t < 3 else 340)               # 손이 내려감
+        return (320, 300 if t < 4 else 340)               # 손이 내려감
     io = IO('pull', hand=hand)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert io.sent and io.sent[0] < io.sent[-1]           # 손이 내려가면 lift 목표도 바뀜 (낮은 쪽 = 5)
-    # 놓기: 그 자리에서 열고(qs, open) → release 2번부터
-    assert io.runs[-2] == ('', None, 'open') and io.runs[-1] == ('release', 2, None)
+    # 놓기: 팔은 그대로 그리퍼만 열고(open_here) → release 2번부터
+    assert io.runs[-2] == ('', None, 'open_here') and io.runs[-1] == ('release', 2, None)
 
 
 def test_hand_not_seen_falls_back_to_fixed_give():
@@ -170,3 +170,21 @@ def test_handover_zone_small_grab_motion_does_not_retrack():
         return io.waits
     assert run(30) == 1        # 잡는 동작 → 계속 서서 당김 대기
     assert run(80) == 2        # 사람이 크게 옮겨 감 → 다시 따라간 뒤 당김
+
+
+def test_release_refused_goes_to_stopped_not_failed():
+    """그 자리 열기가 거절되면 공구를 든 채 FAILED 로 끝나지 않고 STOPPED (됐어 → 제자리에 넣기). 2026-12-01 실기."""
+    class IO4(IO):
+        def arm_run(self, seq, after, reverse=False, **k):
+            if k.get('open_here'):
+                return False, '거절'
+            return super().arm_run(seq, after, reverse, **k)
+    io = IO4('pull', hand=lambda t: (320, 300))
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'STOPPED'
+
+
+def test_finds_hand_at_low_fps_and_waits_for_late_reach():
+    """카메라가 초당 3장이어도 손을 찾는다. 첫 안내 때 안 내밀고 나중에 내밀어도 찾는다."""
+    io = IO('pull', hand=lambda t: (320, 300) if (t > 6.0 and int(t * 20) % 7 == 0) else None)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert any('그리퍼 쪽으로' in s for s in io.said) and 'give' not in seqs(io)

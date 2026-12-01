@@ -136,15 +136,16 @@ class JumpGate:
 
 
 class HandFilter:
-    """최근 window 초 손 위치. 충분히 모이고 흔들림(중앙값 절대편차)이 tol px 안이면 안정."""
+    """최근 window 초 손 위치. 그 시간을 거의 다 덮을 만큼(80%) 모이고, 흔들림(중앙값 절대편차)이 tol px 안이면 안정.
+    개수가 아니라 '시간'으로 본다: 카메라가 초당 3장으로 떨어져도 판단이 된다 (2026-12-01: 5장/0.6초 조건이 저fps 에서 영영 안 됨)."""
 
-    def __init__(self, window=0.6, tol=20.0, min_n=5):
+    def __init__(self, window=0.6, tol=20.0, min_n=3):
         self.window, self.tol, self.min_n = window, tol, min_n
         self.buf = []
 
     def add(self, t, u, v):
         self.buf.append((t, u, v))
-        self.buf = [b for b in self.buf if t - b[0] <= self.window]
+        self.buf = [b for b in self.buf if t - b[0] <= self.window + 0.25]   # 조금 넉넉히 (저fps 에서 덮는 시간 판단용)
 
     def clear(self):
         self.buf = []
@@ -156,7 +157,7 @@ class HandFilter:
 
     def stable(self):
         """안정이면 (u, v) 중앙값, 아니면 None."""
-        if len(self.buf) < self.min_n:
+        if len(self.buf) < self.min_n or self.buf[-1][0] - self.buf[0][0] < 0.8 * self.window:
             return None
         mu, mv = self.median()
         mad = max(statistics.median(abs(b[1] - mu) for b in self.buf),

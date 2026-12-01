@@ -24,10 +24,18 @@ def test_offered_hand_ignores_low_confidence():
 
 
 def test_filter_stable_only_when_still():
-    f = ho.HandFilter(window=0.6, tol=20, min_n=5)
-    for i in range(8):
+    f = ho.HandFilter(window=0.6, tol=20)
+    for i in range(14):
         f.add(i * 0.05, 320 + i % 3, 250)
     assert f.stable() is not None
+    f.clear()
+    for i in range(3):                                  # 초당 3장: 0.33초 간격 3장 = 0.67초 덮음 → 판단 됨
+        f.add(i * 0.33, 320, 250)
+    assert f.stable() is not None
+    f.clear()
+    for i in range(8):                                  # 0.35초만 덮으면 아직 모름
+        f.add(i * 0.05, 320, 250)
+    assert f.stable() is None
     f.clear()
     for i in range(8):
         f.add(i * 0.05, 320 + (i % 2) * 80, 250)

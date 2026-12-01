@@ -149,9 +149,13 @@ class FetchMission:
             return self.fail()
 
         self.state('RELEASE')
-        if self.hand_target is not None:              # 손에 맞춘 자세: 그 자리에서 스르르 열고 → release 2번부터 (물러나기 → home)
-            ok = (self.arm('', after='holding', qs=[{'q': self.hand_target, 'slow': True}], grip='open')
-                  and self.arm('release', after='idle', start=2))
+        if self.hand_target is not None:              # 손에 맞춘 자세: 그 자리에서 그리퍼만 스르르 열고 → release 2번부터 (물러나기 → home)
+            # 팔 관절은 움직이지 않는다: 잰 자세(처짐·당김이 섞임)를 다시 보내면 범위 밖이라 거절될 수 있음 (2026-12-01 실기)
+            if not self.arm('', after='holding', open_here=True):
+                io.say('놓지 못했어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
+                self.state('STOPPED')
+                return 'STOPPED'
+            ok = self.arm('release', after='idle', start=2)
         else:
             ok = self.arm('release', after='idle')
         if not ok:
@@ -244,6 +248,9 @@ class FetchMission:
         io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
         io.sleep(hc.get('react_sec', 1.5))           # 말이 끝나고 사람이 손을 내밀 시간 (바로 보면 내리고 있던 손을 잡음)
         h = self.look(ref, hc['look_sec'])
+        if h is None:                                 # 아직 안 내밀었으면 한 번 더 안내하고 기다림
+            io.say('그리퍼 쪽으로 손을 내밀어 주세요.')
+            h = self.look(ref, hc['look_sec'])
         if h is None:
             io.log('손을 못 찾음 → 고정 자세')
             return False
@@ -293,7 +300,7 @@ class FetchMission:
             v_hold = self.track_phase(self.pairs, self.ref, t_end)
             if io.now() >= t_end:
                 return 'timeout'
-            mover = ho.HandFilter(window=self.hand.get('resume_sec', 1.0), tol=self.hand['freeze_tol'], min_n=5)
+            mover = ho.HandFilter(window=self.hand.get('resume_sec', 1.0), tol=self.hand['freeze_tol'])
             far = self.hand.get('resume_px', 60.0)
 
             def left():                                # 손이 다른 높이로 옮겨 가서 멈췄나
@@ -306,8 +313,7 @@ class FetchMission:
                     return False
                 mover.add(io.now(), h['u'], h['v'])
                 st = mover.stable()
-                return bool(st and abs(st[1] - v_hold) > far
-                            and io.now() - mover.buf[0][0] >= self.hand.get('resume_sec', 1.0) * 0.8)
+                return bool(st and abs(st[1] - v_hold) > far)
             got = io.wait_take(max(0.5, t_end - io.now()), leave=left)
             if got != 'resume':
                 return got
@@ -327,7 +333,7 @@ class FetchMission:
         f_v, sent_v = None, None
         euro, gate = ho.OneEuro(hc.get('euro_min_cutoff', 0.5), hc.get('euro_beta', 0.01)), ho.JumpGate()
         lost_t = None
-        still = ho.HandFilter(window=hc['freeze_sec'], tol=hc['freeze_tol'], min_n=5)
+        still = ho.HandFilter(window=hc['freeze_sec'], tol=hc['freeze_tol'])
         t0 = io.now()
         t_stop = min(t0 + hc['track_sec'], t_end) if t_end else t0 + hc['track_sec']
         why = '시간 다 됨'

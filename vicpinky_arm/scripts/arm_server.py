@@ -545,7 +545,11 @@ class Arm:
             elif cmd == 'run':
                 if self.state not in ('idle', 'holding', 'stopped', 'error'):
                     return False, f'지금({self.state})은 경로를 실행할 수 없음'
-                if req.get('qs'):                   # 손 따라 건네기: 계산한 자세를 직접 (찍어 둔 범위 안에서만)
+                if req.get('open_here'):            # 그 자리에서 그리퍼만 스르르 열기 (팔은 마지막으로 보낸 자세 그대로)
+                    if self.state != 'holding' or self.hold_q is None:
+                        return False, f'지금({self.state})은 그 자리에서 열 수 없음'
+                    path = [(dict(self.hold_q, gripper=tt.GRIP_OPEN), True)]
+                elif req.get('qs'):                 # 손 따라 건네기: 계산한 자세를 직접 (찍어 둔 범위 안에서만)
                     path, err = self.direct_path(req)
                     if err:
                         return False, err
