@@ -40,6 +40,14 @@ EDGE_V = 8.0            # 아래 끝에서 손이 안 보이면 화면 아래 �
 
 
 # ---------- 키보드 (한 글자씩) ----------
+# 한글 입력 상태(한/영)여도 같은 자리 키로 동작: w=ㅈ x=ㅌ r=ㄱ q=ㅂ (2026-12-01: 한글 상태라 w/x 가 안 먹었음)
+KO_KEYS = {'ㅈ': 'w', 'ㅉ': 'w', 'ㅌ': 'x', 'ㄱ': 'r', 'ㄲ': 'r', 'ㅂ': 'q', 'ㅃ': 'q'}
+
+
+def normalize_key(c):
+    return KO_KEYS.get(c, c.lower() if c in 'WXRQ' else c)
+
+
 class Keys:
     def __init__(self):
         import queue
@@ -54,11 +62,21 @@ class Keys:
         threading.Thread(target=self._read, daemon=True).start()
 
     def _read(self):
+        import codecs
+        dec = codecs.getincrementaldecoder('utf-8')(errors='ignore')   # 한글(3바이트)도 한 글자로
         while True:
-            c = os.read(self.fd, 1).decode(errors='ignore') if self.fd is not None else sys.stdin.read(1)
-            if not c:
-                return
-            self.q.put('\n' if c == '\r' else c)
+            if self.fd is not None:
+                b = os.read(self.fd, 1)
+                if not b:
+                    return
+                c = dec.decode(b)
+                if not c:
+                    continue
+            else:
+                c = sys.stdin.read(1)
+                if not c:
+                    return
+            self.q.put('\n' if c == '\r' else normalize_key(c))
 
     def get(self):
         import queue

@@ -39,3 +39,7 @@ def test_save_result_rejects(top, bot, why):
 def test_status_line_short():
     assert len(gs.status_line(-28.44, -1, -1, 312.2)) < 40
     assert '-' in gs.status_line(float('nan'), 0, -1, None)
+
+
+def test_korean_input_mode_keys_work():
+    assert [gs.normalize_key(c) for c in 'ㅈㅌㄱㅂWx\n'] == ['w', 'x', 'r', 'q', 'w', 'x', '\n']
