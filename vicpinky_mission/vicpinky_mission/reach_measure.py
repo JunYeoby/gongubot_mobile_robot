@@ -3,9 +3,10 @@
   ros2 run vicpinky_mission reach_measure                 # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
   ros2 run vicpinky_mission reach_measure 0.7 0.9 1.1     # 잴 거리 바꾸기 [m]
 
-준비: 바닥에 로봇 앞 끝(카메라 아래)에서 0.6 / 0.8 / 1.0 / 1.2 / 1.5 m 를 테이프로 표시.
-순서 (거리마다)
-  1) Enter → 5초 안에 그 표시에 발끝을 맞추고 섬 (스피커가 안내)
+거리를 미리 잴 필요 없음: 그리퍼에 손이 겨우 닿는 곳에서 시작해 한 번에 반 걸음씩 뒤로 물러나며 잰다.
+(미터 값은 정한 자리 하나만 나중에 재면 됨. 어깨 폭 px 가 거리 대신 기록됨)
+순서 (자리마다)
+  1) Enter → 5초 안에 그 자리에 섬 (스피커가 안내)
   2) "지금"이라고 하면 받을 손을 그리퍼 쪽으로 뻗고 3초 가만히 (반대 손은 내림)
   3) 돌아와서 "그리퍼에 손이 닿았나요?" y/n
 팔은 처음에 건넴 자세로 한 번 가고, 끝나면 찍어 둔 길로 home. 측정 중엔 팔이 움직이지 않는다.
@@ -23,7 +24,6 @@ import time
 from . import handover as ho
 
 KP = ('ls', 'rs', 'le', 're', 'lw', 'rw')
-DEFAULT_D = [0.6, 0.8, 1.0, 1.2, 1.5]
 MEASURE_SEC = 3.0
 COUNTDOWN = 5
 
@@ -69,7 +69,8 @@ def main():
     from std_msgs.msg import String
     from vicpinky_arm.arm_client import send
 
-    dists = [float(a) for a in sys.argv[1:]] or DEFAULT_D
+    dists = [float(a) for a in sys.argv[1:]] or list(range(1, 9))     # 거리 [m] 또는 자리 번호
+    named = bool(sys.argv[1:])
     stamp = time.strftime('%Y%m%d-%H%M%S')
     out_dir = os.path.expanduser(f'~/handover_logs/dmeasure-{stamp}')
     os.makedirs(out_dir, exist_ok=True)
@@ -132,12 +133,14 @@ def main():
         node.rec.publish(String(data=f'start dmeasure-{stamp}'))
 
         for D in dists:
-            a = input(f'\n[{D:.1f} m] Enter = 측정 시작 (5초 뒤), s = 건너뛰기, q = 그만: ').strip().lower()
+            where = (f'{D:.1f} m 표시' if named else
+                     ('그리퍼에 손이 겨우 닿는 곳' if D == 1 else f'{D}번 자리 (앞 자리에서 반 걸음 뒤)'))
+            a = input(f'\n[{where}] Enter = 측정 시작 (5초 뒤), q = 끝내기: ').strip().lower()
             if a == 'q':
                 break
             if a == 's':
                 continue
-            node.say(f'{D:.1f} 미터 자리로 가 주세요')
+            node.say(f'{D:.1f} 미터 자리로 가 주세요' if named else f'{D}번 자리로 가 주세요')
             time.sleep(COUNTDOWN)
             node.say('지금 손을 그리퍼 쪽으로 뻗고 가만히')
             frames, last_t = [], 0.0
@@ -155,7 +158,7 @@ def main():
             results.append(res)
             print(f'  → 내민 팔 보임 {res["arm_visible"]:.0%}, 손목 y {res["wrist_v"]}, 흔들림 {res["wrist_jitter"]}px, '
                   f'어깨폭 {res["sh_w"]}px, 내민 정도 {res["reach"]}, 닿음 {"예" if res["touch"] else "아니오"}')
-            with open(os.path.join(out_dir, 'frames-%.1f.json' % D), 'w') as f:
+            with open(os.path.join(out_dir, f'frames-{D}.json'), 'w') as f:
                 json.dump(frames, f)
 
         if results:
@@ -165,12 +168,12 @@ def main():
                 cw = csv.DictWriter(f, fieldnames=keys)
                 cw.writeheader()
                 cw.writerows(results)
-            print('\n거리  닿음  팔보임  손목y  흔들림  어깨폭  판단')
+            print('\n자리  닿음  팔보임  손목y  흔들림  어깨폭(클수록 가까움)  판단')
             for r in results:
                 ok = good(r) and r['touch']
-                print(f'{r["D"]:.1f}m  {"예" if r["touch"] else "아니오":<3} {r["arm_visible"]:>5.0%}  '
+                print(f'{r["D"]:>4}  {"예" if r["touch"] else "아니오":<3} {r["arm_visible"]:>5.0%}  '
                       f'{str(r["wrist_v"]):>5}  {str(r["wrist_jitter"]):>5}  {str(r["sh_w"]):>5}  {"◎ 후보" if ok else ""}')
-            sw = input('\n(선택) 어깨 폭 실제 길이 cm (화각 계산용, 모르면 Enter): ').strip()
+            sw = input('\n(선택) 어깨 폭 실제 길이 cm (화각 계산용, 모르면 Enter): ').strip() if named else ''
             if sw:
                 est = [hfov_from(r['sh_w'], r['D'], float(sw) / 100, w) for r in results if r['sh_w']]
                 if est:
