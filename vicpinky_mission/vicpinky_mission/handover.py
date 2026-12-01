@@ -4,7 +4,7 @@
   좌우: 바퀴로 제자리 회전 → 손이 화면에서 그리퍼 열(u_ref)에 오게
   높이: 팔. give_setup 으로 정한 위·아래 두 자세를 손목 높이(v)에 맞게 직선으로 섞음. pan 은 그대로
   거리: 어깨 폭(픽셀)을 보정 때와 비교 → 많이 다르면 "가까이/뒤로"
-  손: 한 번 고른 손(왼/오른)만 끝까지 따라감
+  손: 팔 자세로 '내민 손'을 고르고(reach_score), 고른 손(왼/오른)만 끝까지 따라감
 
 보정 파일 ~/give_grid.json (give_setup 이 만듦)
   {"u_ref": 위 끝에서 손목 가로 위치(몸 돌리기 기준), "sh_w": 그때 어깨 폭,
@@ -17,6 +17,10 @@ import statistics
 
 CALIB_FILE = os.path.expanduser('~/give_grid.json')
 MIN_CONF = 0.5
+REACH_MIN = -0.2     # 이보다 높아야 '내민 손' (내린 손 ≈ -0.5 ~ -1, 내민 손 ≈ 0 ~ +0.6, 2026-12-01 녹화 4회)
+REACH_MARGIN = 0.3   # 두 손 다 내밀었으면 이만큼 더 높은 손으로
+
+
 def load_calib(path=CALIB_FILE):
     """give_setup 이 저장한 ~/give_grid.json (없거나 깨졌으면 None)."""
     try:
@@ -29,15 +33,43 @@ def load_calib(path=CALIB_FILE):
     return None
 
 
+def biggest(msg):
+    people = (msg or {}).get('people') or []
+    return max(people, key=lambda x: (x['box'][2] - x['box'][0]) * (x['box'][3] - x['box'][1])) if people else None
+
+
+def reach_score(p, side, min_conf=MIN_CONF):
+    """그 손이 '내민 손'인 정도. 어깨·팔꿈치·손목 중 하나라도 신뢰도가 낮으면 None.
+    = 손목이 팔꿈치보다 얼마나 위에 있나(위팔 길이로 나눔: 거리와 무관) + 아래팔이 카메라(로봇) 쪽을 향해 짧아 보이는 정도.
+    내린 손: 손목이 팔꿈치 바로 아래 → 약 -1. 로봇 쪽으로 내민 손: 손목 ≈ 팔꿈치 높이 이상, 아래팔이 짧게 보임 → 0 이상."""
+    sh, el, wr = p.get(side + 's'), p.get(side + 'e'), p.get(side + 'w')
+    if not (sh and el and wr) or min(sh[2], el[2], wr[2]) < min_conf:
+        return None
+    upper = math.hypot(el[0] - sh[0], el[1] - sh[1]) or 1.0
+    lift = (el[1] - wr[1]) / upper
+    fore = math.hypot(wr[0] - el[0], wr[1] - el[1]) / upper
+    return lift + 0.5 * (1 - min(1.0, fore))
+
+
+def reaching_side(p, min_conf=MIN_CONF):
+    """두 손 중 내민 손 'l'/'r' (확실할 때만), 아니면 None."""
+    sc = {sd: reach_score(p, sd, min_conf) for sd in ('l', 'r')}
+    ok = {sd: v for sd, v in sc.items() if v is not None and v > REACH_MIN}
+    if not ok:
+        return None
+    best = max(ok, key=ok.get)
+    other = sc['r' if best == 'l' else 'l']
+    return best if other is None or ok[best] - other >= REACH_MARGIN else None
+
+
 def offered_hand(msg, ref_uv, min_conf=MIN_CONF, side=None):
     """/person/wrists 한 프레임 → 건네받으려는 손 {'u','v','sh_w','id','side'} 또는 None.
-    가장 가까운 사람 = 박스가 가장 큰 사람. 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽.
+    가장 가까운 사람 = 박스가 가장 큰 사람. side 가 없으면 그 사람의 손목 중 그리퍼(ref_uv)에 더 가까운 쪽 (고르기는 reaching_side).
     side('l'/'r')를 주면 그 손만 (한 번 고른 손을 끝까지: 왼손·오른손을 오가며 y 가 튀지 않게).
     손목 키포인트를 그대로 쓴다 (보정과 실행이 같은 점을 쓰면 손목-손바닥 차이는 보정에 흡수됨)."""
-    people = msg.get('people') or []
-    if not people:
+    p = biggest(msg)
+    if p is None:
         return None
-    p = max(people, key=lambda x: (x['box'][2] - x['box'][0]) * (x['box'][3] - x['box'][1]))
     best = None
     for sd in ((side,) if side else ('l', 'r')):
         if p[sd + 'w'][2] < min_conf:

@@ -28,6 +28,7 @@
   track_sec (8.0)      따라가는 최대 시간 [s]
   freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
   track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
+  resume_px (60) / resume_sec (1.0)  건넴 구역에서 다시 따라가는 조건: 손이 이만큼 다른 높이에서 이 시간 머묾
   euro_min_cutoff (0.5) / euro_beta (0.01)  손 높이 One Euro 필터 (낮출수록 가만있을 때 매끄럽게 / 높일수록 움직일 때 빨리)
 """
 import json
@@ -73,6 +74,7 @@ class MissionNode(Node):
                              'track_sec': p('track_sec', 8.0).value,
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
                              'deadband_px': p('track_deadband_px', 12.0).value,
+                             'resume_px': p('resume_px', 60.0).value, 'resume_sec': p('resume_sec', 1.0).value,
                              'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
         self.wrists, self.wrists_t = None, 0.0
 

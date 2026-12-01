@@ -70,3 +70,26 @@ def test_side_lock_keeps_same_hand():
     assert h['side'] == 'l' and h['u'] == 300
     msg2 = {'people': [person((300, 250, .2), (340, 240, .9))]}
     assert ho.offered_hand(msg2, (345, 240), side='l') is None   # 고른 손이 안 보이면 다른 손으로 안 바꿈
+
+
+def arm_pose(wl, el, wr, er):
+    """어깨는 고정, 팔꿈치·손목만 바꾼 한 사람."""
+    return {'id': 1, 'box': [100, 50, 500, 480], 'ls': [200, 200, .9], 'rs': [400, 200, .9],
+            'le': [*el, .9], 're': [*er, .9], 'lw': [*wl, .9], 'rw': [*wr, .9]}
+
+
+def test_reaching_hand_beats_hanging_hand_near_gripper():
+    # 2026-12-01 녹화: 내린 손(그리퍼 근처, 화면 아래)을 고르던 문제. 내린 손 = 손목이 팔꿈치 바로 아래
+    p = arm_pose(wl=(330, 455), el=(320, 330),          # 왼손: 내림 (그리퍼 바로 옆)
+                 wr=(380, 330), er=(420, 340))          # 오른손: 팔꿈치 높이로 로봇 쪽 내밂
+    assert ho.reach_score(p, 'l') < ho.REACH_MIN < ho.reach_score(p, 'r')
+    assert ho.reaching_side(p) == 'r'
+    assert ho.offered_hand({'people': [p]}, (330, 450))['side'] == 'l'   # 예전 규칙(가까운 손)은 내린 손
+
+
+def test_no_side_when_nobody_reaches_or_low_confidence():
+    p = arm_pose(wl=(330, 455), el=(320, 330), wr=(470, 455), er=(460, 330))
+    assert ho.reaching_side(p) is None                  # 두 손 다 내림 → 기다림
+    p = arm_pose(wl=(330, 455), el=(320, 330), wr=(380, 330), er=(420, 340))
+    p['re'][2] = 0.2                                    # 팔꿈치가 안 보이면 판단 안 함
+    assert ho.reach_score(p, 'r') is None and ho.reaching_side(p) is None

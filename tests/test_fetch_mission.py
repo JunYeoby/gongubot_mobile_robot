@@ -50,6 +50,7 @@ class IO:
         if uv is None:
             return None
         return {'people': [{'id': 1, 'box': [100, 50, 400, 470], 'ls': [150, 150, .9], 'rs': [260, 150, .9],
+                            'le': [uv[0] - 20, uv[1], .9], 're': [260, 260, .9],      # 왼손 내밂, 오른손 안 보임
                             'lw': [uv[0], uv[1], .9], 'rw': [0, 0, .1]}]}
 
     def hand_calib(self): return {'u_ref': 320, 'w': 640, 'points': [{'i': 1, 'v': 150}, {'i': 2, 'v': 250},
@@ -141,3 +142,31 @@ def test_asks_to_come_closer_when_farther_than_setup():
     io = IO2('pull', hand=lambda t: (320, 250))
     FetchMission(io, 'driver', hand=HAND).run()
     assert any('가까이' in s for s in io.said)
+
+
+def test_handover_zone_small_grab_motion_does_not_retrack():
+    """도착한 뒤 손이 공구를 잡으려고 조금(30px) 움직여도 다시 따라가지 않고 당김을 기다린다.
+    크게(80px) 옮겨 가서 1초 머물면 그때 다시 따라간다."""
+    def run(shift):
+        class IO3(IO):
+            def wait_take(self, t, leave=None):
+                self.waits = getattr(self, 'waits', 0) + 1
+                if self.waits > 1:
+                    return 'pull'
+                t_end = self.t + 5
+                while self.t < t_end:                  # 서서 기다리는 5초 동안 leave() 를 실제로 부름
+                    if leave and leave():
+                        return 'resume'
+                    self.t += 0.05
+                return 'pull'
+        t_arr = {}
+
+        def hand(t):
+            if 'at' not in t_arr and getattr(io, 'waits', 0):
+                t_arr['at'] = t
+            return (320, 300 + (shift if 'at' in t_arr and t > t_arr['at'] + 1 else 0))
+        io = IO3('pull', hand=hand)
+        FetchMission(io, 'driver', hand=HAND).run()
+        return io.waits
+    assert run(30) == 1        # 잡는 동작 → 계속 서서 당김 대기
+    assert run(80) == 2        # 사람이 크게 옮겨 감 → 다시 따라간 뒤 당김

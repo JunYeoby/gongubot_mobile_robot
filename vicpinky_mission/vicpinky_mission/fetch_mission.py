@@ -193,7 +193,8 @@ class FetchMission:
     # ---------- 손 따라 건네기 ----------
     def look(self, ref, sec):
         """sec 초 동안 손을 찾아 안정되면 (u, v, sh_w), 아니면 None.
-        아직 손을 안 골랐으면 왼손·오른손을 따로 지켜보다 먼저 0.5초 가만있는 손으로 정하고(self.hand_side),
+        아직 손을 안 골랐으면 팔 자세로 '내민 손'(손목이 팔꿈치 높이 이상, 아래팔이 로봇 쪽)인 쪽만 보고,
+        그 손이 0.5초 가만있으면 정한다(self.hand_side). 내린 손은 그리퍼에 가까워도 고르지 않는다.
         그 뒤로는 이번 건네기 내내 그 손만 본다."""
         filt = {}
         sh = None
@@ -202,7 +203,18 @@ class FetchMission:
             if self.io.cancelled():
                 raise Cancelled()
             msg = self.io.hand_frame()
-            h = ho.offered_hand(msg, ref, side=self.hand_side) if msg else None
+            side = self.hand_side
+            if msg and side is None:
+                p = ho.biggest(msg)
+                side = ho.reaching_side(p) if p else None
+                if side is None:                       # 아직 아무도 손을 안 내밂 → 기다림
+                    filt.clear()
+                    self.io.sleep(0.05)
+                    continue
+                for other in ('l', 'r'):
+                    if other != side:
+                        filt.pop(other, None)
+            h = ho.offered_hand(msg, ref, side=side) if msg else None
             if h:
                 f = filt.setdefault(h['side'], ho.HandFilter())
                 f.add(self.io.now(), h['u'], h['v'])
@@ -211,7 +223,9 @@ class FetchMission:
                 if st:
                     if self.hand_side is None:
                         self.hand_side = h['side']
-                        self.io.log(f'따라갈 손: {"왼손" if h["side"] == "l" else "오른손"} (화면 기준)')
+                        sc = {sd: ho.reach_score(ho.biggest(msg), sd) for sd in ('l', 'r')}
+                        self.io.log(f'따라갈 손: {"왼손" if h["side"] == "l" else "오른손"} (화면 기준), '
+                                    f'내민 정도 왼 {sc["l"]} 오른 {sc["r"]}')
                     return st[0], st[1], sh
             self.io.sleep(0.05)
         return None
@@ -269,8 +283,9 @@ class FetchMission:
         return True
 
     def follow_and_wait(self):
-        """가져갈 때까지: [손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬 → 당김 감지]를 되풀이.
-        서 있는 동안 손이 다른 높이로 옮겨 가면 다시 따라감. 전체 시간은 take_timeout.
+        """가져갈 때까지: 손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬(= 건넴 구역) → 당김만 기다림.
+        한 번 도착하면 손이 공구를 잡으려고 조금 움직여도 다시 따라가지 않는다 (잡는 동작이 당김 감지를 끄지 않게).
+        다시 따라가는 건 손이 크게(resume_px) 다른 높이로 옮겨 가서 resume_sec 동안 거기 있을 때만. 전체 시간은 take_timeout.
         서 있을 때만 당김을 본다 (움직이는 중의 추종 오차를 당김으로 오인하지 않게)."""
         io = self.io
         t_end = io.now() + self.take_timeout
@@ -278,7 +293,8 @@ class FetchMission:
             v_hold = self.track_phase(self.pairs, self.ref, t_end)
             if io.now() >= t_end:
                 return 'timeout'
-            mover = ho.HandFilter(window=0.5, tol=self.hand['freeze_tol'], min_n=5)
+            mover = ho.HandFilter(window=self.hand.get('resume_sec', 1.0), tol=self.hand['freeze_tol'], min_n=5)
+            far = self.hand.get('resume_px', 60.0)
 
             def left():                                # 손이 다른 높이로 옮겨 가서 멈췄나
                 if v_hold is None:
@@ -290,7 +306,8 @@ class FetchMission:
                     return False
                 mover.add(io.now(), h['u'], h['v'])
                 st = mover.stable()
-                return bool(st and abs(st[1] - v_hold) > 2 * self.hand['deadband_px'])
+                return bool(st and abs(st[1] - v_hold) > far
+                            and io.now() - mover.buf[0][0] >= self.hand.get('resume_sec', 1.0) * 0.8)
             got = io.wait_take(max(0.5, t_end - io.now()), leave=left)
             if got != 'resume':
                 return got
