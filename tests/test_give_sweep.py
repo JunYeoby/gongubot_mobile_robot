@@ -58,3 +58,10 @@ def test_body_band_clamps_in_body_units():
 def test_offered_hand_gives_raw_and_banded():
     h = ho.offered_hand({'people': [body(420)]}, (300, 300))
     assert h['v_raw'] == 420 and h['v'] == 350 and h['side'] == 'l'
+
+
+def test_touched_side_ignores_resting_hand():
+    v0 = {'l': 400, 'r': 420}
+    assert gw.touched_side({'l': (300, 402), 'r': None}, v0) is None        # 내려놓은 손이 가만있음 → 아님
+    assert gw.touched_side({'l': (300, 402), 'r': (350, 150)}, v0) == 'r'   # 올라와서 멈춘 손
+    assert gw.touched_side({'l': (300, 120), 'r': None}, {'l': None, 'r': None}) == 'l'   # 안 보이던 손이 나타남

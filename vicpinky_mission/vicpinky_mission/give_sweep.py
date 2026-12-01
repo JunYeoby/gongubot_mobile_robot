@@ -29,11 +29,26 @@ TOUCH_TIMEOUT = 15.0    # 이 안에 손을 안 대면 한 번 더 안내, 그�
 AWAY_PX = 60.0          # 손을 뗐다 = 저장한 y 에서 이만큼 멀어지거나 손이 안 보임
 AWAY_TIMEOUT = 6.0
 MIN_POINTS = 3
+MOVED_PX = 30.0         # 안내 뒤 이만큼 움직여 와서 멈춘 손만 '댄 손' (가만히 늘어뜨린 손을 잘못 재지 않게)
 MIN_SPAN_PX = 60.0
 
 
 def lerp_pose(top, bottom, f):
     return {m: round(top[m] + (bottom[m] - top[m]) * f, 2) for m in ARM}
+
+
+def touched_side(stables, v0, moved_px=MOVED_PX):
+    """손마다 (안정이면 (u, v), 아니면 None), 안내 때 손 y v0 → 그리퍼에 '와서' 멈춘 손 'l'/'r' 또는 None (테스트 가능).
+    2026-12-01: 내려놓은 손(가만있음)을 댄 손으로 잘못 잼 / 1번에서 고른 손과 다른 손을 대면 엉뚱한 손을 잼 → 손을 고정하지 않고 '움직여 온 손'."""
+    best = None
+    for sd, st in stables.items():
+        if st is None:
+            continue
+        if v0.get(sd) is not None and abs(st[1] - v0[sd]) < moved_px:
+            continue
+        if best is None or st[1] < best[1][1]:          # 둘 다면 더 높은 손 (내린 손보다 내민 손)
+            best = (sd, st)
+    return best[0] if best else None
 
 
 def build_result(d, limits, pts, w, h, u_ref, sh_w):
@@ -84,18 +99,11 @@ def main():
             except ValueError:
                 pass
 
-        def hand(self, side):
-            """(가장 큰 사람의) 손목 원시 y. side 가 없으면 내민 손 → 그 손으로 고정."""
+        def hands(self):
+            """가장 큰 사람의 두 손목 {'l': {'u','v_raw','sh_w',...} 또는 None, 'r': ...} (원시 y)."""
             if not self.msg or time.time() - self.t > 0.3:
-                return None
-            p = ho.biggest(self.msg)
-            if p is None:
-                return None
-            sd = side or ho.reaching_side(p)
-            if sd is None:
-                return None
-            h = ho.offered_hand(self.msg, (0, 0), side=sd)
-            return h
+                return {'l': None, 'r': None}
+            return {sd: ho.offered_hand(self.msg, (0, 0), side=sd) for sd in ('l', 'r')}
 
         def say(self, text):
             print('  🔊', text)
@@ -166,7 +174,7 @@ def main():
                 node.say('손을 떼 주세요')
                 t_end = time.time() + AWAY_TIMEOUT
                 while time.time() < t_end:
-                    hd = node.hand(side)
+                    hd = node.hands()[side]
                     if hd is None or abs(hd['v_raw'] - last_v) > AWAY_PX:
                         break
                     time.sleep(0.05)
@@ -177,7 +185,9 @@ def main():
             print(f'\n[{k + 1}/{n_steps}] 팔 높이 {f:.0%} (위 0% → 아래 100%)')
             move_to(lerp_pose(top, bottom, f))
             node.say(f'{k + 1}번. 그리퍼에 손을 대 주세요')
-            still = ho.HandFilter(window=STILL_SEC, tol=STILL_TOL)
+            hs = node.hands()
+            v0 = {sd: (hs[sd]['v_raw'] if hs[sd] else None) for sd in ('l', 'r')}   # 안내 때 손 위치
+            still = {sd: ho.HandFilter(window=STILL_SEC, tol=STILL_TOL) for sd in ('l', 'r')}
             got, asked = None, False
             t_end = time.time() + TOUCH_TIMEOUT
             while got is None:
@@ -186,17 +196,17 @@ def main():
                         break
                     node.say('그리퍼에 손을 대고 잠깐 가만히 있어 주세요')
                     asked, t_end = True, time.time() + TOUCH_TIMEOUT
-                hd = node.hand(side)
-                if hd:
-                    still.add(time.time(), hd['u'], hd['v_raw'])
-                    st = still.stable()
-                    if st:
-                        got = st
-                        side = side or hd['side']
-                        if hd['sh_w']:
-                            shs.append(hd['sh_w'])
-                else:
-                    still.clear()
+                hs = node.hands()
+                for sd in ('l', 'r'):
+                    if hs[sd]:
+                        still[sd].add(time.time(), hs[sd]['u'], hs[sd]['v_raw'])
+                    else:
+                        still[sd].clear()
+                sd = touched_side({k: f.stable() for k, f in still.items()}, v0)
+                if sd:
+                    got, side = still[sd].stable(), sd
+                    if hs[sd] and hs[sd]['sh_w']:
+                        shs.append(hs[sd]['sh_w'])
                 time.sleep(0.03)
             if got is None:
                 print('  손이 안 잡혀서 이 단계는 건너뜀')
@@ -206,8 +216,8 @@ def main():
             us.append(got[0])
             last_v = got[1]
             pts.append((f, got[1]))
-            log('point', f, got)
-            print(f'  손 y = {got[1]:.0f}')
+            log('point', f, got, side)
+            print(f'  손 y = {got[1]:.0f} ({"왼" if side == "l" else "오른"}손, 화면 기준)')
             node.say('좋아요')
 
         node.say('측정 끝. 손을 떼 주세요')
