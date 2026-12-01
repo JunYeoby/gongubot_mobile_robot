@@ -1,0 +1,3 @@
+# 로봇 몸 아래 Lenovo FHD Webcam → 항상 /dev/robot_cam (꽂는 순서·포트와 무관)
+# 설치: sudo cp 99-robot-cam.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
+SUBSYSTEM=="video4linux", ATTRS{idVendor}=="17ef", ATTR{index}=="0", ATTR{name}=="Lenovo FHD Webcam*", SYMLINK+="robot_cam"
