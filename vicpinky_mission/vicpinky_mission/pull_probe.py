@@ -4,8 +4,10 @@
 
 순서 (스피커 안내대로, 키보드는 처음 Enter 한 번)
   팔이 드라이버를 집어 건넴 높이(위·가운데·아래)로 차례로 감. 높이마다
-    "가만히" 2초 (기준) → "잡고 살짝 당겨 주세요" 3초 → "놓아 주세요" 2초
+    "손 대지 말고 기다려 주세요" 4초 (기준, 아무도 안 건드림)
+    → "편하게 두세 번 잡고 당겼다 놓아 주세요" 15초 동안 계속 기록 (시간에 쫓기지 않게: 당긴 순간은 데이터에서 찾음)
   공구를 빼 가지는 말고, 가져가려는 정도로만 당기기. 빠지면 그냥 들고 있으면 됨.
+  Ctrl+C 로 멈춰도 공구는 칸에 넣고 home (팔 명령은 ROS 와 상관없이 보냄).
   끝나면 드라이버를 칸에 넣고 home.
 결과: ~/handover_logs/pull-<시각>/samples.csv (20Hz) + 화면 표: 높이별 '당길 때 변화 ÷ 가만있을 때 흔들림'
 """
@@ -17,7 +19,7 @@ import threading
 import time
 
 ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll']
-PHASES = [('rest', '가만히 있어 주세요', 2.0), ('pull', '잡고 살짝 당겨 주세요', 3.0), ('off', '놓아 주세요', 2.0)]
+PHASES = [('rest', '손 대지 말고 기다려 주세요', 4.0), ('pull', '이제 편하게 두세 번 잡고 당겼다 놓아 주세요', 15.0)]
 
 
 def summarize(rows):
@@ -57,13 +59,21 @@ def main():
 
         def say(self, text):
             print('  🔊', text)
-            self.say_pub.publish(String(data=text))
+            try:
+                self.say_pub.publish(String(data=text))
+            except Exception:                        # Ctrl+C 뒤엔 ROS 가 먼저 꺼짐 → 말은 못 해도 정리는 계속
+                pass
 
     rclpy.init()
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
-    spin_t = threading.Thread(target=lambda: ex.spin(), daemon=True)
+    def spin():
+        try:
+            ex.spin()
+        except Exception:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
+            pass
+    spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
 
     def call(cmd, **kw):
@@ -115,9 +125,8 @@ def main():
             rows = []
             for phase, text, sec in PHASES:
                 node.say(text)
+                time.sleep(1.5)                            # 말이 나오는 시간 (음성이 1~2초 늦음)
                 t_end = time.time() + sec
-                if phase == 'pull':
-                    time.sleep(0.8)                        # 듣고 손 뻗는 시간
                 while time.time() < t_end:
                     s = call('sense')
                     if s.get('q'):
@@ -150,6 +159,7 @@ def main():
         try:
             if picked:                                     # 어디서 끝나든: 건넴 자세 → 칸에 넣기 → home
                 node.say('드라이버를 제자리에 넣을게요')
+                wait_state(('holding', 'idle', 'error', 'offline'), 30)   # 움직이던 중이면 끝날 때까지
                 st = call('status').get('state')
                 if st == 'holding':
                     run('holding', seq='give', reverse=True)
@@ -158,14 +168,20 @@ def main():
                     print(f'팔 상태 {st}: "핑키야, 됐어" 또는 "제자리로 가" 로 정리해 주세요')
         except SystemExit as e:
             print(e, '→ "핑키야, 제자리로 가"')
-        node.rec.publish(String(data='stop'))
+        try:
+            node.rec.publish(String(data='stop'))
+        except Exception:
+            pass
         print(f'기록: {out_dir}')
         time.sleep(0.3)
-        ex.shutdown(timeout_sec=1.0)
-        spin_t.join(timeout=2.0)
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
+        try:
+            ex.shutdown(timeout_sec=1.0)
+            spin_t.join(timeout=2.0)
+            node.destroy_node()
+            if rclpy.ok():
+                rclpy.shutdown()
+        except Exception:
+            pass
 
 
 if __name__ == '__main__':

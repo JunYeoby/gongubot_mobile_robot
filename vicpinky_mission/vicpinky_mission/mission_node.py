@@ -200,6 +200,8 @@ class MissionNode(Node):
         self.confirm.clear()
         t_end = time.time() + timeout
         q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
+        quiet = False                               # 기준을 잡았고 팔이 거의 안 밀림 = 아무도 안 잡고 있음
+        c0 = None                                   # 기준 전류 (진단 기록용)
         peak, gpeak, t_log = 0.0, 0.0, 0.0
         while time.time() < t_end:
             if self.cancel.is_set():
@@ -207,7 +209,7 @@ class MissionNode(Node):
             if self.confirm.wait(0.05):
                 self.get_logger().info(f'"됐어" 받음. 그때까지 최대 움직임 {peak:.2f}, 그리퍼 +{gpeak:.2f}')
                 return 'confirm'
-            if leave and leave():                        # 손이 다른 높이로 옮겨 감 → 다시 따라가기
+            if leave and quiet and leave():              # 손이 옮겨 감 / 늦게 온 손 → 따라가기 (팔이 밀리는 중이면 안 함)
                 return 'resume'
             if not self.use_pull:
                 continue
@@ -221,9 +223,12 @@ class MissionNode(Node):
             if n_base < 5:                            # 내민 직후 0.25초 평균 자세 = 기준
                 q0 = dict(q) if q0 is None else {m: (q0[m] * n_base + q[m]) / (n_base + 1) for m in q0}
                 gbase = (gbase * n_base + g) / (n_base + 1)
+                c0 = s.get('cur') if c0 is None else c0
                 n_base += 1
                 continue
-            d_arm = max(abs(q[m] - q0[m]) for m in q0)
+            dq = {m: q[m] - q0[m] for m in q0}
+            d_arm = max(abs(v) for v in dq.values())
+            quiet = d_arm < 0.3 * self.pull_delta
             d_grip = g - gbase
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:
@@ -248,7 +253,13 @@ class MissionNode(Node):
             if d_arm >= self.pull_delta or d_grip >= self.grip_delta:
                 over_since = over_since or time.time()
                 if time.time() - over_since >= self.pull_hold:
-                    self.get_logger().info(f'당김 감지: 팔 {d_arm:.2f}, 그리퍼 +{d_grip:.2f}')
+                    # 진단: 어느 관절이 얼마나 (2026-12-01: 안 닿았는데 5.47 로 놓음 → 원인 찾기용)
+                    cur = s.get('cur') or {}
+                    dc = {m: cur[m] - c0[m] for m in cur if c0 and m in c0}
+                    self.get_logger().info(
+                        f'당김 감지: 팔 {d_arm:.2f}, 그리퍼 +{d_grip:.2f} | 관절 밀림 '
+                        + ' '.join(f'{m[:6]}{v:+.2f}' for m, v in dq.items())
+                        + (' | 전류 변화 ' + ' '.join(f'{m[:6]}{v:+d}' for m, v in dc.items()) if dc else ''))
                     return 'pull'
             else:
                 over_since = None

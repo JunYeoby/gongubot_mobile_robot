@@ -44,6 +44,7 @@ class FetchMission:
         self.hand_yaw = 0.0          # 손 쪽으로 돈 각도 (끝나면 되돌림)
         self.hand_target = None      # 손 높이에 맞춰 간 자세 (None 이면 고정 give 자세)
         self.hand_side = None        # 이번 건네기에서 따라갈 손 ('l'/'r'), 처음 고르면 끝까지
+        self.pairs = self.ref = None  # 손 y ↔ 팔 자세 짝, 그리퍼 기준 화면 위치 (보정이 있으면)
         self.corrected = False
 
     # ---------- 공통 ----------
@@ -131,6 +132,14 @@ class FetchMission:
             io.say(f'{self.name} 여기 있어요. 잡으시고 "됐어"라고 말해 주세요.')
         if self.hand_target is not None:
             got = self.follow_and_wait()               # 가져갈 때까지 손을 따라감 (손이 멈추면 서서 당김 감지)
+        elif self.pairs is not None:
+            # 고정 자세에서 기다리다가, 늦게 와서 손을 내밀면 그때부터 따라감 (2026-12-01: 사람이 17초에 왔는데
+            # 손 찾기는 7.5초에 끝나 끝까지 안 따라감). 독립 검토 2건 같은 결론. 이미 잡거나 당기는 중이면 갈아타지 않음.
+            got = io.wait_take(self.take_timeout, leave=self.late_hand())
+            if got == 'resume':
+                io.log(f'늦게 온 손: {"왼손" if self.hand_side == "l" else "오른손"} → 따라가기 시작')
+                self.hand_target = io.arm_pose() or {}
+                got = self.follow_and_wait()           # 시간은 이때부터 다시 take_timeout
         else:
             got = io.wait_take(self.take_timeout)      # 고정 자세: 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'
         if got == 'cancel':
@@ -244,6 +253,7 @@ class FetchMission:
             return False
         pairs = ho.grid_by_v(calib, grid)
         ref = (calib['u_ref'], pairs[len(pairs) // 2][0])
+        self.pairs, self.ref = pairs, ref               # 못 찾아도 남김: 고정 자세에서 늦게 온 손으로 갈아탈 때 씀
         self.state('FIND_HAND')
         io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
         io.sleep(hc.get('react_sec', 1.5))           # 말이 끝나고 사람이 손을 내밀 시간 (바로 보면 내리고 있던 손을 잡음)
@@ -288,6 +298,33 @@ class FetchMission:
         io.log(f'손 위치 u={h[0]:.0f} v={h[1]:.0f} → 몸 {self.hand_yaw:+.0f}°, 높이 자세로 내밂')
         self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
         return True
+
+    def late_hand(self):
+        """고정 자세에서 기다리는 동안 부르는 검사: 내민 손이 0.5초 안정되면 True (그 손으로 고정).
+        10초마다 한 번 더 안내. wait_take 가 '팔이 밀리는 중(잡거나 당기는 중)'이면 부르지 않음."""
+        io, hc = self.io, self.hand
+        f = ho.HandFilter(window=0.5, tol=hc['freeze_tol'])
+        state = {'side': None, 'said': io.now()}
+
+        def check():
+            if io.now() - state['said'] > hc.get('reprompt_sec', 10.0):
+                io.say('손을 그리퍼 쪽으로 내밀어 주시면 높이를 맞출게요.')
+                state['said'] = io.now()
+            m = io.hand_frame()
+            p = ho.biggest(m) if m else None
+            side = state['side'] or (ho.reaching_side(p) if p else None)
+            h = ho.offered_hand(m, self.ref, side=side) if (m and side) else None
+            if not h:
+                f.clear()
+                state['side'] = None
+                return False
+            state['side'] = side
+            f.add(io.now(), h['u'], h['v'])
+            if f.stable():
+                self.hand_side = side
+                return True
+            return False
+        return check
 
     def follow_and_wait(self):
         """가져갈 때까지: 손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬(= 건넴 구역) → 당김만 기다림.

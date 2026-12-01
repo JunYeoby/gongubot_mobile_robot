@@ -107,6 +107,8 @@ def main():
 
         def say(self, text):
             print('  🔊', text)
+            if not rclpy.ok():
+                return
             log('say', text)
             self.say_pub.publish(String(data=text))
 
@@ -114,7 +116,12 @@ def main():
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
-    spin_t = threading.Thread(target=lambda: ex.spin(), daemon=True)
+    def spin():
+        try:
+            ex.spin()
+        except Exception:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
+            pass
+    spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
 
     def call(cmd, **kw):
@@ -252,7 +259,10 @@ def main():
                 wait_state(('idle',))
         except Exception as e:
             print('home 으로 못 감:', e, '→ "핑키야, 제자리로 가"')
-        node.rec.publish(String(data='stop'))
+        try:
+            node.rec.publish(String(data='stop'))
+        except Exception:
+            pass
         time.sleep(0.3)
         print(f'기록: {log_dir}')
         logf.close()

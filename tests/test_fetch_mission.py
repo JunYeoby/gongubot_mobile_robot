@@ -188,3 +188,23 @@ def test_finds_hand_at_low_fps_and_waits_for_late_reach():
     io = IO('pull', hand=lambda t: (320, 300) if (t > 6.0 and int(t * 20) % 7 == 0) else None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert any('그리퍼 쪽으로' in s for s in io.said) and 'give' not in seqs(io)
+
+
+def test_late_hand_switches_fixed_pose_into_following():
+    """손 찾기가 끝난 뒤(고정 자세)에 사람이 와서 손을 내밀면 그때부터 따라간다. 2026-12-01 실기."""
+    class IO5(IO):
+        def wait_take(self, t, leave=None):
+            self.waits = getattr(self, 'waits', 0) + 1
+            if self.waits == 1:                        # 고정 자세에서 기다리는 중: leave 를 실제로 부름
+                t_end = self.t + 20
+                while self.t < t_end:
+                    if leave and leave():
+                        return 'resume'
+                    self.t += 0.05
+                return 'timeout'
+            return 'pull'
+    io = IO5('pull', hand=lambda t: (320, 300) if t > 15 else None)    # 15초 뒤에야 나타남
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert 'give' in seqs(io)                                            # 먼저 고정 자세로 건넸고
+    assert io.waits == 2 and io.sent                                     # 늦게 온 손을 따라감(목표 보냄) → 당김
+    assert io.runs[-2] == ('', None, 'open_here')                       # 따라간 자리에서 그리퍼만 열기
