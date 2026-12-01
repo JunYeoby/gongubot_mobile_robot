@@ -1,6 +1,8 @@
 """카메라 영상에서 손 든 사람을 찾아 /person/target 으로 보낸다.
 
-구독  /camera/image_raw              sensor_msgs/Image (rgb8 또는 bgr8)
+카메라  source=device (기본): 이 노드가 카메라를 직접 읽음 (camera.py, 최신 한 장만 처리)
+        source=topic: /camera/image_raw sensor_msgs/Image 구독 (예전 방식, usb_cam)
+발행  /camera/image/compressed       sensor_msgs/CompressedImage (source=device 일 때, image_rate Hz, 녹화·확인용, 돌린 뒤 영상)
 발행  /person/target                 vicpinky_interfaces/PersonTarget (프레임마다)
       /person/wrists                 std_msgs/String JSON (프레임마다, 건네기용: 사람마다 손목·어깨 화면 좌표)
       /person/debug_image/compressed sensor_msgs/CompressedImage (debug_rate Hz, 관제·확인용)
@@ -12,6 +14,7 @@ select_window = 0 이면 항상 새 대상을 고른다 (책상 테스트용).
 """
 import json
 import math
+import threading
 import time
 
 import cv2
@@ -20,11 +23,12 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import CompressedImage, Image
-from std_msgs.msg import String
+from std_msgs.msg import Header, String
 from std_srvs.srv import Trigger
 from ultralytics import YOLO
 from vicpinky_interfaces.msg import PersonTarget
 
+from .camera import Camera
 from .hand_raise import RaiseTracker, bearing_deg, raise_score, torso_x
 
 GREEN, YELLOW, GRAY = (0, 220, 0), (0, 220, 255), (160, 160, 160)
@@ -77,10 +81,20 @@ class RaisedHandNode(Node):
         self.pub = self.create_publisher(PersonTarget, '/person/target', 10)
         self.pub_wr = self.create_publisher(String, '/person/wrists', 10)
         self.pub_dbg = self.create_publisher(CompressedImage, '/person/debug_image/compressed', 1)
-        self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.source = p('source', 'topic').value
+        self.cam = None
+        if self.source == 'device':
+            self.pub_img = self.create_publisher(CompressedImage, '/camera/image/compressed', 1)
+            self.image_period = 1.0 / max(p('image_rate', 15.0).value, 0.1)
+            self.last_img = 0.0
+            self.cam = Camera(p('video_device', '/dev/robot_cam').value, rotate180=self.rotate180,
+                              log=self.get_logger().info)
+            threading.Thread(target=self.infer_loop, daemon=True).start()
+        else:
+            self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
         self.create_service(Trigger, '/person/select', self.on_select)
         self.create_service(Trigger, '/person/reset', self.on_reset)
-        self.get_logger().info('준비 완료. /camera/image_raw 기다리는 중')
+        self.get_logger().info(f'준비 완료 (카메라: {self.source})')
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until
@@ -107,6 +121,32 @@ class RaisedHandNode(Node):
             return
         if self.rotate180:
             frame = cv2.rotate(frame, cv2.ROTATE_180)
+        self.process(frame, msg.header)
+
+    def infer_loop(self):
+        """카메라 직접 읽기: 최신 한 장을 가져와 인식. 밀린 장은 카메라 쪽에서 이미 버려짐."""
+        n, t_log, drop0 = 0, time.time(), 0
+        while rclpy.ok() and self.cam is not None:
+            got = self.cam.buf.get(timeout=1.0)
+            if got is None:
+                self.get_logger().warn('카메라 영상이 1초 넘게 안 옴', throttle_duration_sec=5.0)
+                continue
+            frame, stamp, _ = got
+            header = Header()
+            header.frame_id = 'front_camera'
+            header.stamp.sec = int(stamp)
+            header.stamp.nanosec = int((stamp - int(stamp)) * 1e9)
+            try:
+                self.process(frame, header, stamp)
+            except Exception as e:                  # 한 장 실패로 노드가 죽지 않게
+                self.get_logger().error(f'인식 실패: {e!r}', throttle_duration_sec=5.0)
+            n += 1
+            if time.time() - t_log >= 10.0:
+                dt = time.time() - t_log
+                self.get_logger().info(f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}')
+                n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
+
+    def process(self, frame, header, stamp=None):
         now = time.time()
         h_img, w_img = frame.shape[:2]
 
@@ -126,7 +166,7 @@ class RaisedHandNode(Node):
             now, allow_new=selecting)
 
         out = PersonTarget()
-        out.header = msg.header
+        out.header = header
         out.raised_ids = sorted(confirmed)
         out.selecting = selecting
         out.track_id = -1
@@ -138,16 +178,28 @@ class RaisedHandNode(Node):
                 out.raise_score = float(s) if s is not None else 0.0
                 out.box_height = float(box[3] - box[1])
         self.pub.publish(out)
-        self.pub_wr.publish(String(data=json.dumps(wrists_json(people, w_img, h_img, now))))
+        wj = wrists_json(people, w_img, h_img, now)
+        if stamp is not None:
+            wj['stamp'] = stamp                     # 찍힌 시각 (지연 = t - stamp)
+        self.pub_wr.publish(String(data=json.dumps(wj)))
+        if self.cam is not None and now - self.last_img >= self.image_period:
+            self.last_img = now
+            ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            if ok:
+                m = CompressedImage()
+                m.header = header
+                m.format = 'jpeg'
+                m.data = jpg.tobytes()
+                self.pub_img.publish(m)
 
         dt = now - self.last_t
         self.last_t = now
         self.fps = 0.9 * self.fps + 0.1 * (1.0 / dt if dt > 0 else 0)
         if now - self.last_debug >= self.debug_period and self.pub_dbg.get_subscription_count() > 0:
             self.last_debug = now
-            self.publish_debug(msg, res, people, confirmed, target, w_img, h_img, selecting)
+            self.publish_debug(header, res, people, confirmed, target, w_img, h_img, selecting)
 
-    def publish_debug(self, msg, res, people, confirmed, target, w_img, h_img, selecting):
+    def publish_debug(self, header, res, people, confirmed, target, w_img, h_img, selecting):
         img = res.plot(boxes=False)
         for pid, box, kp, cf, s in people:
             x1, y1, x2, y2 = map(int, box)
@@ -167,7 +219,7 @@ class RaisedHandNode(Node):
         ok, jpg = cv2.imencode('.jpg', img, [cv2.IMWRITE_JPEG_QUALITY, 70])
         if ok:
             m = CompressedImage()
-            m.header = msg.header
+            m.header = header
             m.format = 'jpeg'
             m.data = jpg.tobytes()
             self.pub_dbg.publish(m)
@@ -181,6 +233,8 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        if node.cam is not None:
+            node.cam.close()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()

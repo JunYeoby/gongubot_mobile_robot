@@ -29,6 +29,7 @@
        번호(/dev/videoN)는 꽂는 순서로 바뀌므로 udev 규칙(tools/99-robot-cam.rules)이 만든 /dev/robot_cam 을 쓴다 -->
   <arg name="video_device" default="/dev/robot_cam"/>
   <arg name="camera_rotate180" default="true"/>
+  <arg name="camera_source" default="device"/>
   <arg name="camera_x" default="-0.25"/>
 
   <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
@@ -64,6 +65,7 @@
   <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="screen"
         if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')">
     <param name="rotate180" value="$(var camera_rotate180)"/>
+    <param name="compressed" value="$(eval '\'$(var camera_source)\' == \'device\'')"/>
   </node>
 
   <!-- 바퀴 명령 교통정리: 우선순위 + 멈춤 잠금 + 팔 작업 중 잠금 → /cmd_vel -->
@@ -74,6 +76,7 @@
     <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
       <arg name="rotate180" value="$(var camera_rotate180)"/>
+      <arg name="source" value="$(var camera_source)"/>
       <arg name="model" value="yolo11n-pose.pt"/>
       <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
       <arg name="select_window" value="8.0"/>

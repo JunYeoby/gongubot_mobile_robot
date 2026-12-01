@@ -22,7 +22,7 @@ import numpy as np
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
-from sensor_msgs.msg import Image
+from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import String
 
 LOG_ROOT = os.path.expanduser('~/handover_logs')
@@ -108,7 +108,11 @@ class Recorder(Node):
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
         self.create_subscription(String, '/handover/debug', self.on_dbg, 10)
         self.create_subscription(String, '/arm/state', self.on_arm, 10)
-        self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        # 기본: 인식 노드가 보내는 압축 영상(이미 돌린 영상, 15장/s). compressed=false 면 예전 원본 영상
+        if self.declare_parameter('compressed', True).value:
+            self.create_subscription(CompressedImage, '/camera/image/compressed', self.on_image, qos_profile_sensor_data)
+        else:
+            self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
         self.rotate180 = self.declare_parameter('rotate180', False).value   # 인식 노드와 같은 방향으로 (그림 좌표가 맞게)
         self.get_logger().info(f'handover_recorder 대기 중 → {LOG_ROOT}')
 
@@ -120,7 +124,7 @@ class Recorder(Node):
         if self.wr_f:                                   # 손목 메시지는 영상과 따로 전부 기록 (인식 속도·끊김)
             p = biggest(self.wrists)
             vals = [p[k][i] if p else '' for k in ('lw', 'rw') for i in (1, 2)]
-            self.wr_f.write(','.join(str(x) for x in [f'{self.w_t:.3f}', self.wrists.get('t', ''),
+            self.wr_f.write(','.join(str(x) for x in [f'{self.w_t:.3f}', self.wrists.get('t', ''), self.wrists.get('stamp', ''),
                                                        len(self.wrists.get('people') or [])] + vals) + '\n')
 
     def on_dbg(self, m):
@@ -143,7 +147,7 @@ class Recorder(Node):
             self.csv_w = csv.writer(self.csv_f)
             self.csv_w.writerow(HEADER)
             self.wr_f = open(os.path.join(self.dir, 'wrists.csv'), 'w')
-            self.wr_f.write('recv,t,n_people,lw_v,lw_c,rw_v,rw_c\n')
+            self.wr_f.write('recv,t,stamp,n_people,lw_v,lw_c,rw_v,rw_c\n')
             self.t0, self.n, self.dbg = time.time(), 0, None
             self.get_logger().info(f'녹화 시작 → {self.dir}')
         elif cmd == 'stop':
@@ -169,10 +173,13 @@ class Recorder(Node):
             self.stop()
             return
         try:
-            img = image_to_bgr(m)
+            img = (cv2.imdecode(np.frombuffer(m.data, np.uint8), cv2.IMREAD_COLOR) if isinstance(m, CompressedImage)
+                   else image_to_bgr(m))
         except ValueError:
             return
-        if self.rotate180:
+        if img is None:
+            return
+        if self.rotate180 and not isinstance(m, CompressedImage):   # 압축 영상은 인식 노드가 이미 돌림
             img = cv2.rotate(img, cv2.ROTATE_180)
         t = time.time()
         dbg = self.dbg if self.dbg and t - self.d_t < 1.0 else None

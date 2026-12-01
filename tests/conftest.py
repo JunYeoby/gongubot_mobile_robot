@@ -8,7 +8,7 @@ import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for p in ('vicpinky_mission', 'vicpinky_voice', 'vicpinky_arm', 'vicpinky_arm/scripts',
-          'vicpinky_follow', 'vicpinky_safety'):
+          'vicpinky_follow', 'vicpinky_safety', 'vicpinky_perception'):
     sys.path.insert(0, os.path.join(ROOT, p))
 
 
