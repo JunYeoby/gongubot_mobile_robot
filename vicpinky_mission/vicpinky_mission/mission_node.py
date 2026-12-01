@@ -30,7 +30,8 @@
   track_sec (8.0)      따라가는 최대 시간 [s]
   freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
   track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
-  resume_px (60) / resume_sec (1.0)  건넴 구역에서 다시 따라가는 조건: 손이 이만큼 다른 높이에서 이 시간 머묾
+  resume_px (30) / resume_sec (0.5)  서서 기다리다 다시 따라가는 조건: 손이 이만큼 다른 높이로 옮겨 이 시간 머묾.
+                       잡고 있으면(관절 전류가 바뀜) 다시 따라가지 않음 → 잡는 동작으로 팔이 움직이지 않게
   euro_min_cutoff (0.5) / euro_beta (0.01)  손 높이 One Euro 필터 (낮출수록 가만있을 때 매끄럽게 / 높일수록 움직일 때 빨리)
 """
 import json
@@ -77,7 +78,7 @@ class MissionNode(Node):
                              'track_sec': p('track_sec', 8.0).value,
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
                              'deadband_px': p('track_deadband_px', 12.0).value,
-                             'resume_px': p('resume_px', 60.0).value, 'resume_sec': p('resume_sec', 1.0).value,
+                             'resume_px': p('resume_px', 30.0).value, 'resume_sec': p('resume_sec', 0.5).value,
                              'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
         self.wrists, self.wrists_t = None, 0.0
 
@@ -192,7 +193,7 @@ class MissionNode(Node):
 
     def arm_sense(self):
         r = send('sense', port=self.port)
-        return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp') if k in r}
+        return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp', 'cur') if k in r}   # cur 빠뜨렸던 버그 (2026-12-01)
 
     def wait_take(self, timeout, leave=None):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
@@ -203,7 +204,8 @@ class MissionNode(Node):
         self.confirm.clear()
         t_end = time.time() + timeout
         q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
-        quiet = False                               # 기준을 잡았고 팔이 거의 안 밀림 = 아무도 안 잡고 있음
+        quiet = False                               # 기준을 잡았고 아무도 안 잡고 있음 (전류가 거의 안 바뀜)
+        t_start = None
         c0 = None                                   # 기준 전류 (진단 기록용)
         peak, gpeak, t_log = 0.0, 0.0, 0.0
         while time.time() < t_end:
@@ -223,7 +225,11 @@ class MissionNode(Node):
                     self.log(f'당김 값을 못 읽음 (팔 서버를 새로 빌드했는지): {s}')
                     t_log = time.time()
                 continue
-            if n_base < 5:                            # 내민 직후 0.25초 평균 자세 = 기준
+            if t_start is None:
+                t_start = time.time()
+            if time.time() - t_start < 0.4:          # 멈춘 직후 0.4초는 흔들림이 남아 있음 → 기준에서 뺌
+                continue
+            if n_base < 5:                            # 그다음 0.25초 평균 자세 = 기준
                 q0 = dict(q) if q0 is None else {m: (q0[m] * n_base + q[m]) / (n_base + 1) for m in q0}
                 gbase = (gbase * n_base + g) / (n_base + 1)
                 c0 = s.get('cur') if c0 is None else c0
@@ -234,7 +240,8 @@ class MissionNode(Node):
             cur = s.get('cur') or {}
             dc = {m: cur[m] - c0[m] for m in cur if c0 and m in c0 and m != 'gripper'}
             d_cur = max((abs(v) for v in dc.values()), default=None)   # None = 전류를 못 읽음 → 위치만
-            quiet = d_arm < 0.3 * self.pull_delta
+            # 잡고 있나: 전류가 있으면 전류로 (멈춘 뒤 남는 위치 흔들림 0.2 에 안 속게), 없으면 위치로
+            quiet = (d_cur < 0.5 * self.cur_delta) if d_cur is not None else (d_arm < 0.5 * self.pull_delta)
             d_grip = g - gbase
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:

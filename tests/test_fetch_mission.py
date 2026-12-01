@@ -145,8 +145,7 @@ def test_asks_to_come_closer_when_farther_than_setup():
 
 
 def test_handover_zone_small_grab_motion_does_not_retrack():
-    """도착한 뒤 손이 공구를 잡으려고 조금(30px) 움직여도 다시 따라가지 않고 당김을 기다린다.
-    크게(80px) 옮겨 가서 1초 머물면 그때 다시 따라간다."""
+    """도착한 뒤 손이 조금(15px) 움직이면 그대로 당김을 기다리고, 다른 높이로(80px) 옮겨 0.5초 머물면 다시 따라간다."""
     def run(shift):
         class IO3(IO):
             def wait_take(self, t, leave=None):
@@ -168,7 +167,7 @@ def test_handover_zone_small_grab_motion_does_not_retrack():
         io = IO3('pull', hand=hand)
         FetchMission(io, 'driver', hand=HAND).run()
         return io.waits
-    assert run(30) == 1        # 잡는 동작 → 계속 서서 당김 대기
+    assert run(15) == 1        # 조금 움직임 → 계속 서서 당김 대기
     assert run(80) == 2        # 사람이 크게 옮겨 감 → 다시 따라간 뒤 당김
 
 

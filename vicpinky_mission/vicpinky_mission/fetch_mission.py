@@ -328,8 +328,8 @@ class FetchMission:
 
     def follow_and_wait(self):
         """가져갈 때까지: 손을 따라감 → 손이 멈추고 팔이 도착하면 그 자리에 섬(= 건넴 구역) → 당김만 기다림.
-        한 번 도착하면 손이 공구를 잡으려고 조금 움직여도 다시 따라가지 않는다 (잡는 동작이 당김 감지를 끄지 않게).
-        다시 따라가는 건 손이 크게(resume_px) 다른 높이로 옮겨 가서 resume_sec 동안 거기 있을 때만. 전체 시간은 take_timeout.
+        서 있는 동안 손이 다른 높이로(resume_px) 옮겨 resume_sec 머물면 다시 따라감 = 실시간으로 손 높이를 따라감.
+        단, 공구를 잡고 있으면(관절 전류가 바뀜, wait_take 의 quiet) 다시 따라가지 않음 → 잡는 동작으로 팔이 움직이지 않게. 전체 시간은 take_timeout.
         서 있을 때만 당김을 본다 (움직이는 중의 추종 오차를 당김으로 오인하지 않게)."""
         io = self.io
         t_end = io.now() + self.take_timeout
@@ -337,8 +337,8 @@ class FetchMission:
             v_hold = self.track_phase(self.pairs, self.ref, t_end)
             if io.now() >= t_end:
                 return 'timeout'
-            mover = ho.HandFilter(window=self.hand.get('resume_sec', 1.0), tol=self.hand['freeze_tol'])
-            far = self.hand.get('resume_px', 60.0)
+            mover = ho.HandFilter(window=self.hand.get('resume_sec', 0.5), tol=self.hand['freeze_tol'])
+            far = self.hand.get('resume_px', 30.0)
 
             def left():                                # 손이 다른 높이로 옮겨 가서 멈췄나
                 if v_hold is None:
