@@ -12,15 +12,16 @@ setup(
         ('share/ament_index/resource_index/packages', ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.xml')),
+        ('share/' + package_name + '/config', glob('config/*.yaml')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='JunYeoby',
-    description='Wheel command mux (priority, stop lock, arm lock)',
+    description='Wheel locks, brake and block report around twist_mux',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'cmd_vel_mux = vicpinky_safety.cmd_vel_mux:main',
+            'wheel_guard = vicpinky_safety.wheel_guard:main',
         ],
     },
 )

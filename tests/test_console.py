@@ -92,7 +92,7 @@ def test_diag_logger_writes_file_not_terminal(tmp_path, capsys):
 
 def test_mission_and_mux_agree_on_arm_moving():
     import vicpinky_mission.mission_node as mn
-    import vicpinky_safety.cmd_vel_mux as mux
+    import vicpinky_safety.mux_core as mux
     assert mn.ARM_MOVING == mux.ARM_MOVING
 
 

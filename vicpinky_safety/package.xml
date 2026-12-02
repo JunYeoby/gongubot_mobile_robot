@@ -3,11 +3,14 @@
 <package format="3">
   <name>vicpinky_safety</name>
   <version>0.1.0</version>
-  <description>Wheel command mux for Vic Pinky (priority, stop lock, arm lock)</description>
+  <description>Wheel locks, brake and block report for twist_mux on Vic Pinky (stop lock, arm lock)</description>
   <maintainer email="junyeoby@users.noreply.github.com">JunYeoby</maintainer>
   <license>Apache-2.0</license>
 
   <exec_depend>rclpy</exec_depend>
+  <exec_depend>twist_mux</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
   <exec_depend>geometry_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
 

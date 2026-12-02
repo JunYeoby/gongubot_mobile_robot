@@ -2,7 +2,7 @@
 
 마지막 갱신: 2026-12-02 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/vicpinky_voice` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 
-새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~16번) 순서로 읽고 시작한다.
+새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~17번) 순서로 읽고 시작한다.
 
 ---
 
@@ -40,7 +40,7 @@ robot                        # 전부 켜짐 (팔·음성·카메라·이리 와
 cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
 python -m colcon build --packages-select <패키지들> && source install/setup.bash
 # 테스트 (저장소 맨 위, ROS·팔 없이)
-python3 -m pytest -q tests        # 101개
+python3 -m pytest -q tests        # 109개
 ```
 - 숫자 기록(당김 대기·온도·인식 속도): `~/robot_logs/YYYYMMDD/*.log`, 노드 로그: `~/.ros/log/latest`
 - 녹화: `~/handover_logs/<시각>-<작업>/` (video.mp4, frames.csv, wrists.csv)
@@ -50,7 +50,7 @@ python3 -m pytest -q tests        # 101개
 ## 3. 합의한 다음 순서 (2026-12-02)
 사용자 결정: **ROS 표준 패키지로 바꾸고, 정갈한 모듈로 다듬은 뒤, 모방학습 결과를 낸다.** 팀원들이 이 모듈을 토대로 자기 것을 진행할 수 있게.
 
-1. **바퀴 중재 → twist_mux** (작음)
+1. **바퀴 중재 → twist_mux** (작음) — **코드 완료, 브랜치 `feat/twist-mux`, 실기 확인 대기** (아래 실기 순서)
    - 지금: `vicpinky_safety/cmd_vel_mux.py` + `mux_core.py` (twist_mux 규칙을 본떠 직접 만듦). 입력: teleop 100 / mission 80 / follow 50 / nav 10. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만).
    - twist_mux 로: 잠금은 std_msgs/Bool 토픽 + 우선순위(멈춤 255, 팔 움직임 255, 팔 작업 60). /arm/state → Bool 잠금 바꾸는 작은 노드 필요. 막힘 알림(누가 누구 때문에)은 유지할 방법 찾기.
    - **알려진 약점(꼭 고칠 것)**: 지금 mux 는 팔 상태가 2초 끊기면 잠금을 풂(위험 쪽). twist_mux 잠금은 timeout 이 있으면 보내는 쪽이 죽을 때 잠금이 걸림(안전 쪽).
@@ -67,6 +67,7 @@ python3 -m pytest -q tests        # 101개
    - 지금 팔 서버(`vicpinky_arm/scripts/arm_server.py`, LeRobot venv `~/venv/il` 파이썬 3.10, 소켓 127.0.0.1:5577, JSON)가 하는 일을 빠짐없이 옮길 것: 경로 재생(run/reverse/start), 한 번 옮기기(qs), open_here, 그리퍼 전류(쥐기 600 → 버티기 350 mA), 관절 전류 읽기(당김 감지), 범위 밖·한 바퀴 회전 거부, 부딪힘 감지, **꺼질 때 home 이 아니면 힘 유지**.
    - **먼저 확인**: 표준 드라이버가 꺼질 때 토크를 어떻게 하는지(팔 떨어짐 위험) → 확인 전엔 팔 안 움직임. LeRobot 0.4.4 가 파이썬 3.12 에서 도는지(되면 가상환경 하나로).
    - 효과: 평소 동작에 LeRobot·il venv·소켓이 필요 없어짐. 모방학습은 ROS 토픽으로 연결(로보티즈 Physical AI Tools 방식).
+   - 실기 순서(바퀴를 띄우거나 앞이 빈 곳에서): ① `sudo apt install ros-jazzy-twist-mux` ② 빌드 후 robot ③ 콘솔에 `/cmd_vel 보내는 노드` 경고 없는지 ④ "이리 와"로 바퀴 움직임 ⑤ 움직이는 중 "멈춰" → 바로 섬 ⑥ "가져와줘" 몸 돌리기·거리 맞추기 ⑦ (선택) 빈 터미널에서 `pkill -f wheel_guard` → 0.5초 안에 바퀴 막힘
 4. **모방학습** → 결과 내기 (계획: `vicpinky_arm/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
@@ -82,7 +83,7 @@ python3 -m pytest -q tests        # 101개
 | `vicpinky_mission/mission_node.py` | 임무 노드: 팔 클라이언트, 당김 감지, 돌기·거리 맞추기(steer), 다가가기 끄기 |
 | `vicpinky_mission/handover.py` | 내민 손 고르기·높이 매핑 |
 | `vicpinky_follow/approach_node.py`, `geometry.py`, `smooth.py`, `scan_reader.py` | 이리 와, 건넴 거리 공용 계산 |
-| `vicpinky_safety/mux_core.py`, `cmd_vel_mux.py` | 바퀴 중재 |
+| `vicpinky_safety/config/twist_mux.yaml`, `wheel_guard.py`, `mux_core.py` | 바퀴 중재 (표준 twist_mux + 잠금·브레이크·알림) |
 | `vicpinky_arm/scripts/arm_server.py`, `vicpinky_arm/arm_bridge.py` | 팔 서버(LeRobot), ROS 다리 |
 | `vicpinky_perception/raised_hand_node.py`, `camera.py` | 카메라·자세 인식 |
 | `mobile_robot_bringup/launch/robot.launch.xml` | 전체 실행 |

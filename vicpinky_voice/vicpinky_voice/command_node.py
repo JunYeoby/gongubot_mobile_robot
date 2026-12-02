@@ -3,7 +3,7 @@
 구독  /voice/command (std_msgs/String)   ← stt_node (호출어 뗀 문장)
 발행  /robot/say     (std_msgs/String)   → tts_node
       /command/intent (std_msgs/String)  해석 결과 JSON (확인용)
-      /robot/stop_lock (std_msgs/Bool)   "멈춰" → true (cmd_vel_mux 가 바퀴 명령 전부 막음), 이동 명령 → false
+      /robot/stop_lock (std_msgs/Bool)   "멈춰" → true (wheel_guard→twist_mux 가 바퀴 명령 전부 막음), 이동 명령 → false
 
 명령 → 동작 (해석 규칙은 command_rules.py, 나중에 LLM 으로 바꿔도 출력 형식은 같음)
   받쳐줘   → /arm/support        (vicpinky_arm)

@@ -6,7 +6,7 @@ import numpy as np
 
 from vicpinky_follow import geometry as geo
 from vicpinky_follow.smooth import SmoothFollower
-from vicpinky_safety.mux_core import Mux, Source, blocked_text
+from vicpinky_safety.mux_core import blocked_text
 from vicpinky_mission.mission_node import Stall
 from vicpinky_mission.fetch_mission import FetchMission
 from test_fetch_mission import IO, HAND
@@ -55,27 +55,7 @@ def test_follower_stops_at_D_not_blocked_by_person():
 
 
 # ---------- 바퀴 중재 ----------
-def mux():
-    return Mux([Source('teleop', 100, 0.5), Source('mission', 80, 0.5), Source('follow', 50, 0.5, True)])
-
-
-def test_arm_moving_blocks_every_source_holding_blocks_only_follow():
-    m = mux()
-    m.feed('mission', 0.1, 0.0, 0.0)
-    m.feed('follow', 0.1, 0.0, 0.0)
-    m.arm_lock = True                                          # 공구 들고 서 있음: 임무는 돌기·거리 맞추기 가능
-    assert m.select(0.1)[1] == 'mission'
-    m.feed('follow', 0.1, 0.0, 0.1)
-    m.feed('mission', 0.0, 0.0, -10)                           # 임무가 멈추면 follow 는 여전히 막힘
-    cmd, who, why = m.select(0.2)
-    assert who is None and 'follow' in why
-    m.feed('mission', 0.1, 0.0, 0.3)
-    m.feed('teleop', 0.1, 0.0, 0.3)
-    m.arm_moving = True                                        # 팔이 움직이는 중: 누구도 바퀴 못 움직임
-    cmd, who, why = m.select(0.35)
-    assert who is None and 'arm_moving' in why
-    m.stop_lock = True
-    assert m.select(0.4)[2] == 'stop_lock(teleop,mission,follow)'
+# 바퀴 중재 규칙 자체는 tests/test_wheel_guard.py (twist_mux 설정 파일로 시험)
 
 
 def test_block_is_announced_not_silent():

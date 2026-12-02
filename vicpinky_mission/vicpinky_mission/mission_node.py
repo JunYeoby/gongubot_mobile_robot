@@ -7,7 +7,7 @@
       /odom (nav_msgs/Odometry)              손 쪽으로 몸 돌릴 때 (제자리 회전)
 발행  /mission/state   (std_msgs/String, 마지막 값 유지)  IDLE / CHECK / PICK / ... / STOPPED
       /robot/say       (std_msgs/String)     → tts_node
-      /cmd_vel_mission (geometry_msgs/Twist) → cmd_vel_mux (손 쪽으로 몸 돌릴 때)
+      /cmd_vel_mission (geometry_msgs/Twist) → twist_mux (손 쪽으로 몸 돌릴 때)
 
 팔은 arm_server 에 소켓으로 "run" 명령을 보낸다 (vicpinky_arm.arm_client). 경로는 ~/tray_seq.json.
 파라미터
@@ -60,7 +60,7 @@ SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_BACK', 'PUT_BACK')
 
 
-ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # cmd_vel_mux 와 같게
+ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # vicpinky_safety.mux_core 와 같게
 
 
 def steer(pos, speed, k=1.0, max_ang=0.3, deadband_deg=3.0, full_stop_deg=35.0):
@@ -481,7 +481,7 @@ class MissionNode(Node):
     def stalled(self, what):
         """바퀴에 명령했는데 안 움직임: 무엇이 막는지 터미널에 알리고 멈춤 (조용히 15초 기다리지 않음)."""
         self.pub_cmd.publish(Twist())
-        why = self.mux_report or 'cmd_vel_mux 응답 없음 (빅핑키 bringup 확인)'
+        why = self.mux_report or 'wheel_guard 응답 없음 (robot 다시 켜기)'
         self.get_logger().warn(f'{what}: 바퀴가 안 움직임 ({why})')
         self.event('🚧', f'{what} 못 함: 바퀴가 안 움직임 ({why})')
         return '바퀴가 안 움직임'

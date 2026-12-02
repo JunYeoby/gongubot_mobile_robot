@@ -100,7 +100,7 @@ class ApproachNode(Node):
         self.tf_listener = TransformListener(self.tf_buf, self)
         self.create_subscription(PersonTarget, '/person/target', self.on_target, 10)
         self.create_subscription(LaserScan, scan_topic, self.on_scan, qos_profile_sensor_data)
-        # 실제 주행 출력 토픽. robot.launch 에서는 /cmd_vel_follow 로 바꿔서 cmd_vel_mux 를 거치게 한다
+        # 실제 주행 출력 토픽. robot.launch 에서는 /cmd_vel_follow 로 바꿔서 twist_mux 를 거치게 한다
         cmd_topic = p('cmd_topic', '/cmd_vel').value
         out_topic = '/follow/cmd_vel_preview' if self.dry_run else cmd_topic
         self.pub_cmd = self.create_publisher(Twist, out_topic, 10)
@@ -231,7 +231,7 @@ class ApproachNode(Node):
 
         lin, ang, state = self.ctrl.step(now, self.period, dist=dist, heading=heading, clear=clear)
         self.set_state(state)
-        # 멈춰 있는 동안 0 을 계속 보내면 cmd_vel_mux 에서 아래 순위(Nav2)를 막으니, 0 은 몇 번만 보낸다
+        # 멈춰 있는 동안 0 을 계속 보내면 twist_mux 에서 아래 순위(Nav2)를 막으니, 0 은 몇 번만 보낸다
         if lin == 0.0 and ang == 0.0:
             self.zero_sent += 1
             if self.zero_sent > 5:

@@ -136,7 +136,7 @@ ros2 topic echo /voice/command
 > 전체 로드맵·모듈별 평가는 사용자에게 보낸 `mobile_robot_dev_briefing.md` 참고 (4층 구조: 대화층 / 임무층 / 기능층 / 장치층)
 
 **2026-11-27 오후 추가 (실제 로봇 확인 전, 가짜 로봇·순수 로직 테스트만)**
-- `vicpinky_safety` `cmd_vel_mux`: 입력 `/cmd_vel_teleop`(100) `/cmd_vel_mission`(80) `/cmd_vel_follow`(50) `/cmd_vel_nav`(10) → `/cmd_vel`. `/robot/stop_lock`(멈춰, latched) 이면 전부 막음, `/arm/state` 작업 중이면 follow·nav 막음. approach_node 는 robot.launch 에서 `cmd_topic:=/cmd_vel_follow`. Nav2 붙일 때 `/cmd_vel_nav`로 remap
+- (2026-12-02 부터 표준 twist_mux + wheel_guard 로 바뀜, `vicpinky_safety/README.md`) 예전 `vicpinky_safety` `cmd_vel_mux`: 입력 `/cmd_vel_teleop`(100) `/cmd_vel_mission`(80) `/cmd_vel_follow`(50) `/cmd_vel_nav`(10) → `/cmd_vel`. `/robot/stop_lock`(멈춰, latched) 이면 전부 막음, `/arm/state` 작업 중이면 follow·nav 막음. approach_node 는 robot.launch 에서 `cmd_topic:=/cmd_vel_follow`. Nav2 붙일 때 `/cmd_vel_nav`로 remap
 - `vicpinky_mission` `mission_node` + `fetch_mission.py`: "○○ 가져와줘" 상태 머신 CHECK → PICK → [TURN] → [GIVE] → WAIT_TAKE("됐어") → RELEASE → DONE, 30초 지나면 PUT_BACK(give·pick 거꾸로), 멈춰 → STOPPED → 됐어 → PUT_BACK. 상태도는 `vicpinky_mission/README.md`
 - arm_server 에 `run` 명령 (이름 있는 경로, reverse, after=holding/idle). 새 상태 `moving_run`, `holding`. 가져와줘 하다 멈춘 팔에는 받쳐줘/됐어 거절
 - command_rules: `fetch` (드라이버→driver, 스패너/렌치→wrench). command_node: fetch → `/mission/request`, 임무 대기 중 "됐어" → confirm, 멈춰 → stop_lock + 임무 cancel
