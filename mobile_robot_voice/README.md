@@ -2,7 +2,7 @@
 
 빅핑키 음성 명령 패키지. 로봇 위 노트북에서 실행합니다 (ROS_DOMAIN_ID 52).
 
-다른 세션·다른 AI에게 넘길 때는 [HANDOFF.md](HANDOFF.md)를 먼저 읽게 하세요.
+다른 세션·다른 AI에게 넘길 때는 [docs/HANDOFF_voice.md](../docs/HANDOFF_voice.md)를 먼저 읽게 하세요.
 
 ## 1. 설치 (노트북에서 한 번)
 이 프로젝트 전용 venv `~/venvs/mobile_robot`을 씁니다. `--system-site-packages`는 ROS 2(rclpy)와 시스템 numpy를 venv 안에서 쓰기 위한 옵션입니다.

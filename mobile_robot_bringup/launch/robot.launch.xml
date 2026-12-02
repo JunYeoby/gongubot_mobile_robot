@@ -31,7 +31,7 @@
   <arg name="hand_give" default="true"/>
   <arg name="dry_run" default="false"/>
   <!-- 카메라: 로봇 몸 아래 Lenovo FHD Webcam (거꾸로 달림 → 180° 돌림). 예전 노트북 카메라: video_device:=/dev/video0 camera_rotate180:=false
-       번호(/dev/videoN)는 꽂는 순서로 바뀌므로 udev 규칙(tools/99-robot-cam.rules)이 만든 /dev/robot_cam 을 쓴다 -->
+       번호(/dev/videoN)는 꽂는 순서로 바뀌므로 udev 규칙(scripts/99-robot-cam.rules)이 만든 /dev/robot_cam 을 쓴다 -->
   <arg name="video_device" default="/dev/robot_cam"/>
   <arg name="camera_rotate180" default="true"/>
   <arg name="camera_source" default="device"/>

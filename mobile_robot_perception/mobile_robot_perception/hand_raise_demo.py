@@ -1,6 +1,6 @@
 """ROS 없이 웹캠으로 손 든 사람 인식을 확인하는 단독 테스트.
 
-    ros2 run mobile_robot_perception hand_raise_test --cam 0
+    ros2 run mobile_robot_perception hand_raise_demo --cam 0
 
 화면 표시
   초록 박스 + TARGET : 따라갈 대상

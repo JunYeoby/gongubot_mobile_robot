@@ -16,9 +16,9 @@
 
 ## 단독 테스트 (ROS 없이)
 ```bash
-ros2 run mobile_robot_perception hand_raise_test --cam 0
-ros2 run mobile_robot_perception hand_raise_test --cam 0 --threshold 0.6   # 더 높이 들어야 인식
-ros2 run mobile_robot_perception hand_raise_test --cam 0 --model yolo11s-pose.pt   # 더 정확, 조금 느림
+ros2 run mobile_robot_perception hand_raise_demo --cam 0
+ros2 run mobile_robot_perception hand_raise_demo --cam 0 --threshold 0.6   # 더 높이 들어야 인식
+ros2 run mobile_robot_perception hand_raise_demo --cam 0 --model yolo11s-pose.pt   # 더 정확, 조금 느림
 ```
 키: `q` 종료, `r` 대상 초기화
 

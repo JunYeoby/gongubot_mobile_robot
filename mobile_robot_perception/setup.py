@@ -20,7 +20,7 @@ setup(
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'hand_raise_test = mobile_robot_perception.hand_raise_test:main',
+            'hand_raise_demo = mobile_robot_perception.hand_raise_demo:main',
             'raised_hand_node = mobile_robot_perception.raised_hand_node:main',
         ],
     },
