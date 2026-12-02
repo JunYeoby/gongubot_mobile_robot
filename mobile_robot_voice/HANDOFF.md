@@ -36,7 +36,7 @@
 ROS_DOMAIN_ID는 52 (노트북·빅핑키 같아야 함. 아직 양쪽 확인 안 함).
 
 ## 3. 저장소
-- GitHub: `JunYeoby/gongubot_mobile_robot` (Private). 이름은 나중에 `mobile_robot`으로 바꿀 수도 있음
+- GitHub: `JunYeoby/gongubot_mobile_robot` (Private). (2026-12-02 `vicpinky_voice` 에서 이름 바꿈)
 - 노트북 위치: `~/vicpinky_ws/src/vicpinky_voice` (vic_pinky 원본 `~/vicpinky_ws/src/vic_pinky`와 나란히, 원본은 수정하지 않음)
 
 ```

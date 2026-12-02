@@ -59,7 +59,7 @@ python3 -m pytest -q tests        # 109개
    - LICENSE(Apache-2.0), CI(GitHub Actions: pytest, 가능하면 ros-tooling/action-ros-ci), `.gitignore` 의 *.png/*.jpg 전체 차단 풀기, 문서 docs/ 로(HANDOFF, IL_PLAN), `hand_raise_test.py`(데모) 이름 정리.
    - 보정값 이력 보관(덮어쓰기 방지): 시각별 저장 + 현재 링크.
    - 패키지 나누기: mission(임무만) / calibration(give_setup·give_sweep·reach_measure·pull_probe) / tools(event_console·robot·recorder) / common(거리·손 계산·로그, 지금 mission 이 mobile_robot_follow.geometry 를 가져다 씀).
-   - 이름: 패키지 `mobile_robot_*` **완료 (2026-12-02, 브랜치 `refactor/mobile-robot-names`)**. 빅핑키 제조사 `vicpinky_bringup`, 작업 폴더 `~/vicpinky_ws`, 저장소 이름은 그대로. 저장소 이름 변경(`gongubot_mobile_robot` 제안)은 미정.
+   - 이름: 패키지 `mobile_robot_*` **완료 (2026-12-02, 브랜치 `refactor/mobile-robot-names`)**. 빅핑키 제조사 `vicpinky_bringup`, 작업 폴더 `~/vicpinky_ws` 는 그대로. 저장소 이름은 `gongubot_mobile_robot` 으로 바꿈 (노트북 폴더 이름은 그대로).
    - 설정값 → `config/*.yaml`.
    - 작업 방식: 기능 브랜치 → 테스트 → main, 중요한 시점 태그.
 3. **팔 → ros2_control** (큼, **별도 브랜치**, main 은 시연용으로 유지)
