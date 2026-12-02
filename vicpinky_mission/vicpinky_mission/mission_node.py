@@ -63,6 +63,17 @@ ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_
 ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # cmd_vel_mux 와 같게
 
 
+def steer(pos, speed, k=1.0, max_ang=0.3, deadband_deg=3.0, full_stop_deg=35.0):
+    """사람 위치(base_link) → (전진, 회전). 가면서 사람 쪽으로 방향도 맞춤 (2026-12-02: 곧게만 가서 사람이 옆으로
+    움직이면 못 따라감). 많이 틀어질수록 전진을 줄이고, 35° 넘으면 제자리에서 돌기만."""
+    h = math.atan2(pos[1], pos[0])
+    db = math.radians(deadband_deg)
+    h_eff = math.copysign(max(0.0, abs(h) - db), h)
+    ang = max(-max_ang, min(max_ang, k * h_eff))
+    lin = speed * max(0.0, 1.0 - abs(h) / math.radians(full_stop_deg))
+    return lin, ang
+
+
 class Stall:
     """바퀴에 계속 명령하는데 window 초 동안 min_move 만큼도 안 움직이면 '막힘'.
     값은 누적 이동량(도 또는 m). 가속 제한(0.4 m/s²)을 넣어도 1.5초면 최소 속도로 6 cm·12° 는 움직인다."""
@@ -402,13 +413,16 @@ class MissionNode(Node):
         return vals[len(vals) // 2]
 
     def drive_to(self, target):
-        """사람 쪽으로 천천히 곧게 가서 거리를 target 으로. 앞으로만 간다 (뒤는 안 봄 → 뒤로는 사람에게 부탁).
+        """사람 쪽으로 천천히 가서 거리를 target 으로. 가면서 사람 쪽으로 방향도 맞춤(steer). 앞으로만 간다
+        (뒤는 안 봄 → 뒤로는 사람에게 부탁). 돈 각도는 self.last_drive_yaw [도] (끝나고 되돌리기에 더함).
         멈추는 조건: 거리 도달 / dist_max_move 만큼 감 / 사람을 놓침 / 앞에 다른 물체 / 멈춤 / 15초.
         이 동안 팔은 공구를 든 채 가만히 있다 (mux 가 팔이 움직이면 바퀴를 막음). 반환 (성공, 이유)."""
         if self.odom_xy is None or self.scan is None:
             return False, 'odom/라이다 없음'
         self.wait_arm_still()
         x0, y0 = self.odom_xy
+        yaw0, prev, turned = self.yaw, self.yaw, 0.0
+        self.last_drive_yaw = 0.0
         hfov = (self.hand_cfg or {}).get('hfov', geo.HFOV_DEG)
         t_end, lost_since, why = time.time() + 15.0, None, '시간 초과'
         stall = Stall(min_move=0.01)
@@ -416,7 +430,12 @@ class MissionNode(Node):
             if self.cancel.is_set():
                 why = '멈춤'
                 break
-            if stall.stuck(time.time(), math.hypot(self.odom_xy[0] - x0, self.odom_xy[1] - y0)):
+            if yaw0 is not None and self.yaw is not None:
+                turned += math.atan2(math.sin(self.yaw - prev), math.cos(self.yaw - prev))
+                prev = self.yaw
+                self.last_drive_yaw = math.degrees(turned)
+            moved = math.hypot(self.odom_xy[0] - x0, self.odom_xy[1] - y0) + 0.2 * abs(turned)   # 돌기만 해도 '움직임'
+            if stall.stuck(time.time(), moved):
                 why = self.stalled('거리 맞추기')
                 break
             if math.hypot(self.odom_xy[0] - x0, self.odom_xy[1] - y0) >= self.dist_max_move:
@@ -446,7 +465,8 @@ class MissionNode(Node):
                 why = '앞에 물체'
                 break
             t = Twist()
-            t.linear.x = float(self.dist_speed)
+            lin, ang = steer(pos, self.dist_speed)
+            t.linear.x, t.angular.z = float(lin), float(ang)
             self.pub_cmd.publish(t)
             time.sleep(0.05)
         for _ in range(3):

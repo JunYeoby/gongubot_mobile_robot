@@ -357,6 +357,7 @@ class FetchMission:
                 self.ev('🚗', f'건넴 거리로 다가감 ({d:.2f} → {D:.2f} m)')
                 ok, why = io.drive_to(D)
                 moved = True
+                self.hand_yaw += getattr(io, 'last_drive_yaw', 0.0)   # 가면서 돈 만큼도 끝나고 되돌림
                 if not ok:
                     io.log(f'거리 맞추기 멈춤: {why}')
                     if why == '멈춤':

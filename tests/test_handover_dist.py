@@ -167,3 +167,27 @@ def test_follow_not_stopped_refuses_before_moving_anything():
     io = DistIO([0.7], follow=False)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'FAILED'
     assert io.runs == []
+
+
+def test_steer_turns_toward_person_while_driving():
+    from vicpinky_mission.mission_node import steer
+    lin, ang = steer((1.0, 0.0), 0.06)
+    assert lin == 0.06 and ang == 0.0                          # 정면: 곧게
+    lin, ang = steer((1.0, 0.2), 0.06)                         # 사람이 왼쪽으로 11°: 왼쪽(+)으로 돌며 조금 느리게
+    assert ang > 0 and 0 < lin < 0.06
+    lin, ang = steer((0.5, -0.6), 0.06)                        # 오른쪽 50°: 제자리에서 오른쪽으로만
+    assert lin == 0.0 and ang == -0.3
+
+
+def test_drive_yaw_added_to_turn_back():
+    class YawIO(DistIO):
+        last_drive_yaw = 7.0
+        turns = []
+
+        def turn(self, d):
+            self.turns.append(d)
+            return True
+    io = YawIO([0.95, 0.71])
+    m = FetchMission(io, 'driver', hand=HAND)
+    assert m.run() == 'DONE'
+    assert io.turns == [-7.0]                                  # 가면서 돈 7° 를 끝나고 되돌림 (손은 정면이라 따로 안 돎)
