@@ -275,3 +275,20 @@ def test_too_close_person_does_not_get_arm_extended():
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert any('뒤로 가 주세요' in x for x in io.said)
     assert seqs(io)[-1] == 'pick_driver-rev' and not getattr(io, 'sent', None)
+
+
+def test_hand_camera_down_stops_before_picking():
+    """12-02 실기: 손 카메라 노드가 죽은 채 가져와줘 → 집었다가 '한 걸음 뒤로'만 반복하고 도로 넣음. 이제 집기 전에 멈춤."""
+    class IOd(IO):
+        def hand_camera_ok(self): return False
+    io = IOd('pull', hand=lambda t: None)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'FAILED'
+    assert seqs(io) == [] and any('아래 카메라' in x for x in io.said)
+
+
+def test_hand_camera_drops_during_search_puts_back_without_guidance_loop():
+    class IOd(IO):
+        def hand_camera_ok(self): return self.t < 3.0            # 집은 뒤 손 찾는 중 끊김
+    io = IOd('pull', hand=lambda t: None)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert seqs(io)[-1] == 'pick_driver-rev' and not any('뒤로 물러나' in x for x in io.said)

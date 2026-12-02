@@ -105,6 +105,11 @@ class FetchMission:
         if arm != 'idle':
             io.say('지금 다른 작업 중이에요. 하던 걸 먼저 끝내 주세요.')
             return self.fail()
+        cam_ok = getattr(io, 'hand_camera_ok', None)
+        if self.hand and cam_ok and not cam_ok():      # 손 카메라가 안 켜졌으면 집기 전에 멈춤 (12-02 실기: 노드가 죽은 채 집었다가 도로 넣음)
+            self.ev('⚠️', '손 카메라(아래)가 안 켜져 가져와줘를 시작하지 않음')
+            io.say('아래 카메라가 안 켜져서 손을 볼 수 없어요. 카메라 연결을 확인해 주세요.')
+            return self.fail()
         if not io.has_path(f'pick_{self.tool}') or not io.has_path('release'):
             io.say(f'아직 {self.name} 가져오는 동작을 배우지 않았어요.')
             return self.fail()
@@ -378,6 +383,9 @@ class FetchMission:
                 return h
             why = self.why_no_hand()
             io.log(f'손을 못 찾음 ({i + 1}번째): {why}')
+            if why == 'no_camera':                      # 손 카메라가 멈춤: 안내해도 소용없음 → 바로 제자리에 넣기
+                self.ev('⚠️', '손 카메라(아래) 영상이 끊김')
+                return None
             if why == 'cut':
                 self.ev('🔎', '몸이 화면 위로 잘림 → 한 걸음 뒤로 부탁')
                 io.say('한 걸음만 뒤로 물러나 주세요.')
@@ -394,6 +402,9 @@ class FetchMission:
         return None
 
     def why_no_hand(self):
+        cam_ok = getattr(self.io, 'hand_camera_ok', None)
+        if cam_ok and not cam_ok():
+            return 'no_camera'
         m = self.io.hand_frame()
         p = ho.biggest(m) if (m and self.in_target_dir(m)) else None
         if p is not None:

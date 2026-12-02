@@ -56,6 +56,9 @@ class Camera:
         self.dev, self.rotate180, self.log = dev, rotate180, log
         self.buf = LatestFrame()
         self.running = True
+        import os
+        if isinstance(dev, str) and dev.startswith('/dev/') and not os.path.exists(dev):
+            raise RuntimeError(f'카메라 {dev} 가 없음: USB 가 빠졌거나 인식이 안 됨 (ls -l /dev/v4l/by-id/ 로 확인)')
         disable_dynamic_framerate(dev, log)
         self.cap = cv2.VideoCapture(dev, cv2.CAP_V4L2)
         self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))

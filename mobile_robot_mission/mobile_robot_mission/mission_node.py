@@ -246,6 +246,10 @@ class MissionNode(Node):
     def sleep(self, sec):
         time.sleep(sec)
 
+    def hand_camera_ok(self, sec=2.0):
+        """손 카메라 인식 노드가 살아 있나 (쉬는 중에도 초당 1장은 보냄)."""
+        return time.time() - self.wrists_t < sec
+
     def hand_frame(self):
         """최근 0.3초 안의 /person/wrists 한 프레임 (없으면 None)."""
         return self.wrists if time.time() - self.wrists_t < 0.3 else None
