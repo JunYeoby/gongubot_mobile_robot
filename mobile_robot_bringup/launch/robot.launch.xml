@@ -34,7 +34,7 @@
        앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target.   front_video_device
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
        번호(/dev/videoN)는 꽂는 순서로 바뀌므로 고정 이름을 쓴다: 손 = udev 규칙(scripts/99-robot-cam.rules)의 /dev/robot_cam -->
-  <arg name="front_video_device" default="/dev/video0"/>
+  <arg name="front_video_device" default="/dev/v4l/by-id/usb-S1F0009330LB620O04003992_Integrated_Camera_SunplusIT_Inc-video-index0"/>
   <arg name="video_device" default="/dev/robot_cam"/>
   <arg name="camera_rotate180" default="true"/>
   <arg name="camera_source" default="device"/>
