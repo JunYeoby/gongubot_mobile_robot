@@ -2,7 +2,7 @@ from glob import glob
 
 from setuptools import setup
 
-package_name = 'mobile_robot_follow'
+package_name = 'mobile_robot_common'
 
 setup(
     name=package_name,
@@ -16,11 +16,10 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='JunYeoby',
-    description='Approach the person who raised a hand',
+    description='Shared pure-Python helpers: handover distance, hand math, scan reader, dated logs',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
-            'approach_node = mobile_robot_follow.approach_node:main',
         ],
     },
 )

@@ -43,7 +43,7 @@ ROS_DOMAIN_ID는 52 (노트북·빅핑키 같아야 함. 아직 양쪽 확인 �
 vicpinky_voice/            ← 저장소 루트 (패키지 여러 개)
 ├── mobile_robot_voice/        음성 (이 문서)
 ├── mobile_robot_perception/   손 든 사람 인식 (YOLO-pose)
-├── mobile_robot_follow/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
+├── mobile_robot_approach/       손 든 사람에게 다가가기 (카메라 방향 + 라이다 거리)
 ├── mobile_robot_arm/          OMX 받침 트레이 "받쳐줘"/"됐어" (웨이포인트 재생)
 ├── mobile_robot_interfaces/   메시지 (PersonTarget)
 └── mobile_robot_bringup/  노트북 쪽 전부 한 번에 켜는 launch (robot.launch.xml)
@@ -146,7 +146,7 @@ ros2 topic echo /voice/command
   → `tray_teach.wrap_risk` 로 **모든 팔 이동(tray_teach·grip_probe·arm_server) 전에 검사**: 지금·목표 부호가 반대이고 둘 다 70 넘음, 또는 한 번에 120 넘게 돎 → 이동 거부. 저장할 때 85 넘는 관절은 경고.
   **근본 해결은 남음**: 받쳐줘 hold(pan 99)·건넴 자세가 원래 경계 근처. 자세를 안쪽(±85 이내)으로 다시 잡거나, shoulder_pan 캘리브레이션을 90° 옮기기(모방학습 녹화 전에)
 - **잡았나·당겼나** (grip_probe 측정 → 반영): 빈손 47.5 / 드라이버 50.5 → 꽉 쥐기(c) 뒤 실측 드라이버 48.8~50.5라 `grasp_min` 48.2. 당김은 '목표와의 차이'로 보면 당길 때 처짐이 펴져 오히려 작아짐(실측 −1.3~−3.8) → 내민 직후 자세 대비 관절 움직임으로 판단, `pull_delta` 0.8. 그리퍼·손목 전류는 항상 같아서 안 씀. arm_server `sense`, mission 의 PICK 뒤 확인(빈손이면 한 번 재시도), WAIT_TAKE 에서 당기면 놓기. 노트북 카메라로 건넴 자세에서 그리퍼와 손이 같이 보이는 것 확인함(hand_view.jpg)
-- **다가가기 부드럽게** (`mobile_robot_follow/smooth.py`): 사용자 피드백 "이리 와 할 때 뚝뚝 끊겨서 옴, 좌우로 살짝 움직이면 부드러움이 없음" → 필터·데드밴드·연속 감속·잠깐 놓침 유지·히스테리시스·가속도 제한, 20 Hz. 시뮬레이션에서 멈췄다 가기 38회 → 0회. 실제 로봇 확인 전 (파라미터는 mobile_robot_follow/README.md)
+- **다가가기 부드럽게** (`mobile_robot_approach/smooth.py`): 사용자 피드백 "이리 와 할 때 뚝뚝 끊겨서 옴, 좌우로 살짝 움직이면 부드러움이 없음" → 필터·데드밴드·연속 감속·잠깐 놓침 유지·히스테리시스·가속도 제한, 20 Hz. 시뮬레이션에서 멈췄다 가기 38회 → 0회. 실제 로봇 확인 전 (파라미터는 mobile_robot_approach/README.md)
 
 0. ~~받쳐줘/됐어 실제 확인~~ → **완료 (2026-11-26, 사용자: 성공률 매우 높음).** 안전장치(팔 작업 중 주행 금지)도 실제로 확인함:
    따라오기 켠 상태에서 /arm/support → "팔 작업을 시작해서 멈출게요." 후 OFF, 다시 /follow/enable → success=False + "작업 중이에요…"
@@ -172,7 +172,7 @@ ros2 topic echo /voice/command
   - 결정: 팔 모터 장시간 유지 온도 문제는 시연에서 무시 (사용자 결정). 거치대는 상판 자석만으로는 밀려서 테이프로 고정
   - 겪은 일: 13번 모터(elbow) "Missing motor IDs" → 과부하 보호로 꺼진 것으로 보고 12V 전원 재투입 안내. 받침 트레이는 한 번에 뽑으면 브릿지가 실처럼 처져서 본체+아래 프레임 2조각으로 나눠 순간접착제로 붙임
 - `mobile_robot_perception`: YOLO11n-pose + ByteTrack. 점수 = (어깨 높이 − 손목 높이) / 어깨 너비, 0.3 초과가 1초 중 70% 이상이면 확정. `/person/target`(PersonTarget) 발행, `/person/select`·`/person/reset` 서비스. 책상 테스트 완료
-- `mobile_robot_follow` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
+- `mobile_robot_approach` `approach_node`: 카메라 방향 ±6° 안의 가장 가까운 라이다 점 덩어리 = 사람. 0.15 m/s, 1.0 m부터 감속, 0.5 m 정지, 회전 0.4 rad/s. 기본 꺼짐 + dry_run. 노트북 카메라 위치 `camera_x=-0.25`. **실제 로봇으로 따라오기 확인함.**
   - 남은 확인: `Ctrl+C` 때 정지 명령이 안 가던 문제를 고침(SignalHandlerOptions.NO) — 재확인 필요. 노드를 꺼도 로봇이 조금씩 움직였는데, 빅핑키 bringup에 0.5초 cmd_vel 타임아웃이 있으므로 **다른 노드가 `/cmd_vel`을 보내고 있었을 가능성** (`ros2 topic info /cmd_vel -v`로 확인 필요, ROS_DOMAIN_ID 충돌 의심)
 - 빅핑키 사실: `/cmd_vel`, `/scan_filtered`, 라이다는 base_link 기준 x=0.185에 **yaw 180°로 뒤집혀** 장착(TF로 처리), 최고 0.25 m/s, 가속 제한 0.4 m/s²
 

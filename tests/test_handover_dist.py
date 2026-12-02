@@ -4,8 +4,8 @@ import math
 
 import numpy as np
 
-from mobile_robot_follow import geometry as geo
-from mobile_robot_follow.smooth import SmoothFollower
+from mobile_robot_common import geometry as geo
+from mobile_robot_approach.smooth import SmoothFollower
 from mobile_robot_safety.mux_core import blocked_text
 from mobile_robot_mission.mission_node import Stall
 from mobile_robot_mission.fetch_mission import FetchMission

@@ -8,7 +8,8 @@ import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for p in ('mobile_robot_mission', 'mobile_robot_voice', 'mobile_robot_arm', 'mobile_robot_arm/scripts',
-          'mobile_robot_follow', 'mobile_robot_safety', 'mobile_robot_perception'):
+          'mobile_robot_common', 'mobile_robot_calibration', 'mobile_robot_tools',
+          'mobile_robot_approach', 'mobile_robot_safety', 'mobile_robot_perception'):
     sys.path.insert(0, os.path.join(ROOT, p))
 
 

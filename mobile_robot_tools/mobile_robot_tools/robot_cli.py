@@ -1,7 +1,7 @@
 """`robot` 명령: robot.launch.xml 을 켜되, 터미널에는 사건 한 줄씩만 보이게 거른다 (2026-12-01).
 
-  ros2 run mobile_robot_mission robot hand_give:=true            # 인자는 launch 그대로
-  (~/.bashrc:  alias robot='source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash && ros2 run mobile_robot_mission robot')
+  ros2 run mobile_robot_tools robot hand_give:=true            # 인자는 launch 그대로
+  (~/.bashrc:  alias robot='source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash && ros2 run mobile_robot_tools robot')
 
 거르는 것: launch 자체 안내([INFO] [launch]…, process started / finished cleanly), 줄 앞의 [노드-번호] 꼬리표.
 보이는 것: 사건(event_console), 팔 서버의 중요한 말, 경고·오류, 노드가 죽으면 한 줄.

@@ -60,7 +60,7 @@ _DIAG = []
 
 
 def diag(line):
-    """주기적인 숫자는 ~/robot_logs/YYYYMMDD/perception.log 로 (mobile_robot_mission.diag 와 같은 형식)."""
+    """주기적인 숫자는 ~/robot_logs/YYYYMMDD/perception.log 로 (mobile_robot_common.diag 와 같은 형식)."""
     import logging
     import os
     if not _DIAG:

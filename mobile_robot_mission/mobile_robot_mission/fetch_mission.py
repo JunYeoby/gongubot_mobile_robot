@@ -18,7 +18,7 @@
   되돌려 넣기는 저장하지 않는다: give 를 거꾸로 → pick_<tool> 을 거꾸로 (잡은 자리에서 그리퍼가 열려 공구가 칸에 들어감)
 """
 
-from . import handover as ho
+from mobile_robot_common import handover as ho
 
 TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너'}
 

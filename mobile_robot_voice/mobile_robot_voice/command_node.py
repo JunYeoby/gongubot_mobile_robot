@@ -8,7 +8,7 @@
 명령 → 동작 (해석 규칙은 command_rules.py, 나중에 LLM 으로 바꿔도 출력 형식은 같음)
   받쳐줘   → /arm/support        (mobile_robot_arm)
   됐어     → /arm/done
-  이리 와  → /person/select → /follow/enable true   (mobile_robot_perception, mobile_robot_follow)
+  이리 와  → /person/select → /follow/enable true   (mobile_robot_perception, mobile_robot_approach)
   ○○ 가져와줘 → /mission/request {"cmd":"fetch","tool":...}   (mobile_robot_mission, 여러 단계라 임무 노드가 지휘)
   멈춰     → /follow/enable false + /arm/stop (+ 임무 중이면 /mission/request cancel)
   됐어     → 임무가 "잡으세요" 기다리는 중이거나 멈춘 상태면 /mission/request confirm, 아니면 /arm/done

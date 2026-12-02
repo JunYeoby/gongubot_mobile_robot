@@ -20,7 +20,7 @@
 |---|---|---|
 | 대화 | 듣기(STT) → 명령 해석 → 말하기(TTS) | `mobile_robot_voice` |
 | 임무 | "가져와줘" 같은 일의 순서(상태 머신) | `mobile_robot_mission` |
-| 기술 | 사람 인식, 다가가기, 팔 동작, 주행 | `mobile_robot_perception`, `mobile_robot_follow`, `mobile_robot_arm` |
+| 기술 | 사람 인식, 다가가기, 팔 동작, 주행 | `mobile_robot_perception`, `mobile_robot_approach`, `mobile_robot_arm` |
 | 장치 | 바퀴 명령 정리, 모터 | `mobile_robot_safety`, LeRobot, 브링업 |
 
 **결과**: 기능을 추가해도 층 하나만 바뀌었다. "제자리로 가"는 대화층 규칙 한 줄, 임무층 함수 하나, 팔 서버 명령 하나로 끝났다.

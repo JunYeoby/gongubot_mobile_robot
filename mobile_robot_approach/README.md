@@ -1,4 +1,4 @@
-# mobile_robot_follow
+# mobile_robot_approach
 
 손 든 사람에게 다가가는 노드 (`approach_node`). 노트북에서 실행하고, 빅핑키에는 `/cmd_vel`만 보냅니다.
 
@@ -25,7 +25,7 @@
 ## 책상 테스트 [노트북] (로봇 없이, 안 움직임)
 ```bash
 ros2 launch mobile_robot_perception raised_hand.launch.xml          # 터미널 1
-ros2 run mobile_robot_follow approach_node                           # 터미널 2 (dry_run 기본)
+ros2 run mobile_robot_approach approach_node                           # 터미널 2 (dry_run 기본)
 ros2 service call /follow/enable std_srvs/srv/SetBool "{data: true}"   # 터미널 3
 ros2 topic echo /follow/cmd_vel_preview                          # 터미널 3
 ```
@@ -33,7 +33,7 @@ ros2 topic echo /follow/cmd_vel_preview                          # 터미널 3
 
 ## 실제 주행 (빅핑키에 올린 뒤)
 ```bash
-ros2 run mobile_robot_follow approach_node --ros-args -p dry_run:=false \
+ros2 run mobile_robot_approach approach_node --ros-args -p dry_run:=false \
   -p camera_x:=0.20 -p camera_y:=0.0 -p camera_yaw_deg:=0.0
 ```
 `camera_x/y/yaw`는 노트북 카메라의 실제 위치 (base_link 기준, m / 도).

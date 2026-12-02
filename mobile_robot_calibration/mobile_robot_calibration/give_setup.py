@@ -1,7 +1,7 @@
 """건네기 1단계: 팔이 손을 따라갈 위·아래 끝(로봇 한계)을 정한다. 손은 필요 없음 → 노트북 앞에서 키보드로.
 2단계(손 높이 매핑)는 give_sweep (정면에 서서, 키보드 없이).
 
-  ros2 run mobile_robot_mission give_setup          # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
+  ros2 run mobile_robot_calibration give_setup          # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
 
 조작 (팔이 건넴 자세로 간 뒤)
   w 꾹  위로      x 꾹  아래로      떼면  멈춤      Enter  저장      r  위아래 반대      q  그만
@@ -25,7 +25,7 @@ import sys
 import threading
 import time
 
-from . import handover as ho
+from mobile_robot_common import handover as ho
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 LOG_ROOT = os.path.expanduser('~/handover_logs')
@@ -295,7 +295,7 @@ def main():
         with open(SEQ_FILE, 'w') as f:
             json.dump(d2, f, indent=1)
         print(f'저장 → 팔꿈치 {d2["give_limits"][0]["q"][JOINT]:.1f}(위) ~ {d2["give_limits"][1]["q"][JOINT]:.1f}(아래)')
-        print('다음: 로봇 정면, 그리퍼에 손이 닿는 자리에서  ros2 run mobile_robot_mission give_sweep')
+        print('다음: 로봇 정면, 그리퍼에 손이 닿는 자리에서  ros2 run mobile_robot_calibration give_sweep')
         log('saved', d2['give_limits'])
     except KeyboardInterrupt:
         print('\n멈춤')

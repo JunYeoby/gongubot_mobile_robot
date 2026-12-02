@@ -1,7 +1,7 @@
 """새 give_setup: 키 → 방향, 저장 검사."""
 import pytest
 
-from mobile_robot_mission import give_setup as gs
+from mobile_robot_calibration import give_setup as gs
 
 
 def test_key_dir_hold_and_release():

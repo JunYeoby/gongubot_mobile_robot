@@ -1,23 +1,117 @@
-"""다른 모듈의 함수를 부르는데 그 함수가 없어진 경우 (정리하다 지운 load_calib 같은) 를 미리 잡는다."""
+"""이름이 어긋난 경우를 미리 잡는다 (패키지를 나누거나 이름을 바꾼 뒤 특히).
+
+1) 다른 모듈의 함수를 부르는데 그 함수가 없는 경우 (정리하다 지운 load_calib 같은)
+2) launch 가 부르는 실행 이름이 그 패키지 setup.py 에 없는 경우
+3) package.xml 이름 = 폴더 이름, 파이썬 모듈 폴더·resource 표시 파일이 있는지
+"""
 import ast
 import importlib
 import pathlib
+import re
 
-PKG = pathlib.Path(__file__).parent.parent / 'mobile_robot_mission' / 'mobile_robot_mission'
+ROOT = pathlib.Path(__file__).parent.parent
+PKGS = sorted(p for p in ROOT.glob('mobile_robot*') if (p / 'package.xml').exists())
+
+
+def _imports(tree, pkg):
+    """모듈 이름 별칭 → 'mobile_robot_x.mod' (from . import mod / from mobile_robot_x import mod)."""
+    mods = {}
+    for n in ast.walk(tree):
+        if not isinstance(n, ast.ImportFrom):
+            continue
+        base = pkg if (n.level == 1 and n.module is None) else n.module
+        if n.level > 1 or not base or not base.startswith('mobile_robot'):
+            continue
+        for al in n.names:
+            full = f'{base}.{al.name}'
+            if importlib.util.find_spec(base) and _is_module(full):
+                mods[al.asname or al.name] = full
+    return mods
+
+
+def _is_module(name):
+    try:
+        return importlib.util.find_spec(name) is not None
+    except (ImportError, ValueError):
+        return False
 
 
 def test_module_attributes_exist():
     missing = []
-    for f in PKG.glob('*.py'):
-        tree = ast.parse(f.read_text())
-        mods = {}
-        for n in ast.walk(tree):
-            if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module is None:
-                for al in n.names:
-                    mods[al.asname or al.name] = f'mobile_robot_mission.{al.name}'
-        for n in ast.walk(tree):
-            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in mods:
-                m = importlib.import_module(mods[n.value.id])
-                if not hasattr(m, n.attr):
-                    missing.append(f'{f.name}: {n.value.id}.{n.attr}')
+    for pkg_dir in PKGS:
+        for f in (pkg_dir / pkg_dir.name).glob('*.py'):
+            tree = ast.parse(f.read_text())
+            mods = _imports(tree, pkg_dir.name)
+            for n in ast.walk(tree):
+                if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in mods:
+                    m = importlib.import_module(mods[n.value.id])
+                    if not hasattr(m, n.attr):
+                        missing.append(f'{pkg_dir.name}/{f.name}: {n.value.id}.{n.attr}')
     assert not missing, missing
+
+
+def _top_names(path):
+    """파일을 import 하지 않고(ROS 없이) 맨 위에 정의된 이름들."""
+    names = set()
+    for n in ast.parse(path.read_text()).body:
+        if isinstance(n, (ast.FunctionDef, ast.ClassDef)):
+            names.add(n.name)
+        elif isinstance(n, ast.Assign):
+            names |= {t.id for t in ast.walk(n) if isinstance(t, ast.Name)}
+        elif isinstance(n, (ast.Import, ast.ImportFrom)):
+            names |= {(al.asname or al.name).split('.')[0] for al in n.names}
+    return names
+
+
+def test_from_imports_exist():
+    """from mobile_robot_x.mod import a, b → a, b 가 그 파일에 정말 있는지."""
+    missing = []
+    for pkg_dir in PKGS:
+        for f in (pkg_dir / pkg_dir.name).glob('*.py'):
+            for n in ast.walk(ast.parse(f.read_text())):
+                if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module.startswith('mobile_robot') \
+                        and n.module.count('.') == 1 and not n.module.endswith('.msg'):
+                    pkg, mod = n.module.split('.')
+                    target = ROOT / pkg / pkg / f'{mod}.py'
+                    if not target.exists():
+                        missing.append(f'{f.name}: {n.module} 파일 없음')
+                        continue
+                    have = _top_names(target)
+                    missing += [f'{f.name}: {n.module}.{al.name}' for al in n.names if al.name not in have]
+    assert not missing, missing
+
+
+def entry_points(pkg_dir):
+    s = (pkg_dir / 'setup.py').read_text() if (pkg_dir / 'setup.py').exists() else ''
+    return set(re.findall(r"'(\w+) = ", s))
+
+
+def test_launch_execs_exist():
+    ours = {p.name: entry_points(p) for p in PKGS}
+    bad = []
+    for lf in ROOT.glob('mobile_robot*/launch/*.xml'):
+        for pkg, exe in re.findall(r'pkg="([^"]+)" exec="([^"]+)"', lf.read_text()):
+            if pkg.startswith('mobile_robot') and exe not in ours.get(pkg, set()):
+                bad.append(f'{lf.name}: {pkg} {exe}')
+        for pkg in re.findall(r'find-pkg-share (\w+)', lf.read_text()):
+            if pkg.startswith('mobile_robot') and pkg not in ours:
+                bad.append(f'{lf.name}: find-pkg-share {pkg}')
+    assert not bad, bad
+
+
+def test_package_layout():
+    bad = []
+    for p in PKGS:
+        name = re.search(r'<name>(\w+)</name>', (p / 'package.xml').read_text()).group(1)
+        if name != p.name:
+            bad.append(f'{p.name}: package.xml 이름 {name}')
+        if (p / 'setup.py').exists() and 'packages=[package_name]' in (p / 'setup.py').read_text():
+            if f"package_name = '{p.name}'" not in (p / 'setup.py').read_text():
+                bad.append(f'{p.name}: setup.py package_name')
+            for need in (p / p.name / '__init__.py', p / 'resource' / p.name, p / 'setup.cfg'):
+                if not need.exists():
+                    bad.append(f'{p.name}: {need.relative_to(ROOT)} 없음')
+        for dep in re.findall(r'<exec_depend>(mobile_robot\w*)</exec_depend>', (p / 'package.xml').read_text()):
+            if not (ROOT / dep / 'package.xml').exists():
+                bad.append(f'{p.name}: 없는 패키지에 의존 {dep}')
+    assert not bad, bad

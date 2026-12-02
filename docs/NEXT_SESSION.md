@@ -34,7 +34,7 @@
 ```bash
 # [빅핑키] ssh vic1
 ros2 launch vicpinky_bringup bringup.launch.xml
-# [노트북] 터미널 1 (~/.bashrc 별칭: ros2 run mobile_robot_mission robot)
+# [노트북] 터미널 1 (~/.bashrc 별칭: ros2 run mobile_robot_tools robot)
 robot                        # 전부 켜짐 (팔·음성·카메라·이리 와·손 건네기). 바퀴 없이: robot dry_run:=true
 # 빌드 (robot 끈 상태, 빈 터미널)
 cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
@@ -45,7 +45,7 @@ python3 -m pytest -q tests        # 109개
 - 숫자 기록(당김 대기·온도·인식 속도): `~/robot_logs/YYYYMMDD/*.log`, 노드 로그: `~/.ros/log/latest`
 - 녹화: `~/handover_logs/<시각>-<작업>/` (video.mp4, frames.csv, wrists.csv)
 - 보정: `~/give_grid.json`(손 y ↔ 팔 자세, **dist = 건넴 거리 D**), `~/tray_seq.json`(경로·give_grid·give_limits). 지금 값 = 12-01 손 매핑 + D 1.04 m(어깨 폭으로 추정). 12-02 보정은 `.bak-today`.
-- 보정을 다시 할 때: `ros2 run mobile_robot_mission give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
+- 보정을 다시 할 때: `ros2 run mobile_robot_calibration give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
 
 ## 3. 합의한 다음 순서 (2026-12-02)
 사용자 결정: **ROS 표준 패키지로 바꾸고, 정갈한 모듈로 다듬은 뒤, 모방학습 결과를 낸다.** 팀원들이 이 모듈을 토대로 자기 것을 진행할 수 있게.
@@ -58,7 +58,7 @@ python3 -m pytest -q tests        # 109개
 2. **저장소 정리** (동작 변화 없음)
    - LICENSE(Apache-2.0), CI(GitHub Actions: pytest, 가능하면 ros-tooling/action-ros-ci), `.gitignore` 의 *.png/*.jpg 전체 차단 풀기, 문서 docs/ 로(HANDOFF, IL_PLAN), `hand_raise_test.py`(데모) 이름 정리.
    - 보정값 이력 보관(덮어쓰기 방지): 시각별 저장 + 현재 링크.
-   - 패키지 나누기: mission(임무만) / calibration(give_setup·give_sweep·reach_measure·pull_probe) / tools(event_console·robot·recorder) / common(거리·손 계산·로그, 지금 mission 이 mobile_robot_follow.geometry 를 가져다 씀).
+   - 패키지 나누기: mission(임무만) / calibration(give_setup·give_sweep·reach_measure·pull_probe) / tools(event_console·robot·recorder) / common(거리·손 계산·로그, 지금 mission 이 mobile_robot_common.geometry 를 가져다 씀).
    - 이름: 패키지 `mobile_robot_*` **완료 (2026-12-02, 브랜치 `refactor/mobile-robot-names`)**. 빅핑키 제조사 `vicpinky_bringup`, 작업 폴더 `~/vicpinky_ws` 는 그대로. 저장소 이름은 `gongubot_mobile_robot` 으로 바꿈 (노트북 폴더 이름은 그대로).
    - 설정값 → `config/*.yaml`.
    - 작업 방식: 기능 브랜치 → 테스트 → main, 중요한 시점 태그.
@@ -82,7 +82,7 @@ python3 -m pytest -q tests        # 109개
 | `mobile_robot_mission/fetch_mission.py` | 가져와줘 상태 머신 (가짜 io 로 테스트) |
 | `mobile_robot_mission/mission_node.py` | 임무 노드: 팔 클라이언트, 당김 감지, 돌기·거리 맞추기(steer), 다가가기 끄기 |
 | `mobile_robot_mission/handover.py` | 내민 손 고르기·높이 매핑 |
-| `mobile_robot_follow/approach_node.py`, `geometry.py`, `smooth.py`, `scan_reader.py` | 이리 와, 건넴 거리 공용 계산 |
+| `mobile_robot_approach/approach_node.py`, `geometry.py`, `smooth.py`, `scan_reader.py` | 이리 와, 건넴 거리 공용 계산 |
 | `mobile_robot_safety/config/twist_mux.yaml`, `wheel_guard.py`, `mux_core.py` | 바퀴 중재 (표준 twist_mux + 잠금·브레이크·알림) |
 | `mobile_robot_arm/scripts/arm_server.py`, `mobile_robot_arm/arm_bridge.py` | 팔 서버(LeRobot), ROS 다리 |
 | `mobile_robot_perception/raised_hand_node.py`, `camera.py` | 카메라·자세 인식 |

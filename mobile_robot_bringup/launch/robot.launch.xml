@@ -75,7 +75,7 @@
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
   <arg name="record" default="true"/>
-  <node pkg="mobile_robot_mission" exec="handover_recorder" name="handover_recorder" output="$(var out)"
+  <node pkg="mobile_robot_tools" exec="handover_recorder" name="handover_recorder" output="$(var out)"
         if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')">
     <param name="rotate180" value="$(var camera_rotate180)"/>
     <param name="compressed" value="$(eval '\'$(var camera_source)\' == \'device\'')"/>
@@ -106,7 +106,7 @@
   </group>
 
   <group if="$(var follow)">
-    <node pkg="mobile_robot_follow" exec="approach_node" name="approach_node" output="$(var out)">
+    <node pkg="mobile_robot_approach" exec="approach_node" name="approach_node" output="$(var out)">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 twist_mux 를 거친다 -->
       <param name="cmd_topic" value="/cmd_vel_follow"/>
@@ -114,7 +114,7 @@
     </node>
   </group>
   <!-- 터미널 한 줄 사건 + 켤 때 준비 점검 (켠 부분만 점검) -->
-  <node pkg="mobile_robot_mission" exec="event_console" name="event_console" output="screen">
+  <node pkg="mobile_robot_tools" exec="event_console" name="event_console" output="screen">
     <param name="expect_arm" value="$(var arm)"/>
     <param name="expect_camera" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
     <param name="expect_odom" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>

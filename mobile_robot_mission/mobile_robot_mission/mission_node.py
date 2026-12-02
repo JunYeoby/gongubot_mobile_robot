@@ -50,10 +50,10 @@ from std_msgs.msg import String
 
 from mobile_robot_arm.arm_client import send
 
-from mobile_robot_follow import geometry as geo
+from mobile_robot_common import geometry as geo
 
-from . import handover
-from .diag import diag_logger
+from mobile_robot_common import handover
+from mobile_robot_common.diag import diag_logger
 from .fetch_mission import FetchMission, recover
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
@@ -121,7 +121,7 @@ class MissionNode(Node):
         self.dist_max_move = p('dist_max_move', 0.40).value       # 거리 맞추려 바퀴로 최대 이만큼만 [m]
         self.dist_speed = p('dist_speed', 0.06).value             # 그때 속도 [m/s] (천천히)
         try:
-            from mobile_robot_follow.scan_reader import ScanReader
+            from mobile_robot_common.scan_reader import ScanReader
             self.scan = ScanReader(self, p('scan_topic', '/scan_filtered').value)
         except Exception as e:                       # 라이다 없이도 임무는 돎 (거리 맞추기만 건너뜀)
             self.scan = None

@@ -1,5 +1,5 @@
 """손 따라 건네기 계산 (mobile_robot_mission/handover.py)."""
-from mobile_robot_mission import handover as ho
+from mobile_robot_common import handover as ho
 
 
 def person(lw, rw, box=(100, 50, 400, 470), pid=1, sh=((150, 150, .9), (260, 150, .9))):

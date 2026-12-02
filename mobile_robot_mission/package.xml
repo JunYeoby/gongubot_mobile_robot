@@ -3,7 +3,7 @@
 <package format="3">
   <name>mobile_robot_mission</name>
   <version>0.1.0</version>
-  <description>Mission layer for Vic Pinky: multi-step tasks (fetch tool)</description>
+  <description>Mission layer: multi-step tasks (fetch tool) state machine</description>
   <maintainer email="junyeoby@users.noreply.github.com">JunYeoby</maintainer>
   <license>Apache-2.0</license>
 
@@ -12,10 +12,10 @@
   <exec_depend>nav_msgs</exec_depend>
   <exec_depend>std_msgs</exec_depend>
   <exec_depend>sensor_msgs</exec_depend>
-  <exec_depend>mobile_robot_arm</exec_depend>
-  <exec_depend>mobile_robot_follow</exec_depend>
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
+  <exec_depend>mobile_robot_arm</exec_depend>
+  <exec_depend>mobile_robot_common</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

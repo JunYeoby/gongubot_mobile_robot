@@ -1,6 +1,6 @@
 """건네기 2단계: 손 높이(화면 y) ↔ 팔 높이 매핑을 키보드 없이 잰다 (자동 훑기).
 
-  ros2 run mobile_robot_mission give_sweep          # robot hand_give:=true, 팔은 home, 공구는 빼 둠, give_setup(팔 한계) 먼저
+  ros2 run mobile_robot_calibration give_sweep          # robot hand_give:=true, 팔은 home, 공구는 빼 둠, give_setup(팔 한계) 먼저
 
 사람은 로봇 정면, 그리퍼에 손이 닿는 자리에 선다. 프로그램을 켠 뒤 Enter 한 번이면 나머지는 스피커 안내대로:
   팔이 위 끝 → 아래 끝을 N(기본 5)단계로 스스로 옮겨 감. 단계마다
@@ -18,7 +18,7 @@ import sys
 import threading
 import time
 
-from . import handover as ho
+from mobile_robot_common import handover as ho
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll']
@@ -95,7 +95,7 @@ def main():
             self.rec = self.create_publisher(String, '/handover/record', 10)
             self.say_pub = self.create_publisher(String, '/robot/say', 10)
             try:
-                from mobile_robot_follow.scan_reader import ScanReader
+                from mobile_robot_common.scan_reader import ScanReader
                 self.scan = ScanReader(self)
             except Exception as e:
                 print('  라이다 못 읽음 (건넴 거리 D 없이 저장):', e)
@@ -103,7 +103,7 @@ def main():
 
         def dist(self):
             """지금 사람까지 거리 [m] (라이다, 이리 와·가져와줘와 같은 계산). 못 재면 None."""
-            from mobile_robot_follow import geometry as geo
+            from mobile_robot_common import geometry as geo
             m = self.msg if self.msg and time.time() - self.t < 0.3 else None
             pts = self.scan.points() if self.scan else None
             per = ho.biggest(m) if m else None
@@ -173,7 +173,7 @@ def main():
             d = json.load(f)
         limits = d.get('give_limits')
         if not limits or len(limits) != 2:
-            raise SystemExit('팔 한계가 없습니다. 먼저 노트북 앞에서  ros2 run mobile_robot_mission give_setup')
+            raise SystemExit('팔 한계가 없습니다. 먼저 노트북 앞에서  ros2 run mobile_robot_calibration give_setup')
         if call('status').get('state') != 'idle':
             raise SystemExit('팔이 home(idle)이 아닙니다. "핑키야, 제자리로 가" 뒤 다시')
         t_end = time.time() + 10

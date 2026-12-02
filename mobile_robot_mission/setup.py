@@ -16,18 +16,11 @@ setup(
     install_requires=['setuptools'],
     zip_safe=True,
     maintainer='JunYeoby',
-    description='Mission layer: multi-step tasks (fetch tool)',
+    description='Mission layer: multi-step tasks (fetch tool) state machine',
     license='Apache-2.0',
     entry_points={
         'console_scripts': [
             'mission_node = mobile_robot_mission.mission_node:main',
-            'give_setup = mobile_robot_mission.give_setup:main',
-            'reach_measure = mobile_robot_mission.reach_measure:main',
-            'give_sweep = mobile_robot_mission.give_sweep:main',
-            'pull_probe = mobile_robot_mission.pull_probe:main',
-            'handover_recorder = mobile_robot_mission.handover_recorder:main',
-            'event_console = mobile_robot_mission.event_console:main',
-            'robot = mobile_robot_mission.robot_cli:main',
         ],
     },
 )

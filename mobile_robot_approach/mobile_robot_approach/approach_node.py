@@ -41,7 +41,7 @@ from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
 from mobile_robot_interfaces.msg import PersonTarget
 
-from .geometry import load_handover_dist, find_person, front_clearance, scan_to_points
+from mobile_robot_common.geometry import load_handover_dist, find_person, front_clearance, scan_to_points
 from .smooth import SmoothFollower
 
 

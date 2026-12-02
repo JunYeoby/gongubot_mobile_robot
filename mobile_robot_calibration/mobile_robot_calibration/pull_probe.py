@@ -1,6 +1,6 @@
 """당김 측정: 사람이 공구를 잡고 당길 때 팔 관절이 얼마나 밀리고(위치), 모터 전류(힘)가 얼마나 바뀌는지 높이별로 잰다.
 
-  ros2 run mobile_robot_mission pull_probe          # robot hand_give:=true, 팔은 home, 드라이버는 칸에
+  ros2 run mobile_robot_calibration pull_probe          # robot hand_give:=true, 팔은 home, 드라이버는 칸에
 
 순서 (스피커 안내대로, 키보드는 처음 Enter 한 번)
   팔이 드라이버를 집어 건넴 높이(위·가운데·아래)로 차례로 감. 높이마다

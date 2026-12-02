@@ -5,7 +5,7 @@
 ```
 "핑키야, 드라이버 가져와줘" → stt → command_node ─/mission/request {"cmd":"fetch","tool":"driver"}─▶ mission_node
                                                                                                    ├─ 팔: arm_server "run" (소켓)
-                                                                                                   ├─ 바퀴: /cmd_vel_mission → cmd_vel_mux (손 쪽으로 몸 돌릴 때)
+                                                                                                   ├─ 바퀴: /cmd_vel_mission → twist_mux (손 쪽으로 몸 돌릴 때)
                                                                                                    └─ 말: /robot/say → tts
 ```
 
@@ -50,7 +50,7 @@ stateDiagram-v2
 | PUT_BACK | `give` 거꾸로 → `pick_<tool>` 거꾸로 = 공구를 칸에 도로 넣음 | "안 가져가셔서 다시 넣어 둘게요." |
 | STOPPED | "멈춰"로 멈춘 상태. 팔은 그 자리에서 힘 유지 | "멈췄어요. '됐어'라고 하시면 공구를 제자리에 넣을게요." |
 
-임무 중에는 "받쳐줘"·"이리 와"를 받지 않는다 ("지금 공구 전달 중이에요"). 팔이 공구를 든 상태(`holding`)에서는 cmd_vel_mux 가 다가가기·Nav2 를 막는다.
+임무 중에는 "받쳐줘"·"이리 와"를 받지 않는다 ("지금 공구 전달 중이에요"). 팔이 공구를 든 상태(`holding`)에서는 twist_mux 잠금(wheel_guard)이 다가가기·Nav2 를 막는다.
 
 ## 팔 경로 배우기 (`tray_teach.py`, 이름 고정)
 
@@ -122,7 +122,7 @@ ros2 topic echo /mission/state      # 상태 변화 보기
 - 손 높이: 손목 키포인트 그대로 → 한 프레임 튐 버리기(60px, 3프레임) → One Euro 필터 → 12px 데드밴드 → 위·아래 두 점 직선 매핑.
 
 준비 (환경이 바뀌면 이것만 다시)
-1. `robot hand_give:=true`, 공구 없이, 팔은 home → 다른 터미널에서 `ros2 run mobile_robot_mission give_setup`
+1. `robot hand_give:=true`, 공구 없이, 팔은 home → 다른 터미널에서 `ros2 run mobile_robot_calibration give_setup`
    - 팔이 건넴 자세로 감 → **w 꾹 = 위로, x 꾹 = 아래로, 떼면 멈춤** (팔 서버 `jog`: 속도·가속 제한, 0.5초 안 오면 스스로 멈춤)
    - 위 끝에서 손바닥을 그리퍼 앞에 대고 Enter (팔 자세 + 손목 y + 가로 위치 + 어깨 폭), 아래 끝에서 Enter (손 안 보이면 화면 아래 끝)
    - 결과: 손목 y 두 점 ↔ 팔 자세 두 개. 기록은 `~/handover_logs/setup-날짜/setup.log`

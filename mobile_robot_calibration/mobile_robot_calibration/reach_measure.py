@@ -1,7 +1,7 @@
 """건넴 거리(D) 측정: 몸이 카메라에 다 보이면서, 팔만 뻗어 그리퍼에 닿는 거리를 찾는다.
 
-  ros2 run mobile_robot_mission reach_measure                 # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
-  ros2 run mobile_robot_mission reach_measure 0.7 0.9 1.1     # 잴 거리 바꾸기 [m]
+  ros2 run mobile_robot_calibration reach_measure                 # robot hand_give:=true 가 켜져 있고, 팔은 home, 공구는 빼 둠
+  ros2 run mobile_robot_calibration reach_measure 0.7 0.9 1.1     # 잴 거리 바꾸기 [m]
 
 거리를 미리 잴 필요 없음: 그리퍼에 손이 겨우 닿는 곳에서 시작해 한 번에 반 걸음씩 뒤로 물러나며 잰다.
 (미터 값은 정한 자리 하나만 나중에 재면 됨. 어깨 폭 px 가 거리 대신 기록됨)
@@ -21,7 +21,7 @@ import sys
 import threading
 import time
 
-from . import handover as ho
+from mobile_robot_common import handover as ho
 
 KP = ('ls', 'rs', 'le', 're', 'lw', 'rw')
 MEASURE_SEC = 3.0
