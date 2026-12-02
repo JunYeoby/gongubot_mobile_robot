@@ -139,7 +139,11 @@ class ApproachNode(Node):
                 t = self.tf_buf.lookup_transform(self.base_frame, msg.header.frame_id, Time(),
                                                  timeout=Duration(seconds=0.1))
             except Exception as e:
-                self.get_logger().warn(f'라이다 TF 없음: {e}', throttle_duration_sec=5.0)
+                # 켠 직후엔 빅핑키의 TF(robot_state_publisher)가 아직 안 와서 잠깐 없는 게 정상 → 5초 넘게 없을 때만 경고
+                self.tf_wait = getattr(self, 'tf_wait', None) or time.time()
+                if time.time() - self.tf_wait > 5.0:
+                    self.get_logger().warn(f'라이다 TF 없음 (빅핑키 bringup 의 robot_state_publisher 확인): {e}',
+                                           throttle_duration_sec=10.0)
                 return
             q = t.transform.rotation
             yaw = math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z))
