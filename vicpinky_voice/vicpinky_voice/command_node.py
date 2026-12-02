@@ -91,6 +91,8 @@ class CommandNode(Node):
 
     def do_done(self, _):
         if self.mission in ('WAIT_TAKE', 'STOPPED'):
+            if self.mission == 'STOPPED':
+                self.lock(False)          # 멈춘 뒤 '됐어' = 정리하라 → 잠금을 풀어야 몸 되돌리기가 안 막힘
             self.mission_req(cmd='confirm')
             return
         if self.busy_with_mission():
@@ -147,6 +149,7 @@ class CommandNode(Node):
 
     def do_home(self, _):
         # 임무 중이든 아니든 임무 노드가 판단 (공구를 들고 있으면 제자리에 넣고, 아니면 찍어 둔 길로 home)
+        self.lock(False)                  # 멈춤 잠금이 남아 있으면 몸 되돌리기가 막힘
         self.mission_req(cmd='home')
 
     def do_go(self, intent):

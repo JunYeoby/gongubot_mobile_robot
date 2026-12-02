@@ -24,7 +24,7 @@ from rclpy.node import Node
 from rclpy.qos import DurabilityPolicy, QoSProfile
 from std_msgs.msg import Bool, String
 
-from .mux_core import Mux, Source
+from .mux_core import Mux, Source, blocked_text
 
 ARM_BUSY = ('moving_support', 'supporting', 'moving_done', 'moving_run', 'holding', 'tracking', 'stopped', 'error')
 ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # 팔이 실제로 움직이는 중 → 바퀴 전부 0
@@ -57,6 +57,7 @@ class CmdVelMux(Node):
         self.create_timer(0.05, self.tick)
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.last_report = None
+        self.last_blocked = ''
         self.get_logger().info(f'cmd_vel_mux 시작 → {out}')
 
     def event(self, icon, text):
@@ -90,6 +91,10 @@ class CmdVelMux(Node):
         if report != self.last_report:
             self.get_logger().info(f'통과: {report}')
             self.last_report = report
+            b = blocked_text(reason)
+            if b and b != self.last_blocked:          # 막힘은 숨기지 않고 터미널에 한 줄 (바뀔 때만)
+                self.event('🚧', b)
+            self.last_blocked = b
         self.pub_active.publish(String(data=report))
 
     def destroy_node(self):

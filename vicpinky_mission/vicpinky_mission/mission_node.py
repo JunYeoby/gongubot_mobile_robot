@@ -59,6 +59,24 @@ SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_BACK', 'PUT_BACK')
 
 
+class Stall:
+    """바퀴에 계속 명령하는데 window 초 동안 min_move 만큼도 안 움직이면 '막힘'.
+    값은 누적 이동량(도 또는 m). 가속 제한(0.4 m/s²)을 넣어도 1.5초면 최소 속도로 6 cm·12° 는 움직인다."""
+
+    def __init__(self, window=1.5, min_move=1.0):
+        self.window, self.min_move = window, min_move
+        self.t0, self.v0 = None, None
+
+    def pause(self, now):
+        self.t0 = None
+
+    def stuck(self, now, value):
+        if self.t0 is None or abs(value - self.v0) >= self.min_move:
+            self.t0, self.v0 = now, value
+            return False
+        return now - self.t0 > self.window
+
+
 class MissionNode(Node):
     def __init__(self):
         super().__init__('mission_node')
@@ -94,6 +112,8 @@ class MissionNode(Node):
             self.scan = None
             self.get_logger().warn(f'라이다 못 읽음 → 건넴 거리 맞추기 안 함: {e}')
         self.odom_xy = None
+        self.mux_report = ''
+        self.create_subscription(String, '/cmd_vel_mux/active', self.on_mux, 10)
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_state = self.create_publisher(String, '/mission/state', latched)
@@ -308,12 +328,16 @@ class MissionNode(Node):
         goal = math.radians(deg)
         total, prev = 0.0, self.yaw                   # 돌아간 각도를 조금씩 더해서 180° 도 정확히
         t_end = time.time() + 15.0
+        stall = Stall()
         while time.time() < t_end and not self.cancel.is_set():
             y = self.yaw
             total += math.atan2(math.sin(y - prev), math.cos(y - prev))
             prev = y
             left = goal - total
             if abs(left) < math.radians(3):
+                break
+            if stall.stuck(time.time(), math.degrees(total)):
+                self.stalled('돌기')
                 break
             t = Twist()
             t.angular.z = max(-0.5, min(0.5, 1.2 * left))
@@ -372,9 +396,13 @@ class MissionNode(Node):
         x0, y0 = self.odom_xy
         hfov = (self.hand_cfg or {}).get('hfov', geo.HFOV_DEG)
         t_end, lost_since, why = time.time() + 15.0, None, '시간 초과'
+        stall = Stall(min_move=0.01)
         while time.time() < t_end:
             if self.cancel.is_set():
                 why = '멈춤'
+                break
+            if stall.stuck(time.time(), math.hypot(self.odom_xy[0] - x0, self.odom_xy[1] - y0)):
+                why = self.stalled('거리 맞추기')
                 break
             if math.hypot(self.odom_xy[0] - x0, self.odom_xy[1] - y0) >= self.dist_max_move:
                 why = f'{self.dist_max_move:.2f} m 까지만'
@@ -387,6 +415,7 @@ class MissionNode(Node):
                 pos = geo.find_person(pts, (self.cam_x, geo.CAM_Y),
                                       geo.bearing_from_u(u, m.get('w', 640), hfov))
             if pos is None:
+                stall.pause(time.time())                       # 일부러 멈춘 동안은 '안 움직임'으로 안 셈
                 lost_since = lost_since or time.time()
                 if time.time() - lost_since > 0.5:
                     why = '사람을 놓침'
@@ -410,6 +439,17 @@ class MissionNode(Node):
             time.sleep(0.05)
         time.sleep(0.4)                              # 완전히 선 뒤에 팔을 움직이도록
         return why == '', why
+
+    def on_mux(self, m):
+        self.mux_report = m.data
+
+    def stalled(self, what):
+        """바퀴에 명령했는데 안 움직임: 무엇이 막는지 터미널에 알리고 멈춤 (조용히 15초 기다리지 않음)."""
+        self.pub_cmd.publish(Twist())
+        why = self.mux_report or 'cmd_vel_mux 응답 없음 (빅핑키 bringup 확인)'
+        self.get_logger().warn(f'{what}: 바퀴가 안 움직임 ({why})')
+        self.event('🚧', f'{what} 못 함: 바퀴가 안 움직임 ({why})')
+        return '바퀴가 안 움직임'
 
     def on_odom(self, m):
         self.odom_xy = (m.pose.pose.position.x, m.pose.pose.position.y)

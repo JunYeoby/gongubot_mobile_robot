@@ -6,7 +6,8 @@ import numpy as np
 
 from vicpinky_follow import geometry as geo
 from vicpinky_follow.smooth import SmoothFollower
-from vicpinky_safety.mux_core import Mux, Source
+from vicpinky_safety.mux_core import Mux, Source, blocked_text
+from vicpinky_mission.mission_node import Stall
 from vicpinky_mission.fetch_mission import FetchMission
 from test_fetch_mission import IO, HAND
 
@@ -74,7 +75,27 @@ def test_arm_moving_blocks_every_source_holding_blocks_only_follow():
     cmd, who, why = m.select(0.35)
     assert who is None and 'arm_moving' in why
     m.stop_lock = True
-    assert m.select(0.4)[2] == 'stop_lock'
+    assert m.select(0.4)[2] == 'stop_lock(teleop,mission,follow)'
+
+
+def test_block_is_announced_not_silent():
+    assert blocked_text('arm_moving(mission)') == '바퀴 막힘: mission ← 팔이 움직이는 중'
+    assert blocked_text('stop_lock(mission)') == '바퀴 막힘: mission ← 멈춤 잠금'
+    assert blocked_text('stop_lock') == ''                    # 아무도 안 움직이려 했으면 알릴 것 없음
+
+
+def test_stall_detects_wheels_not_moving():
+    s = Stall(window=1.5, min_move=1.0)
+    assert not s.stuck(0.0, 0.0)
+    assert not s.stuck(1.0, 0.3)
+    assert s.stuck(1.6, 0.5)                                  # 1.5초 동안 1° 도 안 돎 → 막힘
+    s2 = Stall(window=1.5, min_move=1.0)
+    for i in range(30):                                       # 계속 도는 중이면 막힘 아님
+        assert not s2.stuck(i * 0.1, i * 1.5)
+    s3 = Stall()
+    s3.stuck(0.0, 0.0)
+    s3.pause(1.0)                                             # 일부러 멈춘 시간은 안 셈
+    assert not s3.stuck(2.0, 0.0) and not s3.stuck(3.0, 0.0) and s3.stuck(3.6, 0.0)
 
 
 # ---------- 가져와줘 거리 맞추기 ----------

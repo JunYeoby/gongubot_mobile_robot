@@ -361,7 +361,8 @@ class FetchMission:
                     io.log(f'거리 맞추기 멈춤: {why}')
                     if why == '멈춤':
                         raise Cancelled()
-                    self.ev('⚠️', f'거리 맞추기 멈춤: {why}')
+                    if why != '바퀴가 안 움직임':          # 그건 mission_node 가 이유와 함께 이미 알림
+                        self.ev('⚠️', f'거리 맞추기 멈춤: {why}')
                     return moved
                 continue                                    # 다시 재서 확인
             if attempt == 2:

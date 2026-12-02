@@ -5,6 +5,8 @@
 - 팔 잠금(arm_lock)이 켜지면 blocked_by_arm 인 입력만 막는다 (다가가기·Nav2). 임무·수동조작은 통과
   (공구를 들고 '서 있는' 팔은 임무가 몸을 돌리고 거리를 맞춰야 하므로)
 - 팔 움직임 잠금(arm_moving)이 켜지면 모든 입력을 막는다: 팔이 실제로 움직이는 동안은 누구도 바퀴를 못 움직임
+- 막을 때는 이유에 막힌 입력 이름을 붙인다 (예: 'arm_moving(mission)'). cmd_vel_mux 가 이걸 터미널 한 줄로 알림
+  → '누가 누구를 조용히 막는' 일이 없게
 - 통과하던 입력이 끊기거나 막히면 정지 명령(0)을 한 번 보낸다. 아무것도 없을 때 0 을 계속 보내지는 않는다
   (그러면 mux 밖에서 /cmd_vel 로 직접 보내는 키보드 조작을 방해하므로)
 """
@@ -40,7 +42,8 @@ class Mux:
         live = [s for s in self.sources.values() if now - s.last_t <= s.timeout]
         reason = ''
         if self.stop_lock:
-            live, reason = [], 'stop_lock'
+            reason = 'stop_lock' + ('(' + ','.join(x.name for x in live) + ')' if live else '')
+            live = []
         elif self.arm_moving:
             blocked = [s.name for s in live]
             live = []
@@ -59,3 +62,14 @@ class Mux:
             return None, None, reason
         self.active = best.name
         return best.cmd, best.name, reason
+
+
+KO = {'stop_lock': '멈춤 잠금', 'arm_moving': '팔이 움직이는 중', 'arm_lock': '팔 작업 중'}
+
+
+def blocked_text(reason):
+    """'arm_moving(mission)' → '바퀴 막힘: mission ← 팔이 움직이는 중'. 막힌 입력이 없으면 ''."""
+    if '(' not in reason:
+        return ''
+    why, who = reason.rstrip(')').split('(', 1)
+    return f'바퀴 막힘: {who} ← {KO.get(why, why)}'
