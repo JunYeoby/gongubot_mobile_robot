@@ -51,6 +51,7 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
 사용자 결정: **ROS 표준 패키지로 바꾸고, 정갈한 모듈로 다듬은 뒤, 모방학습 결과를 낸다.** 팀원들이 이 모듈을 토대로 자기 것을 진행할 수 있게.
 
 1. **바퀴 중재 → twist_mux** (작음) — **코드 완료, 브랜치 `feat/twist-mux`, 실기 확인 대기** (아래 실기 순서)
+   - 실기 순서(바퀴를 띄우거나 앞이 빈 곳에서): ① `sudo apt install ros-jazzy-twist-mux` ② 빌드 후 robot ③ 콘솔에 `/cmd_vel 보내는 노드` 경고 없는지 ④ "이리 와"로 바퀴 움직임 ⑤ 움직이는 중 "멈춰" → 바로 섬 ⑥ "가져와줘" 몸 돌리기·거리 맞추기 ⑦ (선택) 빈 터미널에서 `pkill -f wheel_guard` → 0.5초 안에 바퀴 막힘
    - 지금: `mobile_robot_safety/cmd_vel_mux.py` + `mux_core.py` (twist_mux 규칙을 본떠 직접 만듦). 입력: teleop 100 / mission 80 / follow 50 / nav 10. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만).
    - twist_mux 로: 잠금은 std_msgs/Bool 토픽 + 우선순위(멈춤 255, 팔 움직임 255, 팔 작업 60). /arm/state → Bool 잠금 바꾸는 작은 노드 필요. 막힘 알림(누가 누구 때문에)은 유지할 방법 찾기.
    - **알려진 약점(꼭 고칠 것)**: 지금 mux 는 팔 상태가 2초 끊기면 잠금을 풂(위험 쪽). twist_mux 잠금은 timeout 이 있으면 보내는 쪽이 죽을 때 잠금이 걸림(안전 쪽).
@@ -73,7 +74,6 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
    - 지금 팔 서버(`mobile_robot_arm/scripts/arm_server.py`, LeRobot venv `~/venv/il` 파이썬 3.10, 소켓 127.0.0.1:5577, JSON)가 하는 일을 빠짐없이 옮길 것: 경로 재생(run/reverse/start), 한 번 옮기기(qs), open_here, 그리퍼 전류(쥐기 600 → 버티기 350 mA), 관절 전류 읽기(당김 감지), 범위 밖·한 바퀴 회전 거부, 부딪힘 감지, **꺼질 때 home 이 아니면 힘 유지**.
    - **먼저 확인**: 표준 드라이버가 꺼질 때 토크를 어떻게 하는지(팔 떨어짐 위험) → 확인 전엔 팔 안 움직임. LeRobot 0.4.4 가 파이썬 3.12 에서 도는지(되면 가상환경 하나로).
    - 효과: 평소 동작에 LeRobot·il venv·소켓이 필요 없어짐. 모방학습은 ROS 토픽으로 연결(로보티즈 Physical AI Tools 방식).
-   - 실기 순서(바퀴를 띄우거나 앞이 빈 곳에서): ① `sudo apt install ros-jazzy-twist-mux` ② 빌드 후 robot ③ 콘솔에 `/cmd_vel 보내는 노드` 경고 없는지 ④ "이리 와"로 바퀴 움직임 ⑤ 움직이는 중 "멈춰" → 바로 섬 ⑥ "가져와줘" 몸 돌리기·거리 맞추기 ⑦ (선택) 빈 터미널에서 `pkill -f wheel_guard` → 0.5초 안에 바퀴 막힘
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
