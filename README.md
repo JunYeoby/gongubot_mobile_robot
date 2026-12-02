@@ -16,7 +16,7 @@ gongubot_mobile_robot/
 ├─ mobile_robot_mission/      가져와줘 임무 (상태 머신)
 ├─ mobile_robot_calibration/  give_setup·give_sweep·reach_measure·pull_probe
 ├─ mobile_robot_tools/        robot 명령·사건 콘솔·녹화기
-├─ docs/                      ENGINEERING_LOG(결정 기록), NEXT_SESSION(인수인계), IL_PLAN(모방학습), HANDOFF_voice
+├─ docs/                      ENGINEERING_LOG(결정 기록), PRINCIPLES(원리 정리), NEXT_SESSION(인수인계), IL_PLAN(모방학습)
 ├─ scripts/                   udev 규칙, 카메라 비교 같은 일회성 도구
 └─ .github/workflows/ci.yml   올릴 때마다 자동 테스트·빌드
 ```
