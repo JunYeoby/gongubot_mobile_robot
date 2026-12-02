@@ -94,3 +94,12 @@ def test_mission_and_mux_agree_on_arm_moving():
     import vicpinky_mission.mission_node as mn
     import vicpinky_safety.cmd_vel_mux as mux
     assert mn.ARM_MOVING == mux.ARM_MOVING
+
+
+def test_robot_cli_arm_server_only_safety_lines():
+    assert rc.filter_line('[arm_server-2] [arm] moving_run ') is None
+    assert rc.filter_line("[arm_server-2] [arm] 요청 'run' → OK 시작") is None
+    assert rc.filter_line('[arm_server-2]   모터 속도 상한: 30 rpm (팔 관절)') is None
+    assert rc.filter_line('[arm_server-2] [arm] 이동 중 멈춤: 보낸 자세와 실제 차이 9.1 (부딪힘?)').startswith('🦾 이동 중 멈춤')
+    assert rc.filter_line("[arm_server-2] [arm] 요청 'run' → 거절 범위 밖") is not None
+    assert rc.filter_line('[arm_server-2] [arm] 켤 때 home 이 아님 → 힘 유지 (공구 쥠)') is not None

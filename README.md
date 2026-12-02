@@ -37,10 +37,11 @@ source install/setup.bash
 빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켜고 (`[빅핑키] ros2 launch vicpinky_bringup bringup.launch.xml`), 노트북은 이것 하나로 팔 서버(LeRobot venv) + 브리지 + 음성(듣기·해석·말하기)까지 켭니다.
 ```bash
 source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash
-robot                                                                              # = ros2 run vicpinky_mission robot (터미널엔 사건만 한 줄씩)
+robot                                                                              # 기본: 팔·음성·카메라·이리 와·손 건네기 전부, 터미널엔 준비 점검과 사건만
+robot dry_run:=true                                                                # 바퀴 명령 없이 시험
 ros2 launch mobile_robot_bringup robot.launch.xml verbose:=true                    # 모든 노드 로그를 터미널에
-ros2 launch mobile_robot_bringup robot.launch.xml                                  # 책상: 팔 + 음성
-ros2 launch mobile_robot_bringup robot.launch.xml follow:=true dry_run:=false     # 로봇 위: "이리 와"까지
+# ~/.bashrc:  alias robot='source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash && ros2 run vicpinky_mission robot'
+# 1초마다 숫자(당김 대기·그리퍼 온도·인식 속도):  tail -f ~/robot_logs/$(date +%Y%m%d)/mission.log
 ```
-- Ctrl+C 한 번이면 전부 꺼지고 팔 힘도 빠집니다 (트레이를 들고 있으면 손으로 받칠 것)
+- Ctrl+C 한 번이면 전부 꺼집니다. 팔이 home 이면 힘을 빼고, 아니면 그 자리에서 힘을 유지합니다
 - 옵션: `arm:=false`(팔 없이), `tts_engine:=espeak`, `stt_device:=cpu stt_model:=small`, `arm_speed:=1.2`, `support_end:=6`

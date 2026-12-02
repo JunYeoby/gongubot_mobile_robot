@@ -1,7 +1,7 @@
 """`robot` 명령: robot.launch.xml 을 켜되, 터미널에는 사건 한 줄씩만 보이게 거른다 (2026-12-01).
 
   ros2 run vicpinky_mission robot hand_give:=true            # 인자는 launch 그대로
-  (~/.bashrc:  alias robot='ros2 run vicpinky_mission robot')
+  (~/.bashrc:  alias robot='source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash && ros2 run vicpinky_mission robot')
 
 거르는 것: launch 자체 안내([INFO] [launch]…, process started / finished cleanly), 줄 앞의 [노드-번호] 꼬리표.
 보이는 것: 사건(event_console), 팔 서버의 중요한 말, 경고·오류, 노드가 죽으면 한 줄.
@@ -17,6 +17,8 @@ DROP = (re.compile(r'^\[INFO\] \[launch\]'), re.compile(r'process started with p
         re.compile(r'process has finished cleanly'), re.compile(r'^\[WARNING\] \[launch\]: user interrupted'))
 PREFIX = re.compile(r'^\[([A-Za-z0-9_]+)-\d+\] ?')
 DIED = re.compile(r'\[ERROR\] \[([A-Za-z0-9_]+)-\d+\]: process has died')
+# 팔 서버(print)는 화면으로 오지만 안전에 관한 줄만 보임. 상태 변화·요청 OK 같은 건 숨김
+ARM_KEEP = re.compile(r'힘|거부|거절|멈춤|끊김|부딪|오류|연결 대기|home 이 아님|Ctrl\+C')
 
 
 def filter_line(line, stopping=False):
@@ -31,6 +33,9 @@ def filter_line(line, stopping=False):
         return None if stopping else f'❌ {m.group(1)} 가 꺼졌습니다 (자세한 내용: ~/.ros/log/latest)'
     if stopping:
         return None                                  # 끄는 중의 소음은 숨김 (팔 서버 말은 아래에서 살림)
+    if line.startswith('[arm_server'):
+        body = PREFIX.sub('', line)
+        return f'🦾 {body.replace("[arm] ", "").strip()}' if ARM_KEEP.search(body) else None
     return PREFIX.sub('', line)
 
 

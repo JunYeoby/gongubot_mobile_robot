@@ -8,7 +8,8 @@
   <!-- 터미널 출력: 기본은 사건만 한 줄씩(event_console), 노드별 자세한 로그는 ~/.ros/log/latest 파일로.
        verbose:=true 면 예전처럼 모든 노드 로그를 터미널에 -->
   <arg name="verbose" default="false"/>
-  <let name="out" value="$(eval '\'screen\' if \'$(var verbose)\' == \'true\' else \'log\'')"/>
+  <!-- own_log = 노드별 파일에만. ('log' 는 이름과 달리 stderr 를 화면에도 보냄 → ROS 로그가 전부 stderr 라 화면이 넘쳤음, 2026-12-02) -->
+  <let name="out" value="$(eval '\'screen\' if \'$(var verbose)\' == \'true\' else \'own_log\'')"/>
 
   <!-- 음성 -->
   <arg name="mic_device" default="-1"/>
@@ -47,6 +48,7 @@
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
       <arg name="output" value="$(var out)"/>
+      <arg name="server_output" value="screen"/>
     </include>
   </group>
 
