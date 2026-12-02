@@ -13,7 +13,9 @@
 - 기본 꺼짐 + 기본 dry_run. 둘 다 풀어야 로봇이 움직인다
 - 대상이 0.5초 넘게 안 보이면 정지
 - 라이다가 0.5초 넘게 안 오면 전진하지 않음 (회전만)
-- 앞 통로에 stop_distance보다 가까운 물체가 있으면 전진 정지
+- 앞 통로에 block_distance보다 가까운 물체가 있으면 전진 정지 (다가가는 대상 사람은 빼고 셈:
+  예전엔 사람 자신을 장애물로 세어 1 m 쯤에서 BLOCKED 로 섰음)
+- 정지 거리 = 건넴 거리 D (give_sweep 이 ~/give_grid.json 에 적음, 켤 때마다 다시 읽음). 없으면 stop_distance
 - 속도: 멀리서 0.15 m/s, 1.0 m부터 감속해 0.5 m 앞에서 0.05 m/s로 정지, 회전 최대 0.4 rad/s
   (빅핑키 bringup의 가속 제한 0.4 m/s² 도 같이 걸려서 출발·정지가 부드럽다)
 - 빅핑키 bringup에 cmd_vel 0.5초 타임아웃이 있어서, 이 노드가 죽어도 로봇은 선다
@@ -39,7 +41,7 @@ from std_srvs.srv import SetBool
 from tf2_ros import Buffer, TransformListener
 from vicpinky_interfaces.msg import PersonTarget
 
-from .geometry import find_person, front_clearance, scan_to_points
+from .geometry import load_handover_dist, find_person, front_clearance, scan_to_points
 from .smooth import SmoothFollower
 
 
@@ -68,7 +70,9 @@ class ApproachNode(Node):
         self.cam_x = p('camera_x', 0.0).value
         self.cam_y = p('camera_y', 0.0).value
         self.cam_yaw = math.radians(p('camera_yaw_deg', 0.0).value)
-        self.stop_dist = p('stop_distance', 0.5).value        # 사람 앞 정지 거리 [m]
+        self.stop_dist = p('stop_distance', 0.5).value        # 사람 앞 정지 거리 [m] (D 가 없을 때)
+        self.block_dist = p('block_distance', 0.25).value     # 앞 통로 장애물 정지 [m] (front_x 0.35 부터)
+        self.use_d = p('use_handover_dist', True).value       # 보정 파일의 건넴 거리 D 에서 멈춤
         # 사람에게 다가가는 속도 (SR-17: 1.0 m부터 감속, 0.5 m 정지)
         self.max_lin = p('max_linear', 0.15).value        # 멀리 있을 때 [m/s]
         self.min_lin = p('min_linear', 0.05).value        # 정지 직전 [m/s]
@@ -115,7 +119,8 @@ class ApproachNode(Node):
             tau_dist=p('filter_tau_dist', 0.25).value, tau_heading=p('filter_tau_heading', 0.3).value,
             hold=p('hold_time', 0.8).value,                          # 놓쳐도 이 시간 동안은 마지막 추정으로
             lin_acc=p('lin_acc', 0.25).value, lin_dec=p('lin_dec', 0.5).value,   # [m/s^2]
-            ang_acc=p('ang_acc', 1.0).value, ang_dec=p('ang_dec', 2.0).value)    # [rad/s^2]
+            ang_acc=p('ang_acc', 1.0).value, ang_dec=p('ang_dec', 2.0).value,    # [rad/s^2]
+            block_dist=self.block_dist)
         self.period = 0.05
         self.zero_sent = 0
         self.create_timer(self.period, self.step)
@@ -162,6 +167,10 @@ class ApproachNode(Node):
             res.message = f'팔 작업 중 ({self.arm_state})'
             return res
         self.enabled = req.data
+        if self.enabled:                       # 켤 때마다 D 를 다시 읽음 (보정을 새로 해도 robot 재시작 필요 없음)
+            d = load_handover_dist() if self.use_d else None
+            self.ctrl.stop_dist = d or self.stop_dist
+            self.get_logger().info(f'정지 거리 {self.ctrl.stop_dist:.2f} m ({"건넴 거리 D" if d else "기본값"})')
         self.ctrl.reset()
         if not self.enabled:
             self.publish(0.0, 0.0)
@@ -210,8 +219,8 @@ class ApproachNode(Node):
                 s = self.scan
                 pts = scan_to_points(s.ranges, s.angle_min, s.angle_increment,
                                      s.range_min, s.range_max, self.scan_tf)
-                clear = front_clearance(pts)
                 person = find_person(pts, (self.cam_x, self.cam_y), ray)
+                clear = front_clearance(pts, exclude=person)        # 대상 사람은 장애물이 아님
                 if person is not None:
                     px, py = person
                     dist, heading = math.hypot(px, py), math.atan2(py, px)

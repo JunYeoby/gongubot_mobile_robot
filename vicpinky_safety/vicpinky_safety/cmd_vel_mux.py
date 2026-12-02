@@ -27,6 +27,7 @@ from std_msgs.msg import Bool, String
 from .mux_core import Mux, Source
 
 ARM_BUSY = ('moving_support', 'supporting', 'moving_done', 'moving_run', 'holding', 'tracking', 'stopped', 'error')
+ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # 팔이 실제로 움직이는 중 → 바퀴 전부 0
 
 
 class CmdVelMux(Node):
@@ -77,7 +78,9 @@ class CmdVelMux(Node):
 
     def tick(self):
         now = time.time()
-        self.mux.arm_lock = now - self.arm_t < self.arm_timeout and self.arm_state in ARM_BUSY
+        fresh = now - self.arm_t < self.arm_timeout
+        self.mux.arm_lock = fresh and self.arm_state in ARM_BUSY
+        self.mux.arm_moving = fresh and self.arm_state in ARM_MOVING
         cmd, active, reason = self.mux.select(now)
         if cmd is not None:
             t = Twist()

@@ -51,7 +51,7 @@ def touched_side(stables, v0, moved_px=MOVED_PX):
     return best[0] if best else None
 
 
-def build_result(d, limits, pts, w, h, u_ref, sh_w):
+def build_result(d, limits, pts, w, h, u_ref, sh_w, dist=None):
     """pts = [(f, v 또는 None)] → (새 tray_seq, calib). 문제가 있으면 ValueError (테스트 가능)."""
     good = ho.monotonic_points(pts)
     if len(good) < MIN_POINTS:
@@ -65,6 +65,8 @@ def build_result(d, limits, pts, w, h, u_ref, sh_w):
              'points': [{'i': i + 1, 'v': round(v, 1), 'f': round(f, 3)} for i, (f, v) in enumerate(good)],
              'dropped': [f for f, v in pts if (f, v) not in good],
              'made': time.strftime('%Y-%m-%d %H:%M')}
+    if dist is not None:
+        calib['dist'] = round(dist, 3)      # 건넴 거리 D: 이리 와 정지 거리 + 가져와줘 거리 맞추기 기준
     return d, calib
 
 
@@ -92,6 +94,23 @@ def main():
             self.create_subscription(String, '/person/wrists', self.on_w, 10)
             self.rec = self.create_publisher(String, '/handover/record', 10)
             self.say_pub = self.create_publisher(String, '/robot/say', 10)
+            try:
+                from vicpinky_follow.scan_reader import ScanReader
+                self.scan = ScanReader(self)
+            except Exception as e:
+                print('  라이다 못 읽음 (건넴 거리 D 없이 저장):', e)
+                self.scan = None
+
+        def dist(self):
+            """지금 사람까지 거리 [m] (라이다, 이리 와·가져와줘와 같은 계산). 못 재면 None."""
+            from vicpinky_follow import geometry as geo
+            m = self.msg if self.msg and time.time() - self.t < 0.3 else None
+            pts = self.scan.points() if self.scan else None
+            per = ho.biggest(m) if m else None
+            u = geo.torso_u(per) if per else None
+            if u is None or pts is None:
+                return None
+            return geo.person_distance(pts, geo.bearing_from_u(u, m.get('w', 640)))
 
         def on_w(self, m):
             try:
@@ -175,7 +194,7 @@ def main():
 
         top, bottom = limits[0]['q'], limits[1]['q']
         fracs = [i / (n_steps - 1) for i in range(n_steps)] if n_steps > 1 else [0.0]
-        pts, side, us, shs, last_v = [], None, [], [], None
+        pts, side, us, shs, last_v, dists = [], None, [], [], None, []
         for k, f in enumerate(fracs):
             if last_v is not None:                     # 1) 손을 뗀 걸 확인한 뒤에만 팔을 움직임
                 node.say('손을 떼 주세요')
@@ -214,6 +233,11 @@ def main():
                     got, side = still[sd].stable(), sd
                     if hs[sd] and hs[sd]['sh_w']:
                         shs.append(hs[sd]['sh_w'])
+                    for _ in range(5):                  # 손을 댄 그 순간 사람까지 거리 (라이다)
+                        dv = node.dist()
+                        if dv is not None:
+                            dists.append(dv)
+                        time.sleep(0.1)
                 time.sleep(0.03)
             if got is None:
                 print('  손이 안 잡혀서 이 단계는 건너뜀')
@@ -230,7 +254,8 @@ def main():
         node.say('측정 끝. 손을 떼 주세요')
         try:
             d2, calib = build_result(d, limits, pts, w, h, statistics.median(us) if us else w / 2,
-                                     round(statistics.median(shs)) if shs else None)
+                                     round(statistics.median(shs)) if shs else None,
+                                     statistics.median(dists) if len(dists) >= 3 else None)
         except ValueError as e:
             raise SystemExit(f'저장 안 함: {e}')
         for path, data in ((SEQ_FILE, d2), (ho.CALIB_FILE, calib)):
@@ -241,6 +266,8 @@ def main():
         log('saved', calib)
         print('\n저장: ' + '  '.join(f'{p["f"]:.0%}→y{p["v"]:.0f}' for p in calib['points'])
               + (f'  (버린 점: {calib["dropped"]})' if calib['dropped'] else ''))
+        print(f'건넴 거리 D = {calib["dist"]:.2f} m (이리 와는 여기서 멈추고, 가져와줘는 이 거리로 맞춤)'
+              if 'dist' in calib else '건넴 거리 D 못 잼 (라이다/사람 확인) → 이리 와·가져와줘 거리 맞추기 안 함')
         time.sleep(2.0)                                 # 손 뗄 시간
     except KeyboardInterrupt:
         print('\n멈춤')

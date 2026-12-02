@@ -3,6 +3,8 @@
 - 입력마다 우선순위와 timeout 이 있다. 최근 timeout 초 안에 명령이 온 입력 중 우선순위가 가장 높은 것 하나만 통과
 - 멈춤 잠금(stop_lock)이 켜지면 모든 입력을 막는다 (풀릴 때까지)
 - 팔 잠금(arm_lock)이 켜지면 blocked_by_arm 인 입력만 막는다 (다가가기·Nav2). 임무·수동조작은 통과
+  (공구를 들고 '서 있는' 팔은 임무가 몸을 돌리고 거리를 맞춰야 하므로)
+- 팔 움직임 잠금(arm_moving)이 켜지면 모든 입력을 막는다: 팔이 실제로 움직이는 동안은 누구도 바퀴를 못 움직임
 - 통과하던 입력이 끊기거나 막히면 정지 명령(0)을 한 번 보낸다. 아무것도 없을 때 0 을 계속 보내지는 않는다
   (그러면 mux 밖에서 /cmd_vel 로 직접 보내는 키보드 조작을 방해하므로)
 """
@@ -26,6 +28,7 @@ class Mux:
         self.sources = {s.name: s for s in sources}
         self.stop_lock = False
         self.arm_lock = False
+        self.arm_moving = False
         self.active = None          # 지금 통과 중인 입력 이름
 
     def feed(self, name, lin, ang, now):
@@ -38,6 +41,11 @@ class Mux:
         reason = ''
         if self.stop_lock:
             live, reason = [], 'stop_lock'
+        elif self.arm_moving:
+            blocked = [s.name for s in live]
+            live = []
+            if blocked:
+                reason = 'arm_moving(' + ','.join(blocked) + ')'
         elif self.arm_lock:
             blocked = [s.name for s in live if s.blocked_by_arm]
             live = [s for s in live if not s.blocked_by_arm]

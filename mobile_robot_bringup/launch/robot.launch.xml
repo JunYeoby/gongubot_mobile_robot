@@ -68,6 +68,7 @@
     <param name="pull_delta" value="$(var pull_delta)"/>
     <param name="cur_delta" value="$(var cur_delta)"/>
     <param name="hand_give" value="$(var hand_give)"/>
+    <param name="camera_x" value="$(var camera_x)"/>
   </node>
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->

@@ -108,6 +108,11 @@ class FetchMission:
             io.say(f'아직 {self.name} 가져오는 동작을 배우지 않았어요.')
             return self.fail()
 
+        # 바퀴 주인은 한 명: 가져와줘 동안은 임무만 바퀴를 움직인다 → 다가가기를 끄고 응답 확인
+        off = getattr(io, 'follow_off', None)
+        if off and not off():
+            io.say('다가가기를 멈추지 못해서 시작하지 않을게요.')
+            return self.fail()
         self.state('PICK')
         self.ev('🦾', f'{self.name} 집으러 감')
         io.say(f'네, {self.name} 가져다 드릴게요.')
@@ -280,8 +285,8 @@ class FetchMission:
             io.log('손을 못 찾음 → 고정 자세')
             self.ev('🦾', '손이 안 보여 기본 자세로 내밂 (손을 내밀면 높이를 맞춤)')
             return False
-        # 거리: 설정할 때 선 거리(어깨 폭)와 많이 다르면 안내 (한 번). 단안 카메라라 거리가 다르면 같은 높이도 y 가 달라짐
-        sh0 = calib.get('sh_w')
+        # 거리 (라이다로 D 가 있으면 아래 ①뒤에서 맞춤). 없을 때만 예전처럼 어깨 폭으로 안내
+        sh0 = None if self.dist_ready(calib) else calib.get('sh_w')
         if sh0 and h[2]:
             if h[2] < sh0 * 0.75:
                 io.say('조금 더 가까이 와 주세요.')
@@ -300,6 +305,15 @@ class FetchMission:
                 break
             self.hand_yaw += deg
             h = self.look(ref, hc['look_sec']) or h
+        # ①-2 거리: 보정 때 선 거리 D 로 (바퀴로 앞으로 최대 0.4 m, 아니면 사람에게 부탁). 움직였으면 손을 다시 봄
+        if self.dist_ready(calib) and self.fit_distance(calib['dist']):
+            h = self.look(ref, hc['look_sec']) or h
+            err = ho.yaw_error_deg(h[0], calib['u_ref'], calib.get('w', 640), hc['hfov'])
+            room = hc['max_turn'] - abs(self.hand_yaw)
+            deg = max(-room, min(room, -err * hc['turn_sign']))
+            if abs(err) > hc['deadband'] and abs(deg) >= 1.0 and io.turn(deg):
+                self.hand_yaw += deg
+                h = self.look(ref, hc['look_sec']) or h
         # ② 높이: 손 높이에 맞게 섞은 자세로. 가는 길 70% 는 보통 속도, 마지막 30% 는 천천히
         target = ho.blend_height(h[1], pairs)
         cur = io.arm_pose()
@@ -316,6 +330,46 @@ class FetchMission:
         self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
         self.hand_v = h[1]                              # 맞춘 손 높이 (이 높이에서 서서 기다림)
         return True
+
+    def dist_ready(self, calib):
+        d = calib.get('dist')
+        return isinstance(d, (int, float)) and 0.45 <= d <= 1.5 and hasattr(self.io, 'person_dist')
+
+    def fit_distance(self, D):
+        """라이다로 잰 사람 거리를 건넴 거리 D 에 맞춤. 바퀴를 움직였으면 True (손을 다시 봐야 함).
+        - D±tol 안: 그대로
+        - 멀고 0.4 m 안: 천천히 앞으로 (임무만 바퀴를 움직임, 팔은 든 채 가만히)
+        - 더 멀거나 너무 가까움: 사람에게 부탁하고 다시 잼 (두 번까지). 그래도 안 맞으면 그 자리에서 건넴"""
+        io = self.io
+        tol, reach = getattr(io, 'dist_tol', 0.08), getattr(io, 'dist_max_move', 0.40)
+        moved = False
+        for attempt in range(3):
+            d = io.person_dist()
+            if d is None:
+                io.log('사람 거리를 못 잼 → 거리 맞추기 건너뜀')
+                return moved
+            err = d - D
+            io.log(f'사람 거리 {d:.2f} m (건넴 거리 {D:.2f} m, 차이 {err:+.2f})')
+            if abs(err) <= tol:
+                return moved
+            if 0 < err <= reach + tol:
+                self.state('FIT_DIST')
+                self.ev('🚗', f'건넴 거리로 다가감 ({d:.2f} → {D:.2f} m)')
+                ok, why = io.drive_to(D)
+                moved = True
+                if not ok:
+                    io.log(f'거리 맞추기 멈춤: {why}')
+                    if why == '멈춤':
+                        raise Cancelled()
+                    self.ev('⚠️', f'거리 맞추기 멈춤: {why}')
+                    return moved
+                continue                                    # 다시 재서 확인
+            if attempt == 2:
+                break
+            io.say('조금 더 가까이 와 주세요.' if err > 0 else '조금만 뒤로 가 주세요.')
+            io.sleep(2.5)
+        self.ev('⚠️', '건넴 거리가 안 맞지만 그대로 건넴')
+        return moved
 
     def late_hand(self):
         """고정 자세에서 기다리는 동안 부르는 검사: 내민 손이 0.5초 안정되면 True (그 손으로 고정).

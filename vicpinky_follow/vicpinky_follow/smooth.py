@@ -60,8 +60,10 @@ class SmoothFollower:
                  max_lin=0.15, min_lin=0.05, max_ang=0.4, k_ang=1.2,
                  deadband_deg=4.0, full_stop_heading_deg=45.0,
                  tau_dist=0.25, tau_heading=0.3, hold=0.8,
-                 lin_acc=0.25, lin_dec=0.5, ang_acc=1.0, ang_dec=2.0):
+                 lin_acc=0.25, lin_dec=0.5, ang_acc=1.0, ang_dec=2.0, block_dist=None):
         self.stop_dist, self.restart_margin, self.slow_dist = stop_dist, restart_margin, slow_dist
+        # 앞 통로 장애물 정지 거리 (대상 사람은 clear 에서 빠져 있음). None 이면 예전처럼 stop_dist
+        self.block_dist = stop_dist if block_dist is None else block_dist
         self.max_lin, self.min_lin, self.max_ang, self.k_ang = max_lin, min_lin, max_ang, k_ang
         self.deadband = math.radians(deadband_deg)
         self.full_stop_heading = math.radians(full_stop_heading_deg)
@@ -122,7 +124,7 @@ class SmoothFollower:
         lin *= clamp(1.0 - abs(h) / self.full_stop_heading, 0.0, 1.0)
         if coast:
             lin *= 0.5                                       # 놓친 동안은 조심스럽게
-        if clear < self.stop_dist:
+        if clear < self.block_dist:
             self.lin.reset(0.0)                              # 앞에 물체: 가속도 제한 무시하고 즉시 정지
             return self._out(0.0, ang, dt, f'BLOCKED {d:.2f}m', hard=True)
         return self._out(lin, ang, dt, f'APPROACH {d:.2f}m {math.degrees(h):+.0f}°{" (hold)" if coast else ""}')

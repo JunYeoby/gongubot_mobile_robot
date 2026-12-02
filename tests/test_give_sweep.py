@@ -65,3 +65,12 @@ def test_touched_side_ignores_resting_hand():
     assert gw.touched_side({'l': (300, 402), 'r': None}, v0) is None        # 내려놓은 손이 가만있음 → 아님
     assert gw.touched_side({'l': (300, 402), 'r': (350, 150)}, v0) == 'r'   # 올라와서 멈춘 손
     assert gw.touched_side({'l': (300, 120), 'r': None}, {'l': None, 'r': None}) == 'l'   # 안 보이던 손이 나타남
+
+
+def test_build_result_saves_handover_distance():
+    d = {'give': [{'q': LIM[0]['q']}]}
+    pts = [(0.0, 70.0), (0.25, 120.0), (0.5, 145.0), (0.75, 180.0)]
+    _, c = gw.build_result(d, LIM, pts, 640, 480, 330, 170, dist=0.7234)
+    assert c['dist'] == 0.723
+    _, c2 = gw.build_result(d, LIM, pts, 640, 480, 330, 170)
+    assert 'dist' not in c2
