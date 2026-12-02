@@ -97,11 +97,17 @@ class Mux:
 KO = {'stop_lock': '멈춤 잠금', 'arm_moving': '팔이 움직이는 중', 'arm_lock': '팔 작업 중'}
 
 
-def blocked_text(reason):
-    """'arm_moving(mission)' → '바퀴 막힘: mission ← 팔이 움직이는 중'. 막힌 입력이 없으면 ''."""
+def blocked_text(reason, moving=None):
+    """'arm_moving(mission)' → '바퀴 막힘: mission ← 팔이 움직이는 중'. 막힌 입력이 없으면 ''.
+    moving(이름 집합)을 주면 그 안의 입력만 알림: 정지(0) 명령이 막힌 건 알리지 않음
+    (2026-12-02 실기: 가져와줘 시작 때 꺼지는 다가가기가 보낸 0 이 '바퀴 막힘'으로 떠서 헷갈림)."""
     if '(' not in reason:
         return ''
     why, who = reason.rstrip(')').split('(', 1)
+    if moving is not None:
+        who = ','.join(w for w in who.split(',') if w in moving)
+        if not who:
+            return ''
     return f'바퀴 막힘: {who} ← {KO.get(why, why)}'
 
 

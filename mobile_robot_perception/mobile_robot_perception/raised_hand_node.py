@@ -21,7 +21,7 @@ import cv2
 import numpy as np
 import rclpy
 from rclpy.node import Node
-from rclpy.qos import qos_profile_sensor_data
+from rclpy.qos import DurabilityPolicy, QoSProfile, ReliabilityPolicy, qos_profile_sensor_data
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Header, String
 from std_srvs.srv import Trigger
@@ -59,15 +59,15 @@ def wrists_json(people, w_img, h_img, now):
 _DIAG = []
 
 
-def diag(line):
-    """주기적인 숫자는 ~/robot_logs/YYYYMMDD/perception.log 로 (mobile_robot_common.diag 와 같은 형식)."""
+def diag(line, name='perception'):
+    """주기적인 숫자는 ~/robot_logs/YYYYMMDD/<name>.log 로 (mobile_robot_common.diag 와 같은 형식). 카메라마다 이름을 달리."""
     import logging
     import os
     if not _DIAG:
         d = os.path.expanduser(time.strftime('~/robot_logs/%Y%m%d'))
         os.makedirs(d, exist_ok=True)
-        lg = logging.getLogger('diag.perception')
-        h = logging.FileHandler(os.path.join(d, 'perception.log'), encoding='utf-8')
+        lg = logging.getLogger('diag.' + name)
+        h = logging.FileHandler(os.path.join(d, name + '.log'), encoding='utf-8')
         h.setFormatter(logging.Formatter('%(asctime)s %(message)s', '%H:%M:%S'))
         lg.addHandler(h)
         lg.setLevel(logging.INFO)
@@ -86,6 +86,14 @@ class RaisedHandNode(Node):
         self.rotate180 = p('rotate180', False).value   # 카메라를 거꾸로 달았으면 (로봇 몸 아래 Lenovo 카메라)
         self.select_window = p('select_window', 0.0).value
         debug_rate = p('debug_rate', 5.0).value
+        self.diag_name = p('diag_name', 'perception').value      # 카메라가 둘이면 숫자 파일도 따로
+        # 쉬기: active_topic(예: /mission/state)이 idle_states 중 하나면 초당 idle_rate 장만 인식 (카메라는 열어 둠:
+        # 닫았다 열면 노출이 자리 잡는 데 1~2초 걸려 손 찾기 시간이 줄어듦). '' 이면 항상 전부 인식
+        self.active_topic = p('active_topic', '').value
+        self.idle_states = set(p('idle_states', ['IDLE']).value)
+        self.idle_period = 1.0 / max(p('idle_rate', 1.0).value, 0.1)
+        self.active = not self.active_topic
+        self.last_proc = 0.0
         model = p('model', 'yolo11n-pose.pt').value
 
         self.get_logger().info(f'YOLO 모델 불러오는 중: {model}')
@@ -112,11 +120,20 @@ class RaisedHandNode(Node):
             threading.Thread(target=self.infer_loop, daemon=True).start()
         else:
             self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        if self.active_topic:
+            latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+            self.create_subscription(String, self.active_topic, self.on_active, latched)
         self.create_service(Trigger, '/person/select', self.on_select)
         self.create_service(Trigger, '/person/reset', self.on_reset)
         self.get_logger().info(f'준비 완료 (카메라: {self.source})')
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
         # '카메라 준비'는 event_console 의 준비 점검이 /person/wrists 를 보고 찍음 (켜자마자 보낸 한 줄은 놓칠 수 있었음)
+
+    def on_active(self, m):
+        active = m.data not in self.idle_states
+        if active != self.active:
+            self.get_logger().info(f'인식 {"전부" if active else f"쉬기 (초당 {1 / self.idle_period:.0f}장)"} ← {self.active_topic} {m.data}')
+        self.active = active
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until
@@ -154,6 +171,9 @@ class RaisedHandNode(Node):
                 self.get_logger().warn('카메라 영상이 1초 넘게 안 옴', throttle_duration_sec=5.0)
                 continue
             frame, stamp, _ = got
+            if not self.active and time.time() - self.last_proc < self.idle_period:
+                continue                               # 쉬는 중: 카메라만 읽고 버림
+            self.last_proc = time.time()
             header = Header()
             header.frame_id = 'front_camera'
             header.stamp.sec = int(stamp)
@@ -168,8 +188,8 @@ class RaisedHandNode(Node):
             if time.time() - t_log >= 10.0:
                 dt = time.time() - t_log
                 line = f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}'
-                diag(line)                            # 10초마다 숫자는 파일로만 (~/robot_logs/날짜/perception.log)
-                if n / dt < 8.0:                      # 느려졌을 때만 터미널에 (손 찾기·건네기가 늦어짐)
+                diag(line + ('' if self.active else ' (쉬는 중)'), self.diag_name)   # 10초마다 숫자는 파일로만
+                if self.active and n / dt < 8.0:                      # 느려졌을 때만 터미널에 (손 찾기·건네기가 늦어짐)
                     self.get_logger().warn(f'카메라 인식이 느려짐: {line}', throttle_duration_sec=30.0)
                 n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
 

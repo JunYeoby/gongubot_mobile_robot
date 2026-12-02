@@ -22,5 +22,5 @@ def test_intent_text_for_terminal():
 
 def test_fetch_variants_heard_on_site():
     from mobile_robot_voice.command_rules import parse
-    for t in ('드라이버 달라고.', '드라이버죠.', '드라이버 가져다 달라고.'):
+    for t in ('드라이버 달라고.', '드라이버죠.', '드라이버 가져다 달라고.', '드라이버 가져.'):   # 끝이 잘린 인식 (12-02)
         assert parse(t) == {'action': 'fetch', 'target': 'driver'}, t

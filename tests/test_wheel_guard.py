@@ -129,3 +129,10 @@ def test_brake_then_lock_keeps_stopped():
 def _sel(m, now):
     who, _, blocked = m.select(now)
     return who, blocked
+
+
+def test_zero_command_block_is_not_announced():
+    """12-02 실기: 가져와줘 시작 때 꺼지는 다가가기가 보낸 정지(0)가 '바퀴 막힘'으로 떴음."""
+    assert blocked_text('arm_moving(follow)', moving=set()) == ''
+    assert blocked_text('arm_moving(follow,mission)', moving={'mission'}) == '바퀴 막힘: mission ← 팔이 움직이는 중'
+    assert blocked_text('arm_moving(follow)') == '바퀴 막힘: follow ← 팔이 움직이는 중'   # moving 없이 부르면 예전처럼

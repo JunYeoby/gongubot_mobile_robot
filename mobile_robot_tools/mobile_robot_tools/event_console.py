@@ -5,7 +5,7 @@
 나머지(1초마다 값, 상태 변화, 바퀴 명령 등)는 노드별 로그 파일(~/.ros/log/latest)에만 남는다.
 
 준비 점검 (2026-12-02): 켤 때 각 부분이 '실제로 신호를 보내는지'를 토픽으로 보고 한 줄씩 ✅.
-  팔(/arm/state), 카메라(/person/wrists), 마이크(stt '듣는 중'), 빅핑키 바퀴(/odom), 라이다(/scan_filtered), 다가가기(/follow/state)
+  팔(/arm/state), 앞 카메라(/person/target), 손 카메라(/person/wrists), 마이크(stt '듣는 중'), 빅핑키 바퀴(/odom), 라이다(/scan_filtered), 다가가기(/follow/state)
   다 되면 '🤖 준비 완료', 30초 지나도 안 된 게 있으면 무엇이 안 됐고 무엇을 확인할지 한 줄.
   준비된 뒤 바퀴·라이다·카메라 신호가 3초 넘게 끊기면 한 줄, 돌아오면 한 줄.
   (각 노드가 켜자마자 보내는 '준비' 한 줄은 콘솔이 늦게 켜지면 놓쳐서 이 방식으로 바꿈)
@@ -25,7 +25,8 @@ LOST_SEC = 3.0
 # 이름: (✅ 글, 안 될 때 확인할 것, 끊김을 볼지)
 ITEMS = {
     'arm': ('팔 연결', '팔 USB·12V 전원', False),
-    'camera': ('카메라·사람 인식', '카메라 USB (/dev/robot_cam)', True),
+    'front_camera': ('앞 카메라(노트북)·손 든 사람 인식', '노트북 카메라 (front_video_device)', True),
+    'camera': ('손 카메라(아래)·사람 인식', '카메라 USB (/dev/robot_cam)', True),
     'mic': ('마이크·음성 인식 ("핑키야, …")', '마이크 USB', False),
     'odom': ('빅핑키 바퀴', '빅핑키 bringup (ssh vic1)', True),
     'scan': ('라이다', '빅핑키 bringup (ssh vic1)', True),
@@ -117,6 +118,8 @@ class EventConsole(Node):
         from sensor_msgs.msg import LaserScan
         self.create_subscription(String, '/arm/state', self.on_arm, 10)
         self.create_subscription(String, '/person/wrists', lambda m: self.mark('camera'), 10)
+        from mobile_robot_interfaces.msg import PersonTarget
+        self.create_subscription(PersonTarget, '/person/target', lambda m: self.mark('front_camera'), 10)
         self.create_subscription(Odometry, '/odom', lambda m: self.mark('odom'), 10)
         self.create_subscription(LaserScan, '/scan_filtered', lambda m: self.mark('scan'), qos_profile_sensor_data)
         self.create_subscription(String, '/follow/state', lambda m: self.mark('follow'), 10)

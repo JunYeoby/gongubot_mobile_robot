@@ -115,3 +115,20 @@ def test_package_layout():
             if not (ROOT / dep / 'package.xml').exists():
                 bad.append(f'{p.name}: 없는 패키지에 의존 {dep}')
     assert not bad, bad
+
+
+def test_two_cameras_do_not_share_topics():
+    """인식 노드가 둘(앞·손 카메라)이라, 코드에 박힌 토픽·서비스를 launch 에서 서로 다른 이름으로 돌렸는지."""
+    import xml.etree.ElementTree as ET
+    fixed = ['/person/target', '/person/wrists', '/person/debug_image/compressed', '/camera/image/compressed',
+             '/person/select', '/person/reset']
+    root = ET.parse(ROOT / 'mobile_robot_bringup/launch/robot.launch.xml').getroot()
+    nodes = [n for n in root.iter('node') if n.get('exec') == 'raised_hand_node']
+    assert {n.get('name') for n in nodes} == {'front_camera_node', 'hand_camera_node'}
+    seen = {}
+    for n in nodes:
+        remap = {r.get('from'): r.get('to') for r in n.findall('remap')}
+        for t in fixed:
+            seen.setdefault(remap.get(t, t), []).append(n.get('name'))
+    assert all(len(v) == 1 for v in seen.values()), seen
+    assert seen['/person/target'] == ['front_camera_node'] and seen['/person/wrists'] == ['hand_camera_node']

@@ -52,4 +52,4 @@ def test_values_unchanged_from_launch():
     cfg = yaml.safe_load((ROOT / 'mobile_robot_bringup/config/mobile_robot.yaml').read_text())
     m = cfg['mission_node']['ros__parameters']
     assert (m['take_timeout'], m['grasp_min'], m['pull_delta'], m['cur_delta']) == (30.0, 48.2, 0.6, 25)
-    assert cfg['/**']['ros__parameters']['camera_x'] == -0.25
+    assert m['camera_x'] == -0.25                              # 손 카메라 (12-02 부터 카메라별)

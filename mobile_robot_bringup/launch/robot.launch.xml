@@ -30,8 +30,11 @@
   <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
   <arg name="hand_give" default="true"/>
   <arg name="dry_run" default="false"/>
-  <!-- 카메라: 로봇 몸 아래 Lenovo FHD Webcam (거꾸로 달림 → 180° 돌림). 예전 노트북 카메라: video_device:=/dev/video0 camera_rotate180:=false
-       번호(/dev/videoN)는 꽂는 순서로 바뀌므로 udev 규칙(scripts/99-robot-cam.rules)이 만든 /dev/robot_cam 을 쓴다 -->
+  <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
+       앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target.   front_video_device
+       손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
+       번호(/dev/videoN)는 꽂는 순서로 바뀌므로 고정 이름을 쓴다: 손 = udev 규칙(scripts/99-robot-cam.rules)의 /dev/robot_cam -->
+  <arg name="front_video_device" default="/dev/video0"/>
   <arg name="video_device" default="/dev/robot_cam"/>
   <arg name="camera_rotate180" default="true"/>
   <arg name="camera_source" default="device"/>
@@ -84,17 +87,42 @@
     <param name="use_arm" value="$(var arm)"/>
   </node>
 
-  <!-- 카메라 + 사람 인식: 이리 와(follow) 또는 손 따라 건네기(hand_give) 중 하나라도 켜면 -->
-  <group if="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')">
-    <include file="$(find-pkg-share mobile_robot_perception)/launch/raised_hand.launch.xml">
-      <arg name="video_device" value="$(var video_device)"/>
-      <arg name="rotate180" value="$(var camera_rotate180)"/>
-      <arg name="source" value="$(var camera_source)"/>
-      <arg name="model" value="yolo11n-pose.pt"/>
-      <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
-      <arg name="select_window" value="8.0"/>
-      <arg name="output" value="$(var out)"/>
-    </include>
+  <!-- 앞 카메라(노트북): 이리 와. /person/target 과 /person/select·reset 서비스는 이쪽. 나머지 토픽은 /front/ 아래로 -->
+  <group if="$(var follow)">
+    <node pkg="mobile_robot_perception" exec="raised_hand_node" name="front_camera_node" output="$(var out)">
+      <param name="source" value="device"/>
+      <param name="video_device" value="$(var front_video_device)"/>
+      <param name="rotate180" value="false"/>
+      <param name="model" value="yolo11n-pose.pt"/>
+      <param name="select_window" value="8.0"/>   <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
+      <param name="diag_name" value="perception_front"/>
+      <remap from="/person/wrists" to="/front/person/wrists"/>
+      <remap from="/person/debug_image/compressed" to="/front/person/debug_image/compressed"/>
+      <remap from="/camera/image/compressed" to="/front/camera/image/compressed"/>
+    </node>
+  </group>
+
+  <!-- 손 카메라(아래 Lenovo): 손 건네기. /person/wrists·녹화 영상은 이쪽. 임무 중(/mission/state ≠ IDLE)에만 전부 인식 -->
+  <group if="$(var hand_give)">
+    <node pkg="mobile_robot_perception" exec="raised_hand_node" name="hand_camera_node" output="$(var out)">
+      <param name="source" value="$(var camera_source)"/>
+      <param name="video_device" value="$(var video_device)"/>
+      <param name="rotate180" value="$(var camera_rotate180)"/>
+      <param name="model" value="yolo11n-pose.pt"/>
+      <param name="diag_name" value="perception"/>
+      <param name="active_topic" value="/mission/state"/>
+      <remap from="/person/target" to="/hand_cam/person/target"/>
+      <remap from="/person/select" to="/hand_cam/person/select"/>
+      <remap from="/person/reset" to="/hand_cam/person/reset"/>
+    </node>
+    <node pkg="usb_cam" exec="usb_cam_node_exe" name="camera" output="$(var out)" if="$(eval '\'$(var camera_source)\' == \'topic\'')">
+      <param name="video_device" value="$(var video_device)"/>
+      <param name="image_width" value="640"/>
+      <param name="image_height" value="480"/>
+      <param name="framerate" value="30.0"/>
+      <param name="pixel_format" value="mjpeg2rgb"/>
+      <remap from="image_raw" to="/camera/image_raw"/>
+    </node>
   </group>
 
   <group if="$(var follow)">
@@ -108,7 +136,8 @@
   <!-- 터미널 한 줄 사건 + 켤 때 준비 점검 (켠 부분만 점검) -->
   <node pkg="mobile_robot_tools" exec="event_console" name="event_console" output="screen">
     <param name="expect_arm" value="$(var arm)"/>
-    <param name="expect_camera" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
+    <param name="expect_camera" value="$(var hand_give)"/>
+    <param name="expect_front_camera" value="$(var follow)"/>
     <param name="expect_odom" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
     <param name="expect_scan" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
     <param name="expect_follow" value="$(var follow)"/>

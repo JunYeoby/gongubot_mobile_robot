@@ -9,7 +9,7 @@ twist_mux 가 실제로 바퀴 명령을 고르고, 이 노드는 twist_mux 가 
    (twist_mux 는 잠겨도 0 을 안 보냄 → 그냥 두면 빅핑키 0.5초 타임아웃까지 이전 명령으로 감)
 3) 알림(보고 전용, 안전장치 아님): twist_mux 와 같은 yaml·같은 규칙으로 계산해
      /cmd_vel_mux/active (String) "통과입력 막힌이유"  ← mission_node 가 '바퀴가 안 움직임' 이유로 씀 (형식 그대로)
-     /robot/event        '🚧 바퀴 막힘: mission ← 팔이 움직이는 중' (바뀔 때만)
+     /robot/event        '🚧 바퀴 막힘: mission ← 팔이 움직이는 중' (바뀔 때만, 움직이려던 입력만. 정지(0)가 막힌 건 안 알림)
    그리고 /cmd_vel 발행자가 0개(twist_mux 안 뜸)거나 2개 이상(잠금 우회)이면 경고.
 
 파라미터
@@ -50,8 +50,9 @@ class WheelGuard(Node):
         self.brake = Brake()
         topic = {e.name: e.topic for e in sources + locks}
 
-        for s in sources:   # 값은 안 씀: '언제 왔나'만 (twist_mux 와 같은 판단을 하려고)
-            self.create_subscription(Twist, s.topic, lambda m, n=s.name: self.mux.feed(n, self.now()), 10)
+        self.moving = set()   # 마지막 명령이 0 이 아닌 입력 (막힘 알림은 움직이려던 입력만)
+        for s in sources:   # '언제 왔나' + 움직이려는 명령인지 (twist_mux 와 같은 판단을 하려고)
+            self.create_subscription(Twist, s.topic, lambda m, n=s.name: self.on_input(n, m), 10)
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL,
                              reliability=ReliabilityPolicy.RELIABLE)
         self.stop = True                 # 첫 값을 받기 전엔 잠금 (command_node 가 켤 때 false 를 latched 로 보냄)
@@ -85,6 +86,13 @@ class WheelGuard(Node):
             self.event('🛑', '멈춤: 바퀴 잠금') if m.data else self.event('▶️', '바퀴 잠금 풀림')
         self.stop = bool(m.data)
 
+    def on_input(self, name, m):
+        self.mux.feed(name, self.now())
+        if abs(m.linear.x) > 1e-3 or abs(m.angular.z) > 1e-3:
+            self.moving.add(name)
+        else:
+            self.moving.discard(name)
+
     def on_arm(self, m):
         self.arm_state, self.arm_t = m.data, self.now()
 
@@ -110,7 +118,7 @@ class WheelGuard(Node):
         if report != self.last_report:
             self.get_logger().info(f'통과: {report}')
             self.last_report = report
-            b = blocked_text(reason)
+            b = blocked_text(reason, self.moving)
             if b and b != self.last_blocked:
                 self.event('🚧', b)
             self.last_blocked = b
