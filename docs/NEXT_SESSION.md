@@ -1,6 +1,6 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: 2026-12-02 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/vicpinky_voice` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: 2026-12-02 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~17번) 순서로 읽고 시작한다.
 
