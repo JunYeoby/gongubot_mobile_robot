@@ -87,7 +87,7 @@ robot
 ros2 topic echo /mission/state      # 상태 변화 보기
 ```
 
-파라미터: `take_timeout`(30 s), `grasp_min`(48.2), `pull_delta`(0.6), `cur_delta`(25). `robot take_timeout:=20.0` 처럼 바꿈
+파라미터: `take_timeout`(30 s), `grasp_min`(48.2), `pull_delta`(0.6), `cur_delta`(25). 값은 `mobile_robot_bringup/config/mobile_robot.yaml` (고친 뒤 빌드). 빌드 없이 시험: 복사해 고친 뒤 `robot params_file:=$HOME/my.yaml`
 
 ## 잡았나 · 당겼나 (2026-11-27 측정)
 | 상황 | 그리퍼 위치 | 그리퍼 전류 | 팔 밀림 |

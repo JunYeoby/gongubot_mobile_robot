@@ -1,0 +1,15 @@
+# 이동 로봇 조정값 (robot.launch.xml 이 읽음). 값을 바꾸면 다시 빌드해야 적용됨
+#   (빌드 없이 시험: 이 파일을 복사해 고친 뒤  robot params_file:=$HOME/my_params.yaml)
+# 켜고 끄는 것(arm, follow, hand_give, dry_run, verbose …)은 launch 인자로 그대로.
+# 바퀴 중재 숫자는 안전 설정이라 따로: mobile_robot_safety/config/twist_mux.yaml
+
+/**:
+  ros__parameters:
+    camera_x: -0.25            # 카메라 위치 x [m] (base_link 기준, 로봇 몸 아래 Lenovo 웹캠). mission·approach 가 같이 씀
+
+mission_node:
+  ros__parameters:
+    take_timeout: 30.0         # 내밀고 사람이 가져가길 기다리는 시간 [s]
+    grasp_min: 48.2            # 그리퍼 위치가 이 이상이면 잡았음 (빈손 47.5, 드라이버 48.8~50.5)
+    pull_delta: 0.6            # 당김: 내민 직후 자세에서 관절이 움직인 양
+    cur_delta: 25              # 당김: 관절 모터 전류 변화 [mA]

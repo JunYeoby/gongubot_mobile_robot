@@ -22,11 +22,8 @@
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
-  <!-- 가져와줘 (임무 노드) -->
-  <arg name="take_timeout" default="30.0"/>
-  <arg name="grasp_min" default="48.2"/>
-  <arg name="pull_delta" default="0.6"/>
-  <arg name="cur_delta" default="25"/>
+  <!-- 조정값(당김·잡았나·기다리는 시간·카메라 위치)은 config/mobile_robot.yaml. 빌드 없이 시험: params_file:=$HOME/my.yaml -->
+  <arg name="params_file" default="$(find-pkg-share mobile_robot_bringup)/config/mobile_robot.yaml"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.
        바퀴 명령은 언제나 twist_mux(멈춤 잠금·팔 잠금)를 거침. 바퀴 없이 시험: dry_run:=true -->
   <arg name="follow" default="true"/>
@@ -38,7 +35,6 @@
   <arg name="video_device" default="/dev/robot_cam"/>
   <arg name="camera_rotate180" default="true"/>
   <arg name="camera_source" default="device"/>
-  <arg name="camera_x" default="-0.25"/>
 
   <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
        다른 include 의 같은 이름 인자를 덮어쓴다 (STT 모델 이름이 YOLO 모델 자리에 들어가 손 인식 노드가 죽었음) -->
@@ -65,12 +61,8 @@
 
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
   <node pkg="mobile_robot_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
-    <param name="take_timeout" value="$(var take_timeout)"/>
-    <param name="grasp_min" value="$(var grasp_min)"/>
-    <param name="pull_delta" value="$(var pull_delta)"/>
-    <param name="cur_delta" value="$(var cur_delta)"/>
+    <param from="$(var params_file)"/>
     <param name="hand_give" value="$(var hand_give)"/>
-    <param name="camera_x" value="$(var camera_x)"/>
   </node>
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
@@ -109,8 +101,8 @@
     <node pkg="mobile_robot_approach" exec="approach_node" name="approach_node" output="$(var out)">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 twist_mux 를 거친다 -->
+      <param from="$(var params_file)"/>
       <param name="cmd_topic" value="/cmd_vel_follow"/>
-      <param name="camera_x" value="$(var camera_x)"/>
     </node>
   </group>
   <!-- 터미널 한 줄 사건 + 켤 때 준비 점검 (켠 부분만 점검) -->
