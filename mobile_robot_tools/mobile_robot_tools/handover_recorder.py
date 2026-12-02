@@ -1,7 +1,7 @@
 """건네기 녹화: 손·팔이 왜 튀는지 나중에 숫자로 보려고, 영상과 프레임별 수치를 저장한다.
 
 받기  /handover/record  std_msgs/String   "start <이름>" / "stop"   (give_setup, 가져와줘 임무가 보냄)
-      /camera/image_raw sensor_msgs/Image
+      /camera/image/compressed (기본, 손 카메라 인식 노드가 보냄) 또는 /camera/image_raw
       /person/wrists    std_msgs/String JSON  (사람마다 어깨·팔꿈치·손목 좌표·신뢰도)
       /handover/debug   std_msgs/String JSON  (임무: 고른 손, 원래 y → 튐 버리기 → 필터 → 보낸 y, 팔 목표·실제)
       /arm/state        std_msgs/String
