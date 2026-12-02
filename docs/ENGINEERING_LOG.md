@@ -231,6 +231,12 @@
    - 바꾼 것: 패키지 7개(voice·arm·follow·perception·safety·mission·interfaces)의 폴더·파이썬 모듈·package.xml·launch·import·문서. 토픽·노드 이름은 그대로라 동작 변화 없음.
    - 그대로 둔 것: `vicpinky_bringup`(빅핑키 쪽), `~/vicpinky_ws`, 저장소 이름, 보정 파일(`~/give_grid.json`, `~/tray_seq.json`). 이 문서의 예전 기록도 새 이름으로 읽으면 된다(git 이력엔 옛 이름).
 
+19. **저장소 정리: 역할별 패키지로 나눔** (2026-12-02, 동작 변화 없음)
+   - 저장소 `vicpinky_voice` → `gongubot_mobile_robot` (공구봇 안의 이동 로봇 모듈). 팀원이 필요한 부분만 가져다 쓰게 역할별로: common(공용 계산)·approach·calibration·tools·mission + `mobile_robot` 묶음.
+   - 조정값은 launch 에서 `config/mobile_robot.yaml` 로. 값을 옮기다 타입이 바뀌면(30.0 → 30) 노드가 켜지다 죽으므로 **yaml 과 노드 선언의 이름·타입을 비교하는 테스트**를 같이 넣음.
+   - 나누면서 생기는 실수(없는 실행 이름, 빠진 resource 파일, 없는 함수 import)를 ROS 없이 잡는 테스트 + GitHub Actions 에서 Jazzy 빌드.
+   - 미룬 것: msg·action(동작 변화), description(팔·카메라 장착 위치만: 몸체 TF 는 빅핑키가 이미 냄 → 겹치면 충돌), 보정값 이력.
+
 **남은 문제 (2026-11-30 실기, 6번 이전)**: 동작은 부드럽게 되지만, **손을 올려도 그리퍼가 손과 같은 높이로 오지 않는다.** 화면 비율끼리는 맞췄는데, 그리퍼가 화면 가운데에 있지 않고 카메라가 위에서 비스듬히 보기 때문에 "손이 화면 y=300 일 때 그리퍼가 실제로 거기 있는지"는 아무도 맞추지 않았다. → 다음: 범위(기울기)는 지금처럼 두고, **그리퍼 위치에 손을 한두 번 대서 위치(오프셋)만 맞추기.** 점이 적고 범위가 넓어 30px 노이즈의 영향이 작다.
 
 ### D13. 모방학습(IL) 계획: 그리퍼는 따로 다룬다
