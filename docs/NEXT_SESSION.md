@@ -2,7 +2,7 @@
 
 마지막 갱신: 2026-12-02 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 
-새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~17번) 순서로 읽고 시작한다.
+새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~20번) 순서로 읽고 시작한다.
 
 ---
 
@@ -63,6 +63,9 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
    - 별칭: `ros2 run mobile_robot_tools robot`. 옛 build/install(`vicpinky_*`, `mobile_robot_follow`, 옛 mission) 지우고 다시 빌드.
    - **남은 것 (동작이 바뀌어 따로)**: 보정값 이력 보관(시각별 저장 + 현재 링크), msg·action(HandFrame·RobotEvent·Fetch, JSON 글자 토픽 23곳), `mobile_robot_description`(팔·카메라 장착 위치만, 몸체 TF 는 빅핑키가 냄 → 3번과 같이).
    - 작업 방식: 기능 브랜치 → 테스트 → main, 중요한 시점 태그.
+2-1. **카메라 두 대 + 다시 찾기** — 코드 완료, 브랜치 `feat/two-cameras` (위 둘 포함), **실기 확인 대기** (결정 기록 20)
+   - 실기 순서: 켤 때 '앞 카메라' ✅ → 이리 와(먼 거리에서 손 들기) → 가져와줘: 1 m 에서 그냥 서 있기(→ '한 걸음 뒤로'), 아래팔만 위로 내밀기, 옆으로 비켜 서기(→ 둘러보기), 아무도 없기(→ 제자리에 넣기)
+   - 숫자 파일: 앞 카메라 `perception_front.log`, 손 카메라 `perception.log` (쉬는 중이면 '(쉬는 중)')
 3. **팔 → ros2_control** (큼, **별도 브랜치**, main 은 시연용으로 유지)
    - 로보티즈 open_manipulator(jazzy)가 OMX-F 지원, 드라이버 dynamixel_hardware_interface.
    - 지금 팔 서버(`mobile_robot_arm/scripts/arm_server.py`, LeRobot venv `~/venv/il` 파이썬 3.10, 소켓 127.0.0.1:5577, JSON)가 하는 일을 빠짐없이 옮길 것: 경로 재생(run/reverse/start), 한 번 옮기기(qs), open_here, 그리퍼 전류(쥐기 600 → 버티기 350 mA), 관절 전류 읽기(당김 감지), 범위 밖·한 바퀴 회전 거부, 부딪힘 감지, **꺼질 때 home 이 아니면 힘 유지**.

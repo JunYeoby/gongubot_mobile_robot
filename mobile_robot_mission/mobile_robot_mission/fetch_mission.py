@@ -3,7 +3,7 @@
 상태 흐름 (상태도: mobile_robot_mission/README.md)
 
   IDLE ─fetch(tool)─▶ CHECK ─▶ PICK ─(잡았나?)─▶ FIND_HAND ─▶ GIVE ─▶ WAIT_TAKE(TRACK) ─당김/"됐어"─▶ RELEASE ─▶ [TURN_BACK] ─▶ DONE ─▶ IDLE
-     (손을 못 찾거나 보정이 없으면 FIND_HAND 를 건너뛰고 고정 give 자세로)
+     (보정이 없으면 FIND_HAND 를 건너뛰고 고정 give 자세로. 손을 끝내 못 찾으면 PUT_BACK: 사람 위치를 모른 채 팔을 뻗지 않음)
                         │        │                              │
                         │        │                              └─30초 지남─▶ PUT_BACK ─▶ DONE
                         ▼        ▼
@@ -42,6 +42,7 @@ class FetchMission:
         # 손 따라 건네기 설정 (None 이면 안 씀). 키: hfov, deadband, max_turn, turn_sign, look_sec, track_sec, freeze_*, deadband_px, euro_*
         self.hand = hand
         self.hand_yaw = 0.0          # 손 쪽으로 돈 각도 (끝나면 되돌림)
+        self.target_off = 0.0        # 그 사람 방향 (시작 때 정면 = 0, 둘러보다 찾으면 갱신)
         self.hand_target = None      # 손 높이에 맞춰 간 자세 (None 이면 고정 give 자세)
         self.hand_side = None        # 이번 건네기에서 따라갈 손 ('l'/'r'), 처음 고르면 끝까지
         self.pairs = self.ref = None  # 손 y ↔ 팔 자세 짝, 그리퍼 기준 화면 위치 (보정이 있으면)
@@ -130,7 +131,12 @@ class FetchMission:
             io.say(f'{self.name}를 못 집었어요. 공구가 제자리에 있는지 확인해 주세요.')
             return self.fail()
 
-        if not (self.hand and self.give_to_hand()):   # 손 따라 건네기 (안 되면 아래 고정 자세)
+        given = self.give_to_hand() if self.hand else False
+        if given is None:                             # 손을 끝내 못 찾음 / 너무 가까움 → 팔을 뻗지 않고 제자리에 넣기
+            self.ev('↩️', '손을 못 찾아 공구를 제자리에 넣음')
+            io.say(f'손이 안 보여서 {self.name}를 제자리에 넣을게요. 필요하면 다시 불러 주세요.')
+            return self.put_back()
+        if not given:                                 # 보정이 없거나 팔이 거절: 예전처럼 고정 자세
             if io.has_path('give'):
                 self.state('GIVE')
                 if not self.arm('give', after='holding'):
@@ -232,10 +238,20 @@ class FetchMission:
         filt = {}
         sh = None
         t_end = self.io.now() + sec
-        while self.io.now() < t_end:
+        extended = False
+        grace = (self.hand or {}).get('grace_sec', 2.0)
+        while True:
+            if self.io.now() >= t_end:
+                # 손을 찾아 가만있기를 기다리던 중이면 한 번 더 기다림 (12-02 실기: 왼손을 고른 채 0.5초 안정 전에 시간이 끝남)
+                if not extended and any(f.buf and self.io.now() - f.buf[-1][0] < 0.5 for f in filt.values()):
+                    t_end, extended = self.io.now() + grace, True
+                else:
+                    break
             if self.io.cancelled():
                 raise Cancelled()
             msg = self.io.hand_frame()
+            if msg and not self.in_target_dir(msg):        # 다른 사람(그 방향이 아님)의 손엔 건네지 않음
+                msg = None
             side = self.hand_side
             if msg and side is None:
                 p = ho.biggest(msg)
@@ -277,14 +293,10 @@ class FetchMission:
         self.state('FIND_HAND')
         io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
         io.sleep(hc.get('react_sec', 1.5))           # 말이 끝나고 사람이 손을 내밀 시간 (바로 보면 내리고 있던 손을 잡음)
-        h = self.look(ref, hc['look_sec'])
-        if h is None:                                 # 아직 안 내밀었으면 한 번 더 안내하고 기다림
-            io.say('그리퍼 쪽으로 손을 내밀어 주세요.')
-            h = self.look(ref, hc['look_sec'])
-        if h is None:
-            io.log('손을 못 찾음 → 고정 자세')
-            self.ev('🦾', '손이 안 보여 기본 자세로 내밂 (손을 내밀면 높이를 맞춤)')
-            return False
+        h = self.find_hand(ref)
+        if h is None:                                 # 끝내 못 찾음: 사람 위치를 모른 채 팔을 뻗지 않는다 → 제자리에 넣기
+            io.log('손을 못 찾음 → 공구를 제자리에 넣음')
+            return None
         # 거리 (라이다로 D 가 있으면 아래 ①뒤에서 맞춤). 없을 때만 예전처럼 어깨 폭으로 안내
         sh0 = None if self.dist_ready(calib) else calib.get('sh_w')
         if sh0 and h[2]:
@@ -314,6 +326,9 @@ class FetchMission:
             if abs(err) > hc['deadband'] and abs(deg) >= 1.0 and io.turn(deg):
                 self.hand_yaw += deg
                 h = self.look(ref, hc['look_sec']) or h
+        # ② 높이 전에: 사람이 너무 가까우면 팔을 뻗지 않음 (라이다)
+        if not self.room_to_give():
+            return None
         # ② 높이: 손 높이에 맞게 섞은 자세로. 가는 길 70% 는 보통 속도, 마지막 30% 는 천천히
         target = ho.blend_height(h[1], pairs)
         cur = io.arm_pose()
@@ -330,6 +345,108 @@ class FetchMission:
         self.pairs, self.ref = pairs, ref               # WAIT_TAKE 동안 계속 따라갈 때 씀
         self.hand_v = h[1]                              # 맞춘 손 높이 (이 높이에서 서서 기다림)
         return True
+
+    # ---------- 손·사람 다시 찾기 (2026-12-02, docs/ENGINEERING_LOG D12-20) ----------
+    # 표본: Nav2 opennav_following (odom 기준 위치, 놓치면 잠깐 기다림 → 마지막 방향/회전 찾기 → 횟수 제한).
+    # '그 사람' = 가져와줘를 시작할 때 로봇 정면 (이리 와가 사람을 정면에 두고 섬). 그 뒤 몸은 임무가 돌린 만큼만
+    # 돌므로(집는 동안 바퀴는 안 움직임) 그 사람 방향(지금 몸 기준) = target_off − hand_yaw.
+    # hand_yaw = 몸이 실제로 돈 양 (끝나면 turn_back 이 그대로 되돌림), target_off = 시작 기준 그 사람 방향 (찾으면 갱신)
+    def target_dir(self):
+        return self.target_off - self.hand_yaw
+
+    def person_dir(self, msg, p):
+        """손 카메라 화면의 그 사람 몸 가운데 방향 [도, 왼쪽 +]."""
+        hc = self.hand or {}
+        w = msg.get('w', 640)
+        return -ho.yaw_error_deg(ho.torso_u(p), w / 2, w, hc.get('hfov', 70.0)) * hc.get('turn_sign', 1.0)
+
+    def in_target_dir(self, msg):
+        p = ho.biggest(msg)
+        if p is None:
+            return False
+        tol = (self.hand or {}).get('dir_tol', 20.0)
+        return abs(self.person_dir(msg, p) - self.target_dir()) <= tol
+
+    def find_hand(self, ref):
+        """손을 찾아 (u, v, sh_w) 또는 None. 못 찾으면 이유별로 안내하고 다시 (find_tries 번).
+        이유: 'cut' 몸이 화면 위로 잘림 → 한 걸음 뒤로 / 'no_reach' 사람은 보이는데 손을 안 내밂 /
+        'gone' 그 방향에 사람이 안 보임 → 마지막 방향부터 둘러보기."""
+        io, hc = self.io, self.hand
+        for i in range(hc.get('find_tries', 3)):
+            h = self.look(ref, hc['look_sec'])
+            if h is not None:
+                return h
+            why = self.why_no_hand()
+            io.log(f'손을 못 찾음 ({i + 1}번째): {why}')
+            if why == 'cut':
+                self.ev('🔎', '몸이 화면 위로 잘림 → 한 걸음 뒤로 부탁')
+                io.say('한 걸음만 뒤로 물러나 주세요.')
+            elif why == 'no_reach':
+                self.ev('🔎', '손을 기다리는 중')
+                io.say('그리퍼 쪽으로 손을 내밀어 주세요.')
+            else:
+                self.ev('🔎', '사람이 안 보임 → 둘러보기')
+                if self.search_person():
+                    io.say('여기 계셨네요. 손을 내밀어 주세요.')
+                else:
+                    io.say('어디 계신지 안 보여요.')
+            io.sleep(hc.get('react_sec', 1.5))
+        return None
+
+    def why_no_hand(self):
+        m = self.io.hand_frame()
+        p = ho.biggest(m) if (m and self.in_target_dir(m)) else None
+        if p is not None:
+            return 'cut' if ho.body_cut(p) else 'no_reach'
+        front = getattr(self.io, 'front_sees_person', None)   # 앞 카메라(노트북)는 몸 전체가 보임
+        if front and front():
+            return 'cut'                                     # 앞 카메라엔 있는데 손 카메라엔 안 보임 = 너무 가까움
+        return 'gone'
+
+    def search_person(self):
+        """그 사람 방향으로 돌아 보고, 없으면 좌우로 (돌기 → 멈춤 → 잠깐 보기). 찾으면 True.
+        못 찾으면 그 사람 방향으로 돌아와서 False. 도는 만큼 hand_yaw 에 쌓여 끝나면 turn_back 이 되돌림."""
+        io, hc = self.io, self.hand
+        for off in [0.0] + list(hc.get('search_offsets', [30.0, -30.0])):
+            want = self.target_dir() + off              # 지금 몸 기준으로 돌 각도
+            room = hc['max_turn'] + max(abs(o) for o in hc.get('search_offsets', [30.0])) - abs(self.hand_yaw)
+            deg = max(-room, min(room, want))
+            if abs(deg) >= 1.0:
+                if not io.turn(deg):
+                    break
+                self.hand_yaw += deg
+                io.sleep(hc.get('settle_sec', 0.3))      # 멈춘 뒤 보기 (돌면서 보면 번지고 각도가 밀림)
+            t_end = io.now() + hc.get('peek_sec', 0.6)
+            while io.now() < t_end:
+                m = io.hand_frame()
+                if m and ho.biggest(m) is not None:
+                    p = ho.biggest(m)
+                    d = self.person_dir(m, p)
+                    if abs(d) <= hc.get('dir_tol', 20.0):
+                        self.target_off = self.hand_yaw + d   # 찾은 사람을 '그 사람'으로 (방향 갱신)
+                        return True
+                io.sleep(0.05)
+        back = self.target_dir()
+        if abs(back) >= 1.0 and io.turn(back):
+            self.hand_yaw += back
+        return False
+
+    def room_to_give(self):
+        """팔을 뻗기 직전 라이다로 사람 거리 확인: 너무 가까우면 한 번 부탁하고, 그래도 가까우면 False."""
+        io, hc = self.io, self.hand
+        near = hc.get('min_give_dist', 0.6)
+        if not hasattr(io, 'person_dist'):
+            return True
+        for attempt in range(2):
+            d = io.person_dist()
+            if d is None or d >= near:
+                return True
+            io.log(f'사람이 너무 가까움 {d:.2f} m (< {near} m)')
+            if attempt == 0:
+                io.say('팔을 내밀게요. 조금만 뒤로 가 주세요.')
+                io.sleep(2.5)
+        self.ev('⚠️', f'사람이 너무 가까워 팔을 안 내밂 ({d:.2f} m)')
+        return False
 
     def dist_ready(self, calib):
         d = calib.get('dist')

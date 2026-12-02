@@ -120,10 +120,12 @@ def test_reach_hand_once_then_wait_and_release_in_place():
     assert io.runs[-2] == ('', None, 'open_here') and io.runs[-1] == ('release', 2, None)
 
 
-def test_hand_not_seen_falls_back_to_fixed_give():
+def test_hand_never_seen_puts_tool_back_without_extending():
+    """12-02 결정: 손을 끝내 못 찾으면 사람 위치를 모른 채 팔을 뻗지 않고 공구를 제자리에 넣는다 (예전: 기본 자세로 내밂)."""
     io = IO('pull', hand=lambda t: None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert 'give' in seqs(io)
+    assert 'give' not in seqs(io) and seqs(io)[-1] == 'pick_driver-rev'
+    assert any('제자리에 넣을게요' in x for x in io.said)
 
 
 def test_follow_resumes_when_hand_moves_then_pull():
@@ -186,27 +188,14 @@ def test_finds_hand_at_low_fps_and_waits_for_late_reach():
     """카메라가 초당 3장이어도 손을 찾는다. 첫 안내 때 안 내밀고 나중에 내밀어도 찾는다."""
     io = IO('pull', hand=lambda t: (320, 300) if (t > 6.0 and int(t * 20) % 7 == 0) else None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert any('그리퍼 쪽으로' in s for s in io.said) and 'give' not in seqs(io)
+    assert any('안 보여요' in x for x in io.said) and 'give' not in seqs(io)   # 처음엔 사람이 안 보임 → 둘러보기 안내
 
 
-def test_late_hand_switches_fixed_pose_into_following():
-    """손 찾기가 끝난 뒤(고정 자세)에 사람이 와서 손을 내밀면 그때부터 따라간다. 2026-12-01 실기."""
-    class IO5(IO):
-        def wait_take(self, t, leave=None):
-            self.waits = getattr(self, 'waits', 0) + 1
-            if self.waits == 1:                        # 고정 자세에서 기다리는 중: leave 를 실제로 부름
-                t_end = self.t + 20
-                while self.t < t_end:
-                    if leave and leave():
-                        return 'resume'
-                    self.t += 0.05
-                return 'timeout'
-            return 'pull'
-    io = IO5('pull', hand=lambda t: (320, 300) if t > 15 else None)    # 15초 뒤에야 나타남
+def test_hand_found_on_later_try_after_guidance():
+    """처음 두 번은 손이 안 보이다가 세 번째 찾기에서 보이면 그 손으로 건넨다 (찾기 3번)."""
+    io = IO('pull', hand=lambda t: (320, 300) if t > 12 else None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert 'give' in seqs(io)                                            # 먼저 고정 자세로 건넸고
-    assert io.waits == 2 and io.sent                                     # 늦게 온 손을 따라감(목표 보냄) → 당김
-    assert io.runs[-2] == ('', None, 'open_here')                       # 따라간 자리에서 그리퍼만 열기
+    assert 'give' not in seqs(io) and io.runs[-2] == ('', None, 'open_here')
 
 
 def test_hand_moves_to_other_height_reach_once_no_8s_tracking():
@@ -226,3 +215,63 @@ def test_hand_moves_to_other_height_reach_once_no_8s_tracking():
     assert io.sent == []                                  # 따라가기(track) 안 씀
     reach = [r for r in io.runs if r[0] == '']
     assert len(reach) >= 3                                # 처음 내밀기 + 다시 맞춤 한 번 + 놓기(open_here)
+
+
+# ---------- 12-02: 다시 찾기 (이유별 안내, 그 사람 방향, 둘러보기, 너무 가까움) ----------
+def person_frame(lw, le, sh_c=.9, sh_v=150, box=(100, 50, 400, 470), torso_u=None):
+    u = torso_u if torso_u is not None else (box[0] + box[2]) / 2
+    return {'w': 640, 'people': [{'id': 1, 'box': list(box), 'ls': [u - 55, sh_v, sh_c], 'rs': [u + 55, sh_v, sh_c],
+                                  'le': [le[0], le[1], .9], 're': [u + 60, 260, .9],
+                                  'lw': [lw[0], lw[1], .9], 'rw': [u + 60, 380, .9]}]}
+
+
+def test_body_cut_asks_to_step_back_then_uses_forearm():
+    """12-02 실기: 1 m 에 서면 아래 카메라에 어깨가 잘림 → '한 걸음 뒤로'. 잘린 채라도 아래팔이 위로 향하면 내민 손."""
+    class IOc(IO):
+        def hand_frame(self):
+            if self.t < 6:                               # 어깨 잘림 + 두 손 다 내림
+                return person_frame(lw=(200, 400), le=(205, 280), sh_c=.1, sh_v=5)
+            return person_frame(lw=(320, 200), le=(330, 300), sh_c=.1, sh_v=5)   # 어깨는 여전히 잘렸지만 왼 아래팔이 위로
+    io = IOc('pull', hand=lambda t: True)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert any('뒤로 물러나' in x for x in io.said)
+    assert 'give' not in seqs(io) and io.runs[-2] == ('', None, 'open_here')
+
+
+def test_hand_of_person_in_other_direction_is_ignored():
+    """그 사람(가져와줘 시작 때 정면) 방향이 아닌 사람의 손엔 건네지 않는다."""
+    class IOo(IO):
+        def hand_frame(self):                            # 화면 오른쪽 끝(약 30° 옆)에서만 손을 내미는 사람
+            return person_frame(lw=(560, 200), le=(570, 300), box=(480, 50, 640, 470), torso_u=600)
+    io = IOo('pull', hand=lambda t: True)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert 'give' not in seqs(io) and seqs(io)[-1] == 'pick_driver-rev'
+
+
+def test_search_turns_toward_person_and_finds_them():
+    """사람이 안 보이면 그 방향 → 좌우로 돌며(돌고 멈춰서 봄) 찾고, 찾으면 손을 받는다. 끝나면 돈 만큼 되돌림."""
+    class IOs(IO):
+        yaw = 0.0
+        def turn(self, d):
+            self.yaw += d
+            self.turns = getattr(self, 'turns', []) + [d]
+            return True
+        def hand_frame(self):
+            if abs(self.yaw - 30) > 1:                   # 사람은 왼쪽 30° 에 서 있음
+                return None
+            return person_frame(lw=(320, 200), le=(330, 300))
+    io = IOs('pull', hand=lambda t: True)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert io.turns[0] == 30 and abs(io.yaw) < 1e-6      # 30° 돌아서 찾고 → 끝나면 제자리로
+    assert any('여기 계셨네요' in x for x in io.said)
+
+
+def test_too_close_person_does_not_get_arm_extended():
+    class IOn(IO):
+        def person_dist(self): return 0.4
+        def hand_frame(self):
+            return person_frame(lw=(320, 200), le=(330, 300))
+    io = IOn('pull', hand=lambda t: True)
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert any('뒤로 가 주세요' in x for x in io.said)
+    assert seqs(io)[-1] == 'pick_driver-rev' and not getattr(io, 'sent', None)

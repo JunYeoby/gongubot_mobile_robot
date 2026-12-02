@@ -55,9 +55,42 @@ def reach_score(p, side, min_conf=MIN_CONF):
     return lift + 0.5 * (1 - min(1.0, fore))
 
 
+def forearm_score(p, side, min_conf=MIN_CONF):
+    """어깨가 안 보일 때 대신 쓰는 점수: 아래팔이 위로 향한 정도 (−1 늘어뜨림 ~ +1 위로).
+    건넴 거리(1 m)에 서면 아래 카메라 화면 위로 어깨가 잘린다 (2026-12-02 실기: 어깨 y 0~32, 신뢰도 0.03~0.48).
+    녹화 확인: 내민 손 +0.4~+1.0, 내린 손 −0.8~−1.0 (Lenovo 비교 녹화 2회 + 12-02 실기). 팔꿈치·손목이 안 보이면 None."""
+    el, wr = p.get(side + 'e'), p.get(side + 'w')
+    if not (el and wr) or min(el[2], wr[2]) < min_conf:
+        return None
+    return (el[1] - wr[1]) / (math.hypot(wr[0] - el[0], wr[1] - el[1]) or 1.0)
+
+
+def side_score(p, side, min_conf=MIN_CONF):
+    """내민 정도: 어깨가 보이면 reach_score, 어깨만 안 보이면 forearm_score."""
+    s = reach_score(p, side, min_conf)
+    sh = p.get(side + 's')
+    if s is None and (not sh or sh[2] < min_conf):
+        s = forearm_score(p, side, min_conf)
+    return s
+
+
+def body_cut(p, min_conf=MIN_CONF, top=40):
+    """몸 위쪽이 화면 위로 잘렸나: 어깨가 둘 다 안 보이는데 팔꿈치나 엉덩이는 보임 (→ '한 걸음 물러나 주세요')."""
+    sh = [p.get(k) for k in ('ls', 'rs')]
+    if any(s and s[2] >= min_conf and s[1] > top for s in sh):
+        return False
+    return any(p.get(k) and p[k][2] >= min_conf for k in ('le', 're', 'lh', 'rh'))
+
+
+def torso_u(p, min_conf=MIN_CONF):
+    """몸 가운데 화면 x (어깨·엉덩이 중 보이는 점 평균, 없으면 박스 가운데)."""
+    us = [p[k][0] for k in ('ls', 'rs', 'lh', 'rh') if p.get(k) and p[k][2] >= min_conf]
+    return sum(us) / len(us) if us else (p['box'][0] + p['box'][2]) / 2
+
+
 def reaching_side(p, min_conf=MIN_CONF):
-    """두 손 중 내민 손 'l'/'r' (확실할 때만), 아니면 None."""
-    sc = {sd: reach_score(p, sd, min_conf) for sd in ('l', 'r')}
+    """두 손 중 내민 손 'l'/'r' (확실할 때만), 아니면 None. 어깨가 잘렸으면 아래팔 기울기로 판단."""
+    sc = {sd: side_score(p, sd, min_conf) for sd in ('l', 'r')}
     ok = {sd: v for sd, v in sc.items() if v is not None and v > REACH_MIN}
     if not ok:
         return None

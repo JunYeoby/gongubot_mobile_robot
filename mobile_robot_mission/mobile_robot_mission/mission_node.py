@@ -114,8 +114,16 @@ class MissionNode(Node):
                              'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
                              'deadband_px': p('track_deadband_px', 12.0).value,
                              'resume_px': p('resume_px', 50.0).value, 'resume_sec': p('resume_sec', 0.8).value,
-                             'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value}
+                             'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value,
+                             # 다시 찾기 (12-02): 처음 본 뒤 더 기다림, 찾기 횟수, 그 사람 방향 허용, 둘러보기, 팔 뻗기 전 최소 거리
+                             'grace_sec': p('hand_grace_sec', 2.0).value, 'find_tries': p('hand_find_tries', 3).value,
+                             'dir_tol': p('hand_dir_tol', 20.0).value,
+                             'search_offsets': list(p('hand_search_offsets', [30.0, -30.0]).value),
+                             'settle_sec': p('hand_settle_sec', 0.3).value, 'peek_sec': p('hand_peek_sec', 0.6).value,
+                             'react_sec': p('hand_react_sec', 1.5).value,
+                             'min_give_dist': p('min_give_dist', 0.6).value}
         self.wrists, self.wrists_t = None, 0.0
+        self.front, self.front_t = None, 0.0                       # 앞 카메라(노트북): 몸 전체가 보임 → '사람이 아직 있나'
         self.cam_x = p('camera_x', geo.CAM_X).value               # approach_node 와 같은 값 (robot.launch 에서 같이 넘김)
         self.dist_tol = p('dist_tol', 0.08).value                 # 건넴 거리 D 허용 오차 [m]
         self.dist_max_move = p('dist_max_move', 0.40).value       # 거리 맞추려 바퀴로 최대 이만큼만 [m]
@@ -142,6 +150,7 @@ class MissionNode(Node):
         self.create_subscription(String, '/mission/request', self.on_request, 10)
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
+        self.create_subscription(String, '/front/person/wrists', self.on_front, 10)
         self.pub_dbg = self.create_publisher(String, '/handover/debug', 10)
         self.pub_rec = self.create_publisher(String, '/handover/record', 10)
 
@@ -205,6 +214,23 @@ class MissionNode(Node):
             self.wrists, self.wrists_t = json.loads(m.data), time.time()
         except ValueError:
             pass
+
+    def on_front(self, m):
+        try:
+            self.front, self.front_t = json.loads(m.data), time.time()
+        except ValueError:
+            pass
+
+    def front_sees_person(self, half_deg=25.0):
+        """앞 카메라에 정면 근처(±half_deg)에 사람이 있나. 앞 카메라가 없거나 오래됐으면 False."""
+        if self.front is None or time.time() - self.front_t > 0.5:
+            return False
+        w = self.front.get('w', 640)
+        for p in self.front.get('people') or []:
+            u = (p['box'][0] + p['box'][2]) / 2
+            if abs((u - w / 2) / (w / 2)) * (geo.HFOV_DEG / 2) <= half_deg:
+                return True
+        return False
 
     # 녹화 (handover_recorder 노드가 받음)
     def debug(self, d):
