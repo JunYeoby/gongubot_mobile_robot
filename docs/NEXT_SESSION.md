@@ -65,6 +65,8 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
    - 작업 방식: 기능 브랜치 → 테스트 → main, 중요한 시점 태그.
 2-1. **카메라 두 대 + 다시 찾기** — 코드 완료, 브랜치 `feat/two-cameras` (위 둘 포함), **실기 확인 대기** (결정 기록 20)
    - 실기 순서: 켤 때 '앞 카메라' ✅ → 이리 와(먼 거리에서 손 들기) → 가져와줘: 1 m 에서 그냥 서 있기(→ '한 걸음 뒤로'), 아래팔만 위로 내밀기, 옆으로 비켜 서기(→ 둘러보기), 아무도 없기(→ 제자리에 넣기)
+   - **12-02 14:06 실기**: 이리 와는 앞 카메라로 정상(1.37 → 1.04 m). 가져와줘 2번 실패 = 손 카메라 노드가 `/dev/robot_cam` 을 못 열고 죽음(by-id 목록에도 Lenovo 없음 → USB 빠짐/인식 안 됨 추정). 손 카메라 없이 '한 걸음 뒤로'만 반복한 건 고침(집기 전에 멈춤). **다음: Lenovo 연결 확인부터** (`ls -l /dev/robot_cam /dev/v4l/by-id/`).
+   - **열린 문제: 끄는 중 살짝 움직임** — robot(Ctrl+C) 끈 뒤 빅핑키 bringup 을 끌 때 바퀴가 살짝 움직임. 노트북 노드는 모두 정상 종료(앞 카메라 노드만 끝날 때 `terminate called…` 비정상 종료). bringup 이 꺼지면 ROS 명령으로는 바퀴를 못 돌리므로 **빅핑키 쪽(모터 드라이버가 꺼지며 생기는 움직임)** 을 먼저 의심. 확인: robot 끈 뒤 `ros2 topic info /cmd_vel`(발행자 0 이어야), `ros2 node list` 에 남은 노드 없나 → 그 상태에서 bringup 끄기 → 그래도 움직이면 빅핑키 bringup 종료 처리(정지 명령·토크) 확인.
    - 숫자 파일: 앞 카메라 `perception_front.log`, 손 카메라 `perception.log` (쉬는 중이면 '(쉬는 중)')
 3. **팔 → ros2_control** (큼, **별도 브랜치**, main 은 시연용으로 유지)
    - 로보티즈 open_manipulator(jazzy)가 OMX-F 지원, 드라이버 dynamixel_hardware_interface.
