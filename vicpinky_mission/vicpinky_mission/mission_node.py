@@ -53,10 +53,14 @@ from vicpinky_arm.arm_client import send
 from vicpinky_follow import geometry as geo
 
 from . import handover
+from .diag import diag_logger
 from .fetch_mission import FetchMission, recover
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_BACK', 'PUT_BACK')
+
+
+ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # cmd_vel_mux 와 같게
 
 
 class Stall:
@@ -113,6 +117,9 @@ class MissionNode(Node):
             self.get_logger().warn(f'라이다 못 읽음 → 건넴 거리 맞추기 안 함: {e}')
         self.odom_xy = None
         self.mux_report = ''
+        self.diag = diag_logger('mission')            # 1초마다 값(당김 대기·온도)은 이 파일로만 (터미널·ROS 로그 X)
+        self.arm_topic = ''
+        self.create_subscription(String, '/arm/state', lambda m: setattr(self, 'arm_topic', m.data), 10)
         self.create_subscription(String, '/cmd_vel_mux/active', self.on_mux, 10)
 
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -287,7 +294,7 @@ class MissionNode(Node):
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:
                 tmp = s.get('grip_temp')
-                self.get_logger().info(f'당김 대기: 팔 움직임 {d_arm:.2f}/{self.pull_delta} '
+                self.diag.info(f'당김 대기: 팔 움직임 {d_arm:.2f}/{self.pull_delta} '
                                        + (f'전류 {d_cur:.0f}/{self.cur_delta} ' if d_cur is not None else '')
                                        + 
                                        f'그리퍼 +{d_grip:.2f}/{self.grip_delta} (최대 {peak:.2f}, +{gpeak:.2f})'
@@ -320,8 +327,15 @@ class MissionNode(Node):
                 over_since = None
         return 'timeout'
 
+    def wait_arm_still(self, sec=1.5):
+        """mux 가 보는 /arm/state 가 '움직이는 중'이 아닐 때까지 (바퀴 명령이 팔 잠금에 걸리지 않게)."""
+        t_end = time.time() + sec
+        while self.arm_topic in ARM_MOVING and time.time() < t_end and not self.cancel.is_set():
+            time.sleep(0.05)
+
     def turn(self, deg):
         """/odom 방향을 보면서 제자리 회전. 성공 True."""
+        self.wait_arm_still()
         if self.yaw is None:
             self.log('/odom 이 없어서 회전 못 함')
             return False
@@ -393,6 +407,7 @@ class MissionNode(Node):
         이 동안 팔은 공구를 든 채 가만히 있다 (mux 가 팔이 움직이면 바퀴를 막음). 반환 (성공, 이유)."""
         if self.odom_xy is None or self.scan is None:
             return False, 'odom/라이다 없음'
+        self.wait_arm_still()
         x0, y0 = self.odom_xy
         hfov = (self.hand_cfg or {}).get('hfov', geo.HFOV_DEG)
         t_end, lost_since, why = time.time() + 15.0, None, '시간 초과'

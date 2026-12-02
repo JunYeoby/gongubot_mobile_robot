@@ -207,3 +207,22 @@ def test_late_hand_switches_fixed_pose_into_following():
     assert 'give' in seqs(io)                                            # 먼저 고정 자세로 건넸고
     assert io.waits == 2 and io.sent                                     # 늦게 온 손을 따라감(목표 보냄) → 당김
     assert io.runs[-2] == ('', None, 'open_here')                       # 따라간 자리에서 그리퍼만 열기
+
+
+def test_hand_moves_to_other_height_reach_once_no_8s_tracking():
+    """2026-12-02 실기: 다시 맞춤이 따라가기(8초)로 가서 그동안 당김을 못 봄 → 한 번 옮기고 바로 섬."""
+    class IO2(IO):
+        def wait_take(self, t, leave=None):
+            self.waits = getattr(self, 'waits', 0) + 1
+            if self.waits == 1:                       # 손이 300 → 380 으로 옮겨 1초 머묾
+                for _ in range(15):
+                    self.t += 0.1
+                    if leave and leave():
+                        return 'resume'
+                return 'timeout'
+            return 'pull'
+    io = IO2('pull', hand=lambda t: (320, 300) if t < 2.3 else (320, 380))
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
+    assert io.sent == []                                  # 따라가기(track) 안 씀
+    reach = [r for r in io.runs if r[0] == '']
+    assert len(reach) >= 3                                # 처음 내밀기 + 다시 맞춤 한 번 + 놓기(open_here)

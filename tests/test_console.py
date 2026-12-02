@@ -31,3 +31,66 @@ def test_event_console_helpers():
     assert ec.rosout_line(40, 'arm', '에러')[0] == '❌'
     d = ec.Dedup(5.0)
     assert d.ok('a', 0.0) and not d.ok('a', 3.0) and d.ok('a', 9.0)
+
+
+# ---------- 켤 때 준비 점검 (2026-12-02) ----------
+def _ec():
+    sys.modules.setdefault('rcl_interfaces', types.ModuleType('rcl_interfaces'))
+    msg = types.ModuleType('rcl_interfaces.msg')
+    msg.Log = type('Log', (), {'DEBUG': 10, 'INFO': 20, 'WARN': 30, 'ERROR': 40, 'FATAL': 50})
+    sys.modules.setdefault('rcl_interfaces.msg', msg)
+    from vicpinky_mission import event_console as ec
+    return ec
+
+
+def Readiness(*a):
+    return _ec().Readiness(*a)
+
+
+def test_ready_checklist_then_done():
+    r = Readiness(['arm', 'camera', 'odom'], 0.0)
+    assert r.seen('arm', 1.0, 'idle') == [('✅', '팔 연결 (idle)')]
+    assert r.seen('arm', 1.1) == []                           # 한 번만
+    assert r.tick(2.0) == []
+    r.seen('camera', 2.0)
+    r.seen('odom', 2.5)
+    assert r.tick(2.6) == [('🤖', '준비 완료 — "핑키야" 하고 불러 주세요')]
+    assert r.tick(2.7) == []
+
+
+def test_missing_after_wait_says_what_to_check():
+    r = Readiness(['arm', 'odom', 'scan'], 0.0)
+    r.seen('arm', 1.0)
+    assert r.tick(10.0) == []
+    out = r.tick(31.0)
+    assert len(out) == 1 and '빅핑키 바퀴' in out[0][1] and '라이다' in out[0][1] and 'bringup' in out[0][1]
+    assert r.tick(32.0) == []                                 # 한 번만
+
+
+def test_signal_lost_and_back():
+    r = Readiness(['odom', 'arm'], 0.0)
+    r.seen('odom', 1.0)
+    r.seen('arm', 1.0)
+    r.tick(1.1)
+    lost = r.tick(5.0)
+    assert lost and '빅핑키 바퀴 신호 끊김' in lost[0][1]     # 바퀴는 끊김을 봄
+    assert r.tick(6.0) == []
+    assert r.seen('odom', 7.0) == [('✅', '빅핑키 바퀴 신호 돌아옴')]
+    assert all('팔' not in t for _, t in r.tick(60.0))        # 팔은 상태 토픽이 계속 오므로 끊김 대상 아님(arm_bridge 가 알림)
+
+
+def test_diag_logger_writes_file_not_terminal(tmp_path, capsys):
+    from vicpinky_mission.diag import diag_logger
+    log = diag_logger('t_unit', root=str(tmp_path))
+    log.info('당김 대기: 팔 움직임 0.05/0.6')
+    for h in log.handlers:
+        h.flush()
+    files = list(tmp_path.rglob('t_unit.log'))
+    assert files and '당김 대기' in files[0].read_text()
+    assert '당김 대기' not in capsys.readouterr().err
+
+
+def test_mission_and_mux_agree_on_arm_moving():
+    import vicpinky_mission.mission_node as mn
+    import vicpinky_safety.cmd_vel_mux as mux
+    assert mn.ARM_MOVING == mux.ARM_MOVING

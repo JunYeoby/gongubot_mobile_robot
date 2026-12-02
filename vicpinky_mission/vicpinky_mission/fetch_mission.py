@@ -408,7 +408,12 @@ class FetchMission:
         io = self.io
         t_end = io.now() + self.take_timeout
         v_hold = self.hand_v                           # 이미 손 높이로 내밀었으면 따라가지 않고 바로 서서 기다림
+        moved_to = {'v': None}
         while io.now() < t_end:
+            if v_hold is None and moved_to['v'] is not None:
+                # 다시 맞춤 = 새 손 높이로 '한 번' 옮기고 바로 섬 (2~3초). 2026-12-02 실기: 예전처럼 따라가기(최대 8초)로 하면
+                # 손이 계속 조금씩 움직여 8초를 다 쓰고, 그동안 당김을 못 봄 → 3번 중 3번 다 8초 버림
+                v_hold = self.reach_once(moved_to['v'])
             if v_hold is None:
                 v_hold = self.track_phase(self.pairs, self.ref, t_end)
             if io.now() >= t_end:
@@ -426,7 +431,10 @@ class FetchMission:
                     return False
                 mover.add(io.now(), h['u'], h['v'])
                 st = mover.stable()
-                return bool(st and abs(st[1] - v_hold) > far)
+                if st and abs(st[1] - v_hold) > far:
+                    moved_to['v'] = st[1]
+                    return True
+                return False
             got = io.wait_take(max(0.5, t_end - io.now()), leave=left)
             if got != 'resume':
                 return got
@@ -434,6 +442,18 @@ class FetchMission:
             self.ev('↕️', '손이 옮겨 가서 높이 다시 맞춤')
             v_hold = None
         return 'timeout'
+
+    def reach_once(self, v):
+        """손 높이 v 에 맞는 자세로 한 번 옮기고 섬. 옮긴 v (실패하면 지금 자세에서 그대로 기다리도록 이전처럼 None 대신 v)."""
+        tgt = ho.blend_height(v, self.pairs)
+        self.state('GIVE')
+        if self.arm('', after='holding', qs=[{'q': tgt, 'slow': True}]):
+            self.hand_target = tgt
+        else:
+            self.io.log('다시 맞춤 자세로 못 감 → 지금 자세에서 기다림')
+        self.state('WAIT_TAKE')
+        self.io.sleep(0.3)                             # 완전히 선 뒤에 당김 기준을 잡게
+        return v
 
     def track_phase(self, pairs, ref, t_end=None):
         """손을 따라가다가 손이 멈추고 팔이 도착하면 고정. 고정한 손 높이(v)를 돌려줌.

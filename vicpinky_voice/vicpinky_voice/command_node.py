@@ -133,7 +133,7 @@ class CommandNode(Node):
             req = SetBool.Request()
             req.data = True
             # 거절(팔 작업 중)은 approach_node 가 직접 이유를 말한다
-            self.call('follow', req, missing='따라가기 기능이 꺼져 있어요.',
+            self.call('follow', req, missing='다가가기 노드가 켜져 있지 않아요.',
                       on_done=lambda r2: r2.success and self.say('네, 손 들어 주신 분께 갈게요.'))
         self.call('select', Trigger.Request(), on_done=after_select, missing='사람 인식 기능이 꺼져 있어요.')
 

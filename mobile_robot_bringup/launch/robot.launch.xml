@@ -9,7 +9,6 @@
        verbose:=true 면 예전처럼 모든 노드 로그를 터미널에 -->
   <arg name="verbose" default="false"/>
   <let name="out" value="$(eval '\'screen\' if \'$(var verbose)\' == \'true\' else \'log\'')"/>
-  <node pkg="vicpinky_mission" exec="event_console" name="event_console" output="screen"/>
 
   <!-- 음성 -->
   <arg name="mic_device" default="-1"/>
@@ -27,11 +26,12 @@
   <arg name="grasp_min" default="48.2"/>
   <arg name="pull_delta" default="0.6"/>
   <arg name="cur_delta" default="25"/>
-  <!-- 이리 와 (손 든 사람 인식 + 다가가기). dry_run:=true(기본)면 바퀴 명령을 안 보냄 -->
-  <arg name="follow" default="false"/>
+  <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.
+       바퀴 명령은 언제나 cmd_vel_mux(멈춤 잠금·팔 잠금)를 거침. 바퀴 없이 시험: dry_run:=true -->
+  <arg name="follow" default="true"/>
   <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
-  <arg name="hand_give" default="false"/>
-  <arg name="dry_run" default="true"/>
+  <arg name="hand_give" default="true"/>
+  <arg name="dry_run" default="false"/>
   <!-- 카메라: 로봇 몸 아래 Lenovo FHD Webcam (거꾸로 달림 → 180° 돌림). 예전 노트북 카메라: video_device:=/dev/video0 camera_rotate180:=false
        번호(/dev/videoN)는 꽂는 순서로 바뀌므로 udev 규칙(tools/99-robot-cam.rules)이 만든 /dev/robot_cam 을 쓴다 -->
   <arg name="video_device" default="/dev/robot_cam"/>
@@ -103,4 +103,12 @@
       <param name="camera_x" value="$(var camera_x)"/>
     </node>
   </group>
+  <!-- 터미널 한 줄 사건 + 켤 때 준비 점검 (켠 부분만 점검) -->
+  <node pkg="vicpinky_mission" exec="event_console" name="event_console" output="screen">
+    <param name="expect_arm" value="$(var arm)"/>
+    <param name="expect_camera" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
+    <param name="expect_odom" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
+    <param name="expect_scan" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
+    <param name="expect_follow" value="$(var follow)"/>
+  </node>
 </launch>

@@ -39,9 +39,7 @@ def arm_event(prev, state):
         return '❌', '팔 오류로 멈춤'
     if prev in (None, '', 'offline') and state in ('holding', 'stopped'):
         return '⚠️', '팔이 home 이 아닌 자세로 연결됨 → "핑키야, 제자리로 가"'
-    if prev in (None, '', 'offline') and state not in ('offline', 'error'):
-        return '🦾', '팔 연결됨'
-    return None
+    return None                                   # '팔 연결됨'은 event_console 의 준비 점검이 /arm/state 를 보고 찍음
 
 
 class ArmBridge(Node):
@@ -59,7 +57,7 @@ class ArmBridge(Node):
             self.create_service(Trigger, f'/arm/{name}', self._srv(name))
         if listen:
             self.create_subscription(String, '/voice/command', self.on_voice, 10)
-        self.create_timer(0.5, self.poll)
+        self.create_timer(0.1, self.poll)          # mux·다가가기가 팔 상태를 늦게 알지 않게 (예전 0.5초)
         self.last = None
         self.off_since, self.off_told = None, False
         self.get_logger().info(f'arm_bridge 시작 (arm_server {self.host}:{self.port}, 음성 {"켬" if listen else "끔"})')

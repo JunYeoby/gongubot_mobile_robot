@@ -56,6 +56,26 @@ def wrists_json(people, w_img, h_img, now):
     return {'t': now, 'w': w_img, 'h': h_img, 'people': out}
 
 
+_DIAG = []
+
+
+def diag(line):
+    """주기적인 숫자는 ~/robot_logs/YYYYMMDD/perception.log 로 (vicpinky_mission.diag 와 같은 형식)."""
+    import logging
+    import os
+    if not _DIAG:
+        d = os.path.expanduser(time.strftime('~/robot_logs/%Y%m%d'))
+        os.makedirs(d, exist_ok=True)
+        lg = logging.getLogger('diag.perception')
+        h = logging.FileHandler(os.path.join(d, 'perception.log'), encoding='utf-8')
+        h.setFormatter(logging.Formatter('%(asctime)s %(message)s', '%H:%M:%S'))
+        lg.addHandler(h)
+        lg.setLevel(logging.INFO)
+        lg.propagate = False
+        _DIAG.append(lg)
+    _DIAG[0].info(line)
+
+
 class RaisedHandNode(Node):
     def __init__(self):
         super().__init__('raised_hand_node')
@@ -96,8 +116,7 @@ class RaisedHandNode(Node):
         self.create_service(Trigger, '/person/reset', self.on_reset)
         self.get_logger().info(f'준비 완료 (카메라: {self.source})')
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
-        self.pub_event.publish(String(data=json.dumps({'icon': '📷', 'text': '카메라·사람 인식 준비', 'src': self.get_name()},
-                                                      ensure_ascii=False)))
+        # '카메라 준비'는 event_console 의 준비 점검이 /person/wrists 를 보고 찍음 (켜자마자 보낸 한 줄은 놓칠 수 있었음)
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until
@@ -142,11 +161,16 @@ class RaisedHandNode(Node):
             try:
                 self.process(frame, header, stamp)
             except Exception as e:                  # 한 장 실패로 노드가 죽지 않게
+                if not rclpy.ok():                    # 끄는 중 (Ctrl+C): 오류 아님
+                    return
                 self.get_logger().error(f'인식 실패: {e!r}', throttle_duration_sec=5.0)
             n += 1
             if time.time() - t_log >= 10.0:
                 dt = time.time() - t_log
-                self.get_logger().info(f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}')
+                line = f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}'
+                diag(line)                            # 10초마다 숫자는 파일로만 (~/robot_logs/날짜/perception.log)
+                if n / dt < 8.0:                      # 느려졌을 때만 터미널에 (손 찾기·건네기가 늦어짐)
+                    self.get_logger().warn(f'카메라 인식이 느려짐: {line}', throttle_duration_sec=30.0)
                 n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
 
     def process(self, frame, header, stamp=None):
