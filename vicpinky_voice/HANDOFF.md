@@ -2,6 +2,8 @@
 
 마지막 갱신: 2026-11-25 (받쳐줘 추가) · 담당: 이준엽 (GitHub `JunYeoby`)
 
+> 모듈 전체 인수인계는 [`docs/NEXT_SESSION.md`](../docs/NEXT_SESSION.md) 를 먼저 본다 (2026-12-02). 이 문서는 음성 부분 기록.
+
 이 문서는 다른 세션의 AI가 음성 부분 작업을 바로 이어받을 수 있게 정리한 것이다.
 코드보다 이 문서를 먼저 읽고, 세부는 `stt_core.py`, `stt_node.py`, `README.md`를 본다.
 
