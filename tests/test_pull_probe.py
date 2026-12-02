@@ -1,5 +1,5 @@
 """당김 측정 요약: 당길 때 변화 ÷ 가만있을 때 흔들림."""
-from vicpinky_mission import pull_probe as pp
+from mobile_robot_mission import pull_probe as pp
 
 
 def row(phase, elbow, cur):

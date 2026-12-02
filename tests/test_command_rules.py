@@ -1,7 +1,7 @@
 """음성 명령 해석."""
 import pytest
 
-from vicpinky_voice.command_rules import parse
+from mobile_robot_voice.command_rules import parse
 
 
 @pytest.mark.parametrize('text,action', [
@@ -14,13 +14,13 @@ def test_parse(text, action):
 
 
 def test_intent_text_for_terminal():
-    from vicpinky_voice.command_rules import intent_text
+    from mobile_robot_voice.command_rules import intent_text
     assert intent_text({'action': 'fetch', 'target': 'driver'}) == '드라이버 가져오기'
     assert intent_text({'action': 'come'}) == '손 든 분께 가기'
     assert intent_text({'action': 'unknown'}) == '못 알아들음'
 
 
 def test_fetch_variants_heard_on_site():
-    from vicpinky_voice.command_rules import parse
+    from mobile_robot_voice.command_rules import parse
     for t in ('드라이버 달라고.', '드라이버죠.', '드라이버 가져다 달라고.'):
         assert parse(t) == {'action': 'fetch', 'target': 'driver'}, t

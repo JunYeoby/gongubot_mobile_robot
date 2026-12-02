@@ -7,13 +7,13 @@
   <maintainer email="junyeoby@users.noreply.github.com">JunYeoby</maintainer>
   <license>Apache-2.0</license>
 
-  <exec_depend>vicpinky_arm</exec_depend>
-  <exec_depend>vicpinky_voice</exec_depend>
-  <exec_depend>vicpinky_perception</exec_depend>
-  <exec_depend>vicpinky_follow</exec_depend>
-  <exec_depend>vicpinky_safety</exec_depend>
+  <exec_depend>mobile_robot_arm</exec_depend>
+  <exec_depend>mobile_robot_voice</exec_depend>
+  <exec_depend>mobile_robot_perception</exec_depend>
+  <exec_depend>mobile_robot_follow</exec_depend>
+  <exec_depend>mobile_robot_safety</exec_depend>
   <exec_depend>twist_mux</exec_depend>
-  <exec_depend>vicpinky_mission</exec_depend>
+  <exec_depend>mobile_robot_mission</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

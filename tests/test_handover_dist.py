@@ -4,11 +4,11 @@ import math
 
 import numpy as np
 
-from vicpinky_follow import geometry as geo
-from vicpinky_follow.smooth import SmoothFollower
-from vicpinky_safety.mux_core import blocked_text
-from vicpinky_mission.mission_node import Stall
-from vicpinky_mission.fetch_mission import FetchMission
+from mobile_robot_follow import geometry as geo
+from mobile_robot_follow.smooth import SmoothFollower
+from mobile_robot_safety.mux_core import blocked_text
+from mobile_robot_mission.mission_node import Stall
+from mobile_robot_mission.fetch_mission import FetchMission
 from test_fetch_mission import IO, HAND
 
 
@@ -150,7 +150,7 @@ def test_follow_not_stopped_refuses_before_moving_anything():
 
 
 def test_steer_turns_toward_person_while_driving():
-    from vicpinky_mission.mission_node import steer
+    from mobile_robot_mission.mission_node import steer
     lin, ang = steer((1.0, 0.0), 0.06)
     assert lin == 0.06 and ang == 0.0                          # 정면: 곧게
     lin, ang = steer((1.0, 0.2), 0.06)                         # 사람이 왼쪽으로 11°: 왼쪽(+)으로 돌며 조금 느리게

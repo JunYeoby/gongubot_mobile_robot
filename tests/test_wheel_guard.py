@@ -7,9 +7,9 @@ import os
 
 import yaml
 
-from vicpinky_safety.mux_core import ARM_MOVING, Brake, Mux, arm_locks, blocked_text, load_config
+from mobile_robot_safety.mux_core import ARM_MOVING, Brake, Mux, arm_locks, blocked_text, load_config
 
-CFG = os.path.join(os.path.dirname(__file__), '..', 'vicpinky_safety', 'config', 'twist_mux.yaml')
+CFG = os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_safety', 'config', 'twist_mux.yaml')
 
 
 def mux(now=0.0, stop=False, moving=False, busy=False):

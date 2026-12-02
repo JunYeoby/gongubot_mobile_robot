@@ -23,7 +23,7 @@ STEPS = [(5, '준비: 그리퍼 앞 건네받는 자리에 서기'), (5, '두 �
          (5, '왼손을 그리퍼 높이로 내밀기'), (5, '두 손 다 내리기')]
 
 
-def reach_score(p, side, min_conf=0.5):     # vicpinky_mission/handover.py 와 같은 식
+def reach_score(p, side, min_conf=0.5):     # mobile_robot_mission/handover.py 와 같은 식
     sh, el, wr = p[side + 's'], p[side + 'e'], p[side + 'w']
     if min(sh[2], el[2], wr[2]) < min_conf:
         return None

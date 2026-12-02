@@ -7,8 +7,8 @@ import sys
 import types
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-for p in ('vicpinky_mission', 'vicpinky_voice', 'vicpinky_arm', 'vicpinky_arm/scripts',
-          'vicpinky_follow', 'vicpinky_safety', 'vicpinky_perception'):
+for p in ('mobile_robot_mission', 'mobile_robot_voice', 'mobile_robot_arm', 'mobile_robot_arm/scripts',
+          'mobile_robot_follow', 'mobile_robot_safety', 'mobile_robot_perception'):
     sys.path.insert(0, os.path.join(ROOT, p))
 
 

@@ -3,7 +3,7 @@ import json
 import sys
 import types
 
-from vicpinky_mission import robot_cli as rc
+from mobile_robot_mission import robot_cli as rc
 
 
 def test_robot_cli_drops_launch_noise_and_prefix():
@@ -23,7 +23,7 @@ def test_event_console_helpers():
     msg = types.ModuleType('rcl_interfaces.msg')
     msg.Log = type('Log', (), {'DEBUG': 10, 'INFO': 20, 'WARN': 30, 'ERROR': 40, 'FATAL': 50})
     sys.modules['rcl_interfaces.msg'] = msg
-    from vicpinky_mission import event_console as ec
+    from mobile_robot_mission import event_console as ec
     assert ec.parse_event(json.dumps({'icon': '🦾', 'text': '팔 연결됨'})) == ('🦾', '팔 연결됨')
     assert ec.parse_event('그냥 글자') == ('•', '그냥 글자')
     assert ec.rosout_line(20, 'x', 'info') is None
@@ -39,7 +39,7 @@ def _ec():
     msg = types.ModuleType('rcl_interfaces.msg')
     msg.Log = type('Log', (), {'DEBUG': 10, 'INFO': 20, 'WARN': 30, 'ERROR': 40, 'FATAL': 50})
     sys.modules.setdefault('rcl_interfaces.msg', msg)
-    from vicpinky_mission import event_console as ec
+    from mobile_robot_mission import event_console as ec
     return ec
 
 
@@ -80,7 +80,7 @@ def test_signal_lost_and_back():
 
 
 def test_diag_logger_writes_file_not_terminal(tmp_path, capsys):
-    from vicpinky_mission.diag import diag_logger
+    from mobile_robot_mission.diag import diag_logger
     log = diag_logger('t_unit', root=str(tmp_path))
     log.info('당김 대기: 팔 움직임 0.05/0.6')
     for h in log.handlers:
@@ -91,8 +91,8 @@ def test_diag_logger_writes_file_not_terminal(tmp_path, capsys):
 
 
 def test_mission_and_mux_agree_on_arm_moving():
-    import vicpinky_mission.mission_node as mn
-    import vicpinky_safety.mux_core as mux
+    import mobile_robot_mission.mission_node as mn
+    import mobile_robot_safety.mux_core as mux
     assert mn.ARM_MOVING == mux.ARM_MOVING
 
 

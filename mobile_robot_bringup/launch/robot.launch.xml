@@ -43,7 +43,7 @@
   <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
        다른 include 의 같은 이름 인자를 덮어쓴다 (STT 모델 이름이 YOLO 모델 자리에 들어가 손 인식 노드가 죽었음) -->
   <group if="$(var arm)">
-    <include file="$(find-pkg-share vicpinky_arm)/launch/arm.launch.xml">
+    <include file="$(find-pkg-share mobile_robot_arm)/launch/arm.launch.xml">
       <arg name="seq" value="$(var seq)"/>
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
@@ -53,7 +53,7 @@
   </group>
 
   <group>
-    <include file="$(find-pkg-share vicpinky_voice)/launch/voice.launch.xml">
+    <include file="$(find-pkg-share mobile_robot_voice)/launch/voice.launch.xml">
       <arg name="mic_device" value="$(var mic_device)"/>
       <arg name="mic_name" value="$(var mic_name)"/>
       <arg name="device" value="$(var stt_device)"/>
@@ -64,7 +64,7 @@
   </group>
 
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
-  <node pkg="vicpinky_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
+  <node pkg="mobile_robot_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
     <param name="take_timeout" value="$(var take_timeout)"/>
     <param name="grasp_min" value="$(var grasp_min)"/>
     <param name="pull_delta" value="$(var pull_delta)"/>
@@ -75,7 +75,7 @@
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
   <arg name="record" default="true"/>
-  <node pkg="vicpinky_mission" exec="handover_recorder" name="handover_recorder" output="$(var out)"
+  <node pkg="mobile_robot_mission" exec="handover_recorder" name="handover_recorder" output="$(var out)"
         if="$(eval '\'$(var hand_give)\' == \'true\' and \'$(var record)\' == \'true\'')">
     <param name="rotate180" value="$(var camera_rotate180)"/>
     <param name="compressed" value="$(eval '\'$(var camera_source)\' == \'device\'')"/>
@@ -83,18 +83,18 @@
 
   <!-- 바퀴 명령 교통정리: 표준 twist_mux (우선순위 + 잠금) → /cmd_vel.  sudo apt install ros-jazzy-twist-mux
        wheel_guard: 멈춤·팔 상태 → 잠금 Bool(20Hz, 죽으면 전부 잠김), 잠기는 순간 0(브레이크), 막힘 알림.
-       둘 다 같은 설정 파일(vicpinky_safety/config/twist_mux.yaml)을 읽는다 -->
+       둘 다 같은 설정 파일(mobile_robot_safety/config/twist_mux.yaml)을 읽는다 -->
   <node pkg="twist_mux" exec="twist_mux" name="twist_mux" output="$(var out)">
-    <param from="$(find-pkg-share vicpinky_safety)/config/twist_mux.yaml"/>
+    <param from="$(find-pkg-share mobile_robot_safety)/config/twist_mux.yaml"/>
     <remap from="cmd_vel_out" to="/cmd_vel"/>
   </node>
-  <node pkg="vicpinky_safety" exec="wheel_guard" name="wheel_guard" output="$(var out)">
+  <node pkg="mobile_robot_safety" exec="wheel_guard" name="wheel_guard" output="$(var out)">
     <param name="use_arm" value="$(var arm)"/>
   </node>
 
   <!-- 카메라 + 사람 인식: 이리 와(follow) 또는 손 따라 건네기(hand_give) 중 하나라도 켜면 -->
   <group if="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')">
-    <include file="$(find-pkg-share vicpinky_perception)/launch/raised_hand.launch.xml">
+    <include file="$(find-pkg-share mobile_robot_perception)/launch/raised_hand.launch.xml">
       <arg name="video_device" value="$(var video_device)"/>
       <arg name="rotate180" value="$(var camera_rotate180)"/>
       <arg name="source" value="$(var camera_source)"/>
@@ -106,7 +106,7 @@
   </group>
 
   <group if="$(var follow)">
-    <node pkg="vicpinky_follow" exec="approach_node" name="approach_node" output="$(var out)">
+    <node pkg="mobile_robot_follow" exec="approach_node" name="approach_node" output="$(var out)">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 twist_mux 를 거친다 -->
       <param name="cmd_topic" value="/cmd_vel_follow"/>
@@ -114,7 +114,7 @@
     </node>
   </group>
   <!-- 터미널 한 줄 사건 + 켤 때 준비 점검 (켠 부분만 점검) -->
-  <node pkg="vicpinky_mission" exec="event_console" name="event_console" output="screen">
+  <node pkg="mobile_robot_mission" exec="event_console" name="event_console" output="screen">
     <param name="expect_arm" value="$(var arm)"/>
     <param name="expect_camera" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>
     <param name="expect_odom" value="$(eval '\'$(var follow)\' == \'true\' or \'$(var hand_give)\' == \'true\'')"/>

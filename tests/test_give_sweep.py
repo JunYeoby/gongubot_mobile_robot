@@ -1,8 +1,8 @@
 """자동 훑기 보정 + 몸 기준 띠."""
 import pytest
 
-from vicpinky_mission import give_sweep as gw
-from vicpinky_mission import handover as ho
+from mobile_robot_mission import give_sweep as gw
+from mobile_robot_mission import handover as ho
 
 
 def Q(e, wf=21.0):

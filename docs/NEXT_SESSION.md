@@ -14,7 +14,7 @@
 - 로봇 안쪽 코드를 바꿨으면 "robot 재시작 필요"라고 말하기.
 - **하드웨어 안전 최우선**: home 이 아닌 곳에서 팔 힘 빼지 않기, 부딪힐 수 있는 동작 금지.
 - 데이터를 확인하지 않고 단정하지 않기. 큰 설계 변경 전에 브리핑 + **독립 에이전트 2개로 교차 검증**(내 의견 빼고, 선택지 순서 섞어서).
-- 사용자 노트북 로그는 연결된 폴더 `~/handover_logs`, `.../vicpinky_arm/scripts` 에서 직접 읽을 수 있음.
+- 사용자 노트북 로그는 연결된 폴더 `~/handover_logs`, `.../mobile_robot_arm/scripts` 에서 직접 읽을 수 있음.
 - 사용자 바람: **이론보다 손으로 돌려 보며 빨리 완성**. 단계마다 로봇에서 돌아가는 결과로 끝낼 것.
 
 ## 1. 지금 상태 (기능은 거의 완성)
@@ -34,7 +34,7 @@
 ```bash
 # [빅핑키] ssh vic1
 ros2 launch vicpinky_bringup bringup.launch.xml
-# [노트북] 터미널 1 (~/.bashrc 별칭: ros2 run vicpinky_mission robot)
+# [노트북] 터미널 1 (~/.bashrc 별칭: ros2 run mobile_robot_mission robot)
 robot                        # 전부 켜짐 (팔·음성·카메라·이리 와·손 건네기). 바퀴 없이: robot dry_run:=true
 # 빌드 (robot 끈 상태, 빈 터미널)
 cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
@@ -45,30 +45,30 @@ python3 -m pytest -q tests        # 109개
 - 숫자 기록(당김 대기·온도·인식 속도): `~/robot_logs/YYYYMMDD/*.log`, 노드 로그: `~/.ros/log/latest`
 - 녹화: `~/handover_logs/<시각>-<작업>/` (video.mp4, frames.csv, wrists.csv)
 - 보정: `~/give_grid.json`(손 y ↔ 팔 자세, **dist = 건넴 거리 D**), `~/tray_seq.json`(경로·give_grid·give_limits). 지금 값 = 12-01 손 매핑 + D 1.04 m(어깨 폭으로 추정). 12-02 보정은 `.bak-today`.
-- 보정을 다시 할 때: `ros2 run vicpinky_mission give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
+- 보정을 다시 할 때: `ros2 run mobile_robot_mission give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
 
 ## 3. 합의한 다음 순서 (2026-12-02)
 사용자 결정: **ROS 표준 패키지로 바꾸고, 정갈한 모듈로 다듬은 뒤, 모방학습 결과를 낸다.** 팀원들이 이 모듈을 토대로 자기 것을 진행할 수 있게.
 
 1. **바퀴 중재 → twist_mux** (작음) — **코드 완료, 브랜치 `feat/twist-mux`, 실기 확인 대기** (아래 실기 순서)
-   - 지금: `vicpinky_safety/cmd_vel_mux.py` + `mux_core.py` (twist_mux 규칙을 본떠 직접 만듦). 입력: teleop 100 / mission 80 / follow 50 / nav 10. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만).
+   - 지금: `mobile_robot_safety/cmd_vel_mux.py` + `mux_core.py` (twist_mux 규칙을 본떠 직접 만듦). 입력: teleop 100 / mission 80 / follow 50 / nav 10. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만).
    - twist_mux 로: 잠금은 std_msgs/Bool 토픽 + 우선순위(멈춤 255, 팔 움직임 255, 팔 작업 60). /arm/state → Bool 잠금 바꾸는 작은 노드 필요. 막힘 알림(누가 누구 때문에)은 유지할 방법 찾기.
    - **알려진 약점(꼭 고칠 것)**: 지금 mux 는 팔 상태가 2초 끊기면 잠금을 풂(위험 쪽). twist_mux 잠금은 timeout 이 있으면 보내는 쪽이 죽을 때 잠금이 걸림(안전 쪽).
    - 교차 검증 후 진행, 실기 확인.
 2. **저장소 정리** (동작 변화 없음)
    - LICENSE(Apache-2.0), CI(GitHub Actions: pytest, 가능하면 ros-tooling/action-ros-ci), `.gitignore` 의 *.png/*.jpg 전체 차단 풀기, 문서 docs/ 로(HANDOFF, IL_PLAN), `hand_raise_test.py`(데모) 이름 정리.
    - 보정값 이력 보관(덮어쓰기 방지): 시각별 저장 + 현재 링크.
-   - 패키지 나누기: mission(임무만) / calibration(give_setup·give_sweep·reach_measure·pull_probe) / tools(event_console·robot·recorder) / common(거리·손 계산·로그, 지금 mission 이 vicpinky_follow.geometry 를 가져다 씀).
-   - 이름: 패키지 `mobile_robot_*`(팀 모듈 이름에 맞춤, 빅핑키 제조사 `vicpinky_*` 와 충돌 피함), 저장소 `gongubot_mobile_robot` 제안 — **팀과 이름 규칙 합의 후**. 패키지 이름 바꾸면 build/install 지우고 다시 빌드.
+   - 패키지 나누기: mission(임무만) / calibration(give_setup·give_sweep·reach_measure·pull_probe) / tools(event_console·robot·recorder) / common(거리·손 계산·로그, 지금 mission 이 mobile_robot_follow.geometry 를 가져다 씀).
+   - 이름: 패키지 `mobile_robot_*` **완료 (2026-12-02, 브랜치 `refactor/mobile-robot-names`)**. 빅핑키 제조사 `vicpinky_bringup`, 작업 폴더 `~/vicpinky_ws`, 저장소 이름은 그대로. 저장소 이름 변경(`gongubot_mobile_robot` 제안)은 미정.
    - 설정값 → `config/*.yaml`.
    - 작업 방식: 기능 브랜치 → 테스트 → main, 중요한 시점 태그.
 3. **팔 → ros2_control** (큼, **별도 브랜치**, main 은 시연용으로 유지)
    - 로보티즈 open_manipulator(jazzy)가 OMX-F 지원, 드라이버 dynamixel_hardware_interface.
-   - 지금 팔 서버(`vicpinky_arm/scripts/arm_server.py`, LeRobot venv `~/venv/il` 파이썬 3.10, 소켓 127.0.0.1:5577, JSON)가 하는 일을 빠짐없이 옮길 것: 경로 재생(run/reverse/start), 한 번 옮기기(qs), open_here, 그리퍼 전류(쥐기 600 → 버티기 350 mA), 관절 전류 읽기(당김 감지), 범위 밖·한 바퀴 회전 거부, 부딪힘 감지, **꺼질 때 home 이 아니면 힘 유지**.
+   - 지금 팔 서버(`mobile_robot_arm/scripts/arm_server.py`, LeRobot venv `~/venv/il` 파이썬 3.10, 소켓 127.0.0.1:5577, JSON)가 하는 일을 빠짐없이 옮길 것: 경로 재생(run/reverse/start), 한 번 옮기기(qs), open_here, 그리퍼 전류(쥐기 600 → 버티기 350 mA), 관절 전류 읽기(당김 감지), 범위 밖·한 바퀴 회전 거부, 부딪힘 감지, **꺼질 때 home 이 아니면 힘 유지**.
    - **먼저 확인**: 표준 드라이버가 꺼질 때 토크를 어떻게 하는지(팔 떨어짐 위험) → 확인 전엔 팔 안 움직임. LeRobot 0.4.4 가 파이썬 3.12 에서 도는지(되면 가상환경 하나로).
    - 효과: 평소 동작에 LeRobot·il venv·소켓이 필요 없어짐. 모방학습은 ROS 토픽으로 연결(로보티즈 Physical AI Tools 방식).
    - 실기 순서(바퀴를 띄우거나 앞이 빈 곳에서): ① `sudo apt install ros-jazzy-twist-mux` ② 빌드 후 robot ③ 콘솔에 `/cmd_vel 보내는 노드` 경고 없는지 ④ "이리 와"로 바퀴 움직임 ⑤ 움직이는 중 "멈춰" → 바로 섬 ⑥ "가져와줘" 몸 돌리기·거리 맞추기 ⑦ (선택) 빈 터미널에서 `pkill -f wheel_guard` → 0.5초 안에 바퀴 막힘
-4. **모방학습** → 결과 내기 (계획: `vicpinky_arm/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
+4. **모방학습** → 결과 내기 (계획: `mobile_robot_arm/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
 - 손이 화면 맨 위(v=10~30)에 걸리면 위치가 부정확 → '다시 맞춤'이 바로 뜰 수 있음. 반복되면 가장자리 손 무시.
@@ -79,12 +79,12 @@ python3 -m pytest -q tests        # 109개
 ## 5. 핵심 파일
 | 파일 | 역할 |
 |---|---|
-| `vicpinky_mission/fetch_mission.py` | 가져와줘 상태 머신 (가짜 io 로 테스트) |
-| `vicpinky_mission/mission_node.py` | 임무 노드: 팔 클라이언트, 당김 감지, 돌기·거리 맞추기(steer), 다가가기 끄기 |
-| `vicpinky_mission/handover.py` | 내민 손 고르기·높이 매핑 |
-| `vicpinky_follow/approach_node.py`, `geometry.py`, `smooth.py`, `scan_reader.py` | 이리 와, 건넴 거리 공용 계산 |
-| `vicpinky_safety/config/twist_mux.yaml`, `wheel_guard.py`, `mux_core.py` | 바퀴 중재 (표준 twist_mux + 잠금·브레이크·알림) |
-| `vicpinky_arm/scripts/arm_server.py`, `vicpinky_arm/arm_bridge.py` | 팔 서버(LeRobot), ROS 다리 |
-| `vicpinky_perception/raised_hand_node.py`, `camera.py` | 카메라·자세 인식 |
+| `mobile_robot_mission/fetch_mission.py` | 가져와줘 상태 머신 (가짜 io 로 테스트) |
+| `mobile_robot_mission/mission_node.py` | 임무 노드: 팔 클라이언트, 당김 감지, 돌기·거리 맞추기(steer), 다가가기 끄기 |
+| `mobile_robot_mission/handover.py` | 내민 손 고르기·높이 매핑 |
+| `mobile_robot_follow/approach_node.py`, `geometry.py`, `smooth.py`, `scan_reader.py` | 이리 와, 건넴 거리 공용 계산 |
+| `mobile_robot_safety/config/twist_mux.yaml`, `wheel_guard.py`, `mux_core.py` | 바퀴 중재 (표준 twist_mux + 잠금·브레이크·알림) |
+| `mobile_robot_arm/scripts/arm_server.py`, `mobile_robot_arm/arm_bridge.py` | 팔 서버(LeRobot), ROS 다리 |
+| `mobile_robot_perception/raised_hand_node.py`, `camera.py` | 카메라·자세 인식 |
 | `mobile_robot_bringup/launch/robot.launch.xml` | 전체 실행 |
-| `vicpinky_mission/event_console.py`, `robot_cli.py`, `diag.py` | 터미널 사건·준비 점검, robot 명령, 숫자 파일 로그 |
+| `mobile_robot_mission/event_console.py`, `robot_cli.py`, `diag.py` | 터미널 사건·준비 점검, robot 명령, 숫자 파일 로그 |

@@ -3,7 +3,7 @@ import ast
 import importlib
 import pathlib
 
-PKG = pathlib.Path(__file__).parent.parent / 'vicpinky_mission' / 'vicpinky_mission'
+PKG = pathlib.Path(__file__).parent.parent / 'mobile_robot_mission' / 'mobile_robot_mission'
 
 
 def test_module_attributes_exist():
@@ -14,7 +14,7 @@ def test_module_attributes_exist():
         for n in ast.walk(tree):
             if isinstance(n, ast.ImportFrom) and n.level == 1 and n.module is None:
                 for al in n.names:
-                    mods[al.asname or al.name] = f'vicpinky_mission.{al.name}'
+                    mods[al.asname or al.name] = f'mobile_robot_mission.{al.name}'
         for n in ast.walk(tree):
             if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in mods:
                 m = importlib.import_module(mods[n.value.id])

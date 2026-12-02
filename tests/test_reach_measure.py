@@ -1,5 +1,5 @@
 """건넴 거리 측정: 거리마다 '내민 팔이 얼마나 보였나' 요약."""
-from vicpinky_mission import reach_measure as rm
+from mobile_robot_mission import reach_measure as rm
 
 
 def person(lw_c=0.9, le_c=0.9, top=50, bottom=470, v=300):

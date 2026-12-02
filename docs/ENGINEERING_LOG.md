@@ -18,10 +18,10 @@
 
 | 층 | 하는 일 | 패키지 |
 |---|---|---|
-| 대화 | 듣기(STT) → 명령 해석 → 말하기(TTS) | `vicpinky_voice` |
-| 임무 | "가져와줘" 같은 일의 순서(상태 머신) | `vicpinky_mission` |
-| 기술 | 사람 인식, 다가가기, 팔 동작, 주행 | `vicpinky_perception`, `vicpinky_follow`, `vicpinky_arm` |
-| 장치 | 바퀴 명령 정리, 모터 | `vicpinky_safety`, LeRobot, 브링업 |
+| 대화 | 듣기(STT) → 명령 해석 → 말하기(TTS) | `mobile_robot_voice` |
+| 임무 | "가져와줘" 같은 일의 순서(상태 머신) | `mobile_robot_mission` |
+| 기술 | 사람 인식, 다가가기, 팔 동작, 주행 | `mobile_robot_perception`, `mobile_robot_follow`, `mobile_robot_arm` |
+| 장치 | 바퀴 명령 정리, 모터 | `mobile_robot_safety`, LeRobot, 브링업 |
 
 **결과**: 기능을 추가해도 층 하나만 바뀌었다. "제자리로 가"는 대화층 규칙 한 줄, 임무층 함수 하나, 팔 서버 명령 하나로 끝났다.
 
@@ -226,12 +226,17 @@
    - 구현: `wheel_guard`(잠금 3개 + 브레이크 + `/cmd_vel_mux/active`·막힘 알림, 형식 그대로라 mission 은 안 고침), `config/twist_mux.yaml` 한 곳. `/cmd_vel` 발행자가 twist_mux 하나가 아니면 경고.
    - 달라진 점: 통과하던 입력이 **그냥 끊길 때**(잠금 아님) 예전엔 0 을 한 번 보냈지만 이제 빅핑키 0.5초 타임아웃에 맡김.
 
+18. **패키지 이름 `vicpinky_*` → `mobile_robot_*`** (2026-12-02)
+   - 이유: 팀 모듈 이름(`mobile_robot`)에 맞추고, 빅핑키 제조사 패키지(`vicpinky_bringup` 등)와 헷갈리지 않게.
+   - 바꾼 것: 패키지 7개(voice·arm·follow·perception·safety·mission·interfaces)의 폴더·파이썬 모듈·package.xml·launch·import·문서. 토픽·노드 이름은 그대로라 동작 변화 없음.
+   - 그대로 둔 것: `vicpinky_bringup`(빅핑키 쪽), `~/vicpinky_ws`, 저장소 이름, 보정 파일(`~/give_grid.json`, `~/tray_seq.json`). 이 문서의 예전 기록도 새 이름으로 읽으면 된다(git 이력엔 옛 이름).
+
 **남은 문제 (2026-11-30 실기, 6번 이전)**: 동작은 부드럽게 되지만, **손을 올려도 그리퍼가 손과 같은 높이로 오지 않는다.** 화면 비율끼리는 맞췄는데, 그리퍼가 화면 가운데에 있지 않고 카메라가 위에서 비스듬히 보기 때문에 "손이 화면 y=300 일 때 그리퍼가 실제로 거기 있는지"는 아무도 맞추지 않았다. → 다음: 범위(기울기)는 지금처럼 두고, **그리퍼 위치에 손을 한두 번 대서 위치(오프셋)만 맞추기.** 점이 적고 범위가 넓어 30px 노이즈의 영향이 작다.
 
 ### D13. 모방학습(IL) 계획: 그리퍼는 따로 다룬다
 - **문제**: 리더로 데이터를 모으면 D7 과 같은 이유로 정책도 약하게 쥐는 것을 배운다.
 - **선택**: 팔 관절은 정책, **그리퍼는 열기/꽉 쥐기 두 값**(히스테리시스). LeRobot 소스에서 `teleop_action_processor` 출력이 녹화되는 것을 확인 → 거기서 바꿔야 녹화 = 실제 동작.
-- 정책은 `pick_<tool>` 구간만 맡고, 잡았나 확인·내밀기·놓기는 상태 머신 그대로. 상세: [`vicpinky_arm/IL_PLAN.md`](../vicpinky_arm/IL_PLAN.md)
+- 정책은 `pick_<tool>` 구간만 맡고, 잡았나 확인·내밀기·놓기는 상태 머신 그대로. 상세: [`mobile_robot_arm/IL_PLAN.md`](../mobile_robot_arm/IL_PLAN.md)
 
 ---
 

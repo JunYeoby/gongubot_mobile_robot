@@ -1,5 +1,5 @@
-"""가져와줘 상태 머신 (vicpinky_mission/fetch_mission.py): 가짜 io 로 흐름만."""
-from vicpinky_mission.fetch_mission import FetchMission
+"""가져와줘 상태 머신 (mobile_robot_mission/fetch_mission.py): 가짜 io 로 흐름만."""
+from mobile_robot_mission.fetch_mission import FetchMission
 
 
 def Q(lift):

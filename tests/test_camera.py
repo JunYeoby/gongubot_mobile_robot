@@ -2,7 +2,7 @@
 import threading
 import time
 
-from vicpinky_perception.camera import LatestFrame
+from mobile_robot_perception.camera import LatestFrame
 
 
 def test_keeps_only_newest_and_counts_dropped():
