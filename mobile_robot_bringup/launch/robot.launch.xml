@@ -31,13 +31,17 @@
   <arg name="hand_give" default="true"/>
   <arg name="dry_run" default="false"/>
   <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
-       앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target.   front_video_device
+       앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
-       번호(/dev/videoN)는 꽂는 순서로 바뀌므로 고정 이름을 쓴다: 손 = udev 규칙(scripts/99-robot-cam.rules)의 /dev/robot_cam -->
-  <arg name="front_video_device" default="/dev/v4l/by-id/usb-S1F0009330LB620O04003992_Integrated_Camera_SunplusIT_Inc-video-index0"/>
-  <arg name="video_device" default="/dev/robot_cam"/>
+       카메라는 **이름으로** 찾는다 (2026-12-04, D12-21): /dev/videoN 은 꽂는 순서로, by-id 는 노트북마다 바뀜.
+       못 찾으면 '찾은 카메라 목록'을 보여 주고 멈춤. 다른 노트북이면 이름만 바꿈 (목록은 켤 때 오류 메시지에 나옴).
+       경로를 직접 주면 그걸 먼저: front_video_device:=/dev/video0, video_device:=/dev/robot_cam -->
+  <arg name="front_camera_name" default="Integrated Camera"/>
+  <arg name="front_video_device" default=""/>
+  <arg name="hand_camera_name" default="Lenovo FHD Webcam"/>
+  <arg name="video_device" default=""/>
   <arg name="camera_rotate180" default="true"/>
-  <arg name="camera_source" default="device"/>
+  <arg name="camera_source" default="device"/>   <!-- topic(예전 usb_cam 방식)은 경로가 필요: video_device:=/dev/robot_cam -->
 
   <!-- include 마다 group 으로 감싼다: 감싸지 않으면 include 에 넘긴 인자(예: model)가 밖으로 새어 나가서
        다른 include 의 같은 이름 인자를 덮어쓴다 (STT 모델 이름이 YOLO 모델 자리에 들어가 손 인식 노드가 죽었음) -->
@@ -91,6 +95,7 @@
   <group if="$(var follow)">
     <node pkg="mobile_robot_perception" exec="raised_hand_node" name="front_camera_node" output="$(var out)">
       <param name="source" value="device"/>
+      <param name="camera_name" value="$(var front_camera_name)"/>
       <param name="video_device" value="$(var front_video_device)"/>
       <param name="rotate180" value="false"/>
       <param name="model" value="yolo11n-pose.pt"/>
@@ -106,6 +111,7 @@
   <group if="$(var hand_give)">
     <node pkg="mobile_robot_perception" exec="raised_hand_node" name="hand_camera_node" output="$(var out)">
       <param name="source" value="$(var camera_source)"/>
+      <param name="camera_name" value="$(var hand_camera_name)"/>
       <param name="video_device" value="$(var video_device)"/>
       <param name="rotate180" value="$(var camera_rotate180)"/>
       <param name="model" value="yolo11n-pose.pt"/>

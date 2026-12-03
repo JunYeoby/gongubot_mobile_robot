@@ -1,7 +1,9 @@
 <?xml version="1.0"?>
 <launch>
   <arg name="output" default="screen"/>
-  <arg name="video_device" default="/dev/video0"/>
+  <!-- 카메라: 이름으로 찾음 (예: "Integrated Camera", "Lenovo FHD Webcam"). 경로를 주면 그걸 먼저 (source=topic 은 경로 필요) -->
+  <arg name="camera_name" default="Integrated Camera"/>
+  <arg name="video_device" default=""/>
   <arg name="hfov_deg" default="70.0"/>
   <arg name="rotate180" default="false"/>
   <!-- device: 인식 노드가 카메라를 직접 읽음 (기본, 빠름). topic: usb_cam 이 원본 영상을 뿌림 (예전) -->
@@ -31,6 +33,7 @@
     <param name="model" value="$(var model)"/>
     <param name="rotate180" value="$(var rotate180)"/>
     <param name="source" value="$(var source)"/>
+    <param name="camera_name" value="$(var camera_name)"/>
     <param name="video_device" value="$(var video_device)"/>
   </node>
 </launch>

@@ -115,8 +115,9 @@ class RaisedHandNode(Node):
             self.pub_img = self.create_publisher(CompressedImage, '/camera/image/compressed', 1)
             self.image_period = 1.0 / max(p('image_rate', 15.0).value, 0.1)
             self.last_img = 0.0
-            self.cam = Camera(p('video_device', '/dev/robot_cam').value, rotate180=self.rotate180,
-                              log=self.get_logger().info)
+            # 카메라는 이름으로 찾음 (camera_name, 선택: camera_serial). video_device 를 주면 그 경로를 먼저 (camera.py)
+            self.cam = Camera(p('video_device', '').value, rotate180=self.rotate180, log=self.get_logger().info,
+                              name=p('camera_name', '').value, serial=p('camera_serial', '').value)
             threading.Thread(target=self.infer_loop, daemon=True).start()
         else:
             self.create_subscription(Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)

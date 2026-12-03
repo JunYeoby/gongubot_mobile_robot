@@ -25,8 +25,8 @@ LOST_SEC = 3.0
 # 이름: (✅ 글, 안 될 때 확인할 것, 끊김을 볼지)
 ITEMS = {
     'arm': ('팔 연결', '팔 USB·12V 전원', False),
-    'front_camera': ('앞 카메라(노트북)·손 든 사람 인식', '노트북 카메라 (front_video_device)', True),
-    'camera': ('손 카메라(아래)·사람 인식', '카메라 USB (/dev/robot_cam)', True),
+    'front_camera': ('앞 카메라(노트북)·손 든 사람 인식', '노트북 카메라 (켤 때 로그의 "찾은 카메라" 목록)', True),
+    'camera': ('손 카메라(아래)·사람 인식', 'Lenovo 카메라 USB (켤 때 로그의 "찾은 카메라" 목록)', True),
     'mic': ('마이크·음성 인식 ("핑키야, …")', '마이크 USB', False),
     'odom': ('빅핑키 바퀴', '빅핑키 bringup (ssh vic1)', True),
     'scan': ('라이다', '빅핑키 bringup (ssh vic1)', True),
