@@ -7,19 +7,89 @@
 
 ## 0. 전체 흐름 한눈에
 
-```
- [마이크] ─STT─▶ 명령 해석 ─▶ "이리 와" ─────────────▶ approach_node ──/cmd_vel_follow──┐
-                           └▶ "가져와줘" ─▶ mission_node ──/cmd_vel_mission─┐          │
-                                              │   ▲                         ▼          ▼
- [앞 카메라(노트북)] ─YOLO-pose─▶ /person/target ─┘   │                  twist_mux (우선순위 + 잠금)
- [손 카메라(아래)]   ─YOLO-pose─▶ /person/wrists ─────┘                        │
- [라이다] ─▶ /scan_filtered ─▶ 사람까지 거리                                   ▼
- [팔] ◀─소켓─ arm_server(LeRobot) ◀─ arm_bridge ◀─ mission_node          빅핑키 바퀴
-                         └─ /arm/state ─▶ wheel_guard ─잠금─▶ twist_mux
+### 0-1. 누가 누구에게 보내나
+색: 파랑 = 센서, 초록 = 알아듣기·알아보기, 노랑 = 판단, 빨강 = 안전·움직임
+
+```mermaid
+flowchart TB
+    MIC(["🎤 마이크"]) --> VOICE["음성 인식·명령 해석<br/>stt_node · command_node"]
+    FCAM(["📷 앞 카메라<br/>노트북"]) --> FRONT["손 든 사람 찾기<br/>front_camera_node"]
+    HCAM(["📷 손 카메라<br/>몸 아래"]) --> HAND["내민 손 찾기<br/>hand_camera_node"]
+    LIDAR(["📡 라이다"])
+    VOICE -->|"이리 와"| APP["이리 와<br/>approach_node"]
+    VOICE -->|"가져와줘"| MIS["가져와줘<br/>mission_node"]
+    FRONT -->|"방향"| APP
+    HAND -->|"손 위치"| MIS
+    LIDAR -->|"거리"| APP
+    LIDAR -->|"거리"| MIS
+    APP -->|"바퀴 명령 · 우선순위 50"| MUX{{"twist_mux<br/>하나만 통과"}}
+    MIS -->|"바퀴 명령 · 우선순위 80"| MUX
+    MIS -->|"팔 명령 · 소켓"| ARMS(["🦾 팔 서버 → 팔"])
+    ARMS -.->|"팔 상태"| GUARD["wheel_guard<br/>잠금 · 브레이크"]
+    GUARD -->|"잠금"| MUX
+    MUX --> WHEEL(["🛞 빅핑키 바퀴"])
+    classDef sensor fill:#e8f4ff,stroke:#4a90d9
+    classDef sense fill:#eef9ee,stroke:#4caf50
+    classDef decide fill:#fff6e0,stroke:#e6a700
+    classDef act fill:#fdecec,stroke:#d9534f
+    class MIC,FCAM,HCAM,LIDAR sensor
+    class VOICE,FRONT,HAND sense
+    class APP,MIS decide
+    class MUX,GUARD,ARMS,WHEEL act
 ```
 
-- **듣기 → 판단 → 움직이기**가 층으로 나뉨 (결정 기록 1장 "4층 구조").
+- **듣기 → 판단 → 움직이기**가 층으로 나뉨 (`ENGINEERING_LOG.md` 1장 "4층 구조" 그림).
 - 바퀴는 **누가 보내든 twist_mux 한 곳**을 거쳐야 함 → 안전 규칙이 한 곳에.
+
+### 0-2. "이리 와"는 이렇게 흘러간다 (시간 순서)
+
+```mermaid
+sequenceDiagram
+    actor P as 사람
+    participant V as 음성<br/>command_node
+    participant F as 앞 카메라<br/>front_camera_node
+    participant A as approach_node
+    participant L as 라이다
+    participant M as twist_mux
+    P->>V: "핑키야, 이리 와" + 손 들기
+    V->>F: /person/select (8초 동안 손 든 사람 고르기)
+    F-->>V: 고름 (번호 3)
+    V->>A: /follow/enable true
+    loop 초당 약 15번
+        F->>A: /person/target (방향 각도)
+        L->>A: /scan_filtered (그 방향 거리)
+        A->>M: /cmd_vel_follow (가면서 방향 맞춤)
+    end
+    A->>A: 건넴 거리 D 1.04 m 도착 → 정지
+    A-->>P: 🚗 도착 1.04m (/robot/event → 콘솔)
+```
+
+### 0-3. "가져와줘"의 상태 흐름
+
+```mermaid
+stateDiagram-v2
+    [*] --> CHECK : "드라이버 가져와줘"
+    CHECK --> FAILED : 팔 꺼짐 · 손 카메라 없음
+    CHECK --> PICK
+    PICK --> PICK : 빈손이면 다시 집기
+    PICK --> FAILED : 계속 빈손
+    PICK --> FIND_HAND : 쥠
+    FIND_HAND --> FIT_DIST : 손 찾음
+    FIND_HAND --> PUT_BACK : 3번 못 찾음 · 너무 가까움
+    FIT_DIST --> GIVE : 몸 돌리기 · 거리 맞추기
+    GIVE --> WAIT_TAKE : 손 높이로 내밂
+    WAIT_TAKE --> RELEASE : 당김 감지 · "됐어"
+    WAIT_TAKE --> PUT_BACK : 30초 안 가져감 · 그리퍼 뜨거움
+    RELEASE --> TURN_BACK : 놓기 → 물러나기 → home
+    TURN_BACK --> DONE : 돈 만큼 되돌기
+    PUT_BACK --> DONE : 제자리에 넣고 home
+    DONE --> [*]
+    FAILED --> [*]
+    note right of CHECK : 언제든 "멈춰" → STOPPED (팔 그 자리 유지)
+```
+
+- 실패하면 **FAILED**(집기 전) 또는 **PUT_BACK**(집은 뒤: 공구를 제자리에) → 팔을 아무 데나 뻗지 않는다.
+- 코드: `mobile_robot_mission/fetch_mission.py` (`self.state('…')` 가 이 그림의 상자)
 
 ---
 
@@ -50,6 +120,20 @@
 2. 새 장의 검출 상자와 예측 상자를 **겹치는 정도(IoU)로 짝짓기**.
 3. ByteTrack 의 핵심: **확실한 검출부터 짝짓고, 남은 추적은 덜 확실한 검출로 한 번 더** 짝짓기 → 잠깐 가려져 신뢰도가 떨어진 사람도 안 놓침.
 4. 짝이 없는 추적은 몇 장 동안 남겨 둠 (잠깐 사라졌다 돌아오면 같은 번호).
+
+```mermaid
+flowchart LR
+    A["지난 장의 사람들<br/>번호 1, 2, 3"] --> B["칼만 필터로<br/>이번 장 위치 예측"]
+    C["이번 장 YOLO 검출"] --> D{"확실한 검출<br/>신뢰도 높음"}
+    B --> E["1차 짝짓기<br/>겹침(IoU)"]
+    D -->|"예"| E
+    E -->|"남은 추적"| F["2차 짝짓기<br/>덜 확실한 검출과"]
+    D -->|"아니오"| F
+    E --> G["번호 유지"]
+    F --> G
+    F -->|"짝 없는 추적"| H["몇 장 동안 보관<br/>돌아오면 같은 번호"]
+    E -->|"짝 없는 확실한 검출"| I["새 번호"]
+```
 
 **한계**: 외형(옷)을 안 봐서, 오래 사라졌다 돌아오면 새 번호. 카메라 두 대 사이엔 번호가 안 이어짐 → 이걸 메우는 게 외형 비교(ReID, 결정 기록 D12-20에서 보류)와 **위치 기억**(9장).
 
@@ -124,6 +208,21 @@
 | `odom` | 로봇을 켠 자리 (바닥) | 바퀴 회전으로 계산. 짧은 시간엔 정확, 오래 가면 조금씩 틀어짐 |
 | `map` | 지도 | 지도·위치 추정(Nav2)이 있어야 함 (우리는 아직 없음) |
 
+```mermaid
+flowchart TB
+    ODOM["<b>odom</b><br/>로봇을 켠 자리 (바닥)<br/>사람 위치를 여기 저장"]
+    BASE["<b>base_link</b><br/>로봇 몸 · 바퀴 축 가운데<br/>앞 +x, 왼쪽 +y"]
+    LASER["라이다"]
+    FC["앞 카메라<br/>camera_x +0.25 m"]
+    HC["손 카메라<br/>camera_x −0.25 m"]
+    ARM["팔 받침"]
+    ODOM -->|"바퀴로 계산한 이동·회전<br/>(로봇이 돌면 바뀜)"| BASE
+    BASE -->|"고정 (TF)"| LASER
+    BASE -.->|"고정 (설정값)"| FC
+    BASE -.->|"고정 (설정값)"| HC
+    BASE -.->|"고정"| ARM
+```
+
 - **TF**: 좌표계 사이 관계(이동·회전)를 시간별로 알려 주는 ROS 시스템. 라이다 위치(라이다 → base_link)도 TF 로 받음.
 - **왜 사람 위치를 odom 에 저장하나**: base_link 로 저장하면 로봇이 30° 돌았을 때 그 사람도 30° 돈 걸로 착각. 바닥 기준이면 그대로.
 - **우리 단순화**: 가져와줘 동안 바퀴는 임무만 돌리므로, odom 대신 "임무가 돈 각도"(`hand_yaw`)로 같은 효과 (`fetch_mission.py` `target_dir()` = 그 사람 방향 − 돈 각도).
@@ -170,6 +269,19 @@ forearm_score = (팔꿈치 y − 손목 y) / 아래팔 길이     = 아래팔이
 - 가만있으면(속도 작음) fc 작음 → 강하게 걸러 떨림 제거.
 - 빨리 움직이면 fc 큼 → 덜 걸러 늦지 않음. **떨림과 지연을 같이 줄이는** 게 일반 평균 필터와의 차이.
 
+**손 높이가 팔까지 가는 길**
+
+```mermaid
+flowchart LR
+    RAW["손목 y<br/>(YOLO, 장마다 흔들림)"] --> JUMP{"JumpGate<br/>한 장에 60px 넘게 튐?"}
+    JUMP -->|"3장 연속이면 믿음"| HF
+    JUMP -->|"한 장만 튐 → 버림"| X(["무시"])
+    JUMP -->|"정상"| HF["HandFilter<br/>0.6초 중앙값 · MAD<br/>시간의 80% 덮었나"]
+    HF -->|"가만있음 확인"| EURO["One Euro<br/>가만있으면 강하게<br/>움직이면 약하게 거름"]
+    EURO --> MAP["손 높이 → 팔 자세<br/>보정 짝 사이 보간"]
+    MAP --> ARM(["팔"])
+```
+
 **우리 코드**: `handover.py` `HandFilter`, `OneEuro`, `JumpGate`(한 장에 60px 넘게 튀면 3장 연속일 때만 믿음)
 
 ---
@@ -197,6 +309,22 @@ forearm_score = (팔꿈치 y − 손목 y) / 아래팔 길이     = 아래팔이
        … 이 상태가 0.25초 이어짐
 ```
 
+```mermaid
+flowchart TB
+    START["팔을 내민 직후<br/>관절 위치·전류를 기준으로 저장"] --> LOOP{"0.05초마다 비교"}
+    LOOP --> J["관절이 밀린 양<br/>≥ 0.6"]
+    LOOP --> C["모터 전류 변화<br/>≥ 25 mA"]
+    LOOP --> G["그리퍼 벌어짐<br/>≥ 1.0"]
+    J --> AND{"둘 다?"}
+    C --> AND
+    AND -->|"예"| HOLD{"0.25초 이어짐?"}
+    G --> HOLD
+    HOLD -->|"예"| REL(["놓기 RELEASE"])
+    HOLD -->|"아니오 (흔들림)"| LOOP
+    AND -->|"아니오"| LOOP
+    LOOP -->|"30초"| BACK(["제자리에 넣기"])
+```
+
 - **둘 다 보는 이유**: 위치만 보면 팔 처짐·떨림에 오작동, 전류만 보면 잡음에 오작동.
 - 서보모터(Dynamixel)는 목표 위치를 지키려고 힘을 내므로, 밖에서 밀면 **전류가 바뀜** = 힘 센서 대용.
 - 그리퍼 온도도 같이 봄 (60°C 면 되돌려 넣기, 결정 기록 D9).
@@ -212,6 +340,25 @@ forearm_score = (팔꿈치 y − 손목 y) / 아래팔 길이     = 아래팔이
 ```
 brake 255 │ teleop 100 │ mission 80 │ follow 50 │ nav 10      ← 0.5초 안에 온 것 중 가장 높은 것
 잠금: stop 255(전부) │ arm_moving 255(전부) │ arm_busy 60(follow·nav만)
+```
+
+```mermaid
+flowchart LR
+    T["teleop 100"] --> MUX
+    MI["mission 80"] --> MUX
+    FO["follow 50"] --> MUX
+    NA["nav 10"] --> MUX
+    BR["brake 255<br/>잠기는 순간 0"] --> MUX
+    MUX{{"twist_mux<br/>0.5초 안에 온 것 중<br/>가장 높은 하나"}} --> OUT(["/cmd_vel → 바퀴"])
+    subgraph LOCK["잠금 (wheel_guard 가 20Hz 로 보냄)"]
+        S["멈춤 255 → 전부"]
+        AM["팔 움직임 255 → 전부"]
+        AB["팔 작업 60 → follow·nav"]
+    end
+    LOCK -->|"잠금 우선순위보다<br/>낮은 입력은 막음"| MUX
+    DEAD["wheel_guard 가 죽음<br/>= 잠금이 0.5초 안 옴"] -.->|"잠긴 것으로 봄<br/>(고장 나면 멈춤)"| MUX
+    classDef warn fill:#fdecec,stroke:#d9534f
+    class DEAD,BR warn
 ```
 
 - **fail-safe**: 잠금 토픽은 0.5초마다 와야 함. 안 오면(보내는 노드가 죽으면) **잠긴 것으로 봄** → 고장 나면 멈추는 쪽.
@@ -242,6 +389,21 @@ brake 255 │ teleop 100 │ mission 80 │ follow 50 │ nav 10      ← 0.5초
 | VOLATILE / TRANSIENT_LOCAL | 지금부터 오는 것만 / **마지막 값을 보관해 늦게 온 구독자에게도 줌** | "멈춰" 잠금(`/robot/stop_lock`), 임무 상태(`/mission/state`)는 TRANSIENT_LOCAL |
 
 - **왜 필요했나**: "멈춰" 잠금은 바뀔 때만 보냄. 받는 노드가 나중에 켜지면 VOLATILE 로는 지금 잠겼는지 모름 → TRANSIENT_LOCAL.
+```mermaid
+sequenceDiagram
+    participant C as command_node<br/>(보냄)
+    participant T as /robot/stop_lock
+    participant W as wheel_guard<br/>(늦게 켜짐)
+    C->>T: "멈춰" → true (바뀔 때만 보냄)
+    Note over T: VOLATILE: 그냥 지나감<br/>TRANSIENT_LOCAL: 마지막 값 보관
+    W->>T: 구독 시작 (나중에 켜짐)
+    alt TRANSIENT_LOCAL (보내는 쪽·받는 쪽 둘 다)
+        T-->>W: 보관한 true 전달 → 잠금 ✅
+    else VOLATILE
+        T--xW: 아무것도 안 옴 → 잠긴 줄 모름 ❌
+    end
+```
+
 - **함정**: 보내는 쪽과 받는 쪽이 **둘 다** TRANSIENT_LOCAL 이어야 마지막 값을 받음.
 
 ---
@@ -251,7 +413,25 @@ brake 255 │ teleop 100 │ mission 80 │ follow 50 │ nav 10      ← 0.5초
 **한 줄**: 팔(LeRobot)과 ROS 가 요구하는 라이브러리 버전이 달라, **프로세스를 나누고 소켓으로 연결**.
 
 - `arm_server`(LeRobot 환경) ↔ TCP 127.0.0.1:5577 ↔ `arm_bridge`·`mission_node`(ROS 환경), 메시지는 JSON 한 줄.
-- 팔 서버는 **0.5초 데드맨**: 명령이 끊기면 그 자리에서 멈춤(힘은 유지 → 팔이 떨어지지 않음).
+```mermaid
+sequenceDiagram
+    participant M as mission_node<br/>(ROS · 파이썬 3.12)
+    participant S as arm_server<br/>(LeRobot · 파이썬 3.10)
+    participant D as 다이나믹셀 모터
+    M->>S: {"cmd":"run","seq":"pick_driver"} (TCP 5577, JSON 한 줄)
+    S-->>M: {"ok":true}
+    loop 경로 재생
+        S->>D: 목표 관절 각도
+        D-->>S: 현재 위치 · 전류
+    end
+    M->>S: {"cmd":"status"}
+    S-->>M: {"state":"holding"}
+    M->>S: {"cmd":"sense"} (당김 감지 중 계속)
+    S-->>M: {"q":[...],"cur":{...},"grip_pos":...}
+    Note over S: 따라가기·조그 명령이 0.5초 끊기면 그 자리에서 멈춤<br/>(힘은 유지 → 팔이 안 떨어짐)
+```
+
+- 팔 서버는 **0.5초 데드맨**: 따라가기·조그 명령이 끊기면 그 자리에서 멈춤(힘은 유지 → 팔이 떨어지지 않음).
 
 **우리 코드**: `mobile_robot_arm/scripts/arm_server.py`, `mobile_robot_arm/arm_client.py`
 
@@ -261,14 +441,24 @@ brake 255 │ teleop 100 │ mission 80 │ follow 50 │ nav 10      ← 0.5초
 
 **한 줄**: 놓치면 **잠깐 기다림 → 마지막 방향 → 둘러보기 → 횟수 제한 → 포기**. Nav2 따라가기 서버(opennav_following)와 같은 표준 흐름.
 
-```
-손 찾기 (3초) ──찾음──▶ 몸 돌리기 → 거리 맞추기 → 팔 뻗기 전 라이다 확인(0.6 m) → 내밂
-     │ 못 찾음: 이유는?
-     ├ 손 카메라 영상 없음 ─▶ 바로 제자리에 넣기
-     ├ 몸이 화면 위로 잘림 ─▶ "한 걸음만 뒤로"
-     ├ 사람은 보임, 손 안 내밂 ─▶ "그리퍼 쪽으로 손을"
-     └ 안 보임 ─▶ 그 사람 방향 → +30° → −30° (돌고, 멈추고, 0.6초 보기)
-   3번 뒤에도 못 찾음 ─▶ 공구를 제자리에 넣고 home (위치 모른 채 팔을 뻗지 않음)
+```mermaid
+flowchart TB
+    START(["공구 집음"]) --> LOOK["손 찾기 3초<br/>(손을 처음 보면 2초 더)"]
+    LOOK -->|"찾음 · 그 사람 방향 ±20°"| CLOSE{"라이다: 0.6 m 보다 가까움?"}
+    CLOSE -->|"아니오"| GIVE(["몸 돌리기 → 거리 맞추기 → 내밂"])
+    CLOSE -->|"예 · 한 번 부탁해도 가까움"| PUT
+    LOOK -->|"못 찾음"| WHY{"왜?"}
+    WHY -->|"손 카메라 영상 없음"| PUT(["공구 제자리에 넣고 home"])
+    WHY -->|"몸이 화면 위로 잘림"| SAY1["'한 걸음만 뒤로'"]
+    WHY -->|"사람은 보이는데 손 안 내밂"| SAY2["'그리퍼 쪽으로 손을'"]
+    WHY -->|"안 보임"| SCAN["그 방향 → +30° → −30°<br/>돌고 · 멈추고 · 0.6초 보기"]
+    SAY1 --> NEXT{"3번 했나?"}
+    SAY2 --> NEXT
+    SCAN --> NEXT
+    NEXT -->|"아니오"| LOOK
+    NEXT -->|"예"| PUT
+    classDef safe fill:#fdecec,stroke:#d9534f
+    class PUT safe
 ```
 
 - **그 사람 방향(±20°) 안의 손에만** 건넴 → 옆 사람 손에 안 줌.
@@ -303,6 +493,26 @@ brake 255 │ teleop 100 │ mission 80 │ follow 50 │ nav 10      ← 0.5초
 | **켤 때 이름으로 찾기** (우리, RealSense 방식) | 장치 이름(+선택: 일련번호) | 같은 이름 카메라 두 대면 일련번호 필요 |
 
 **우리 순서** (`camera.py` `resolve()`, `Camera._open()`)
+
+```mermaid
+flowchart TB
+    S(["노드 켜짐"]) --> P{"video_device<br/>경로를 줬나?"}
+    P -->|"예"| E{"그 경로 있음?"}
+    E -->|"예"| OPEN
+    E -->|"아니오"| FAIL
+    P -->|"아니오"| SCAN["/sys/class/video4linux 훑기<br/>이름 맞음 · index 0 · IR 아님"]
+    SCAN -->|"없음"| WAIT{"5초 지났나?"}
+    WAIT -->|"아니오 · 0.5초 뒤 다시"| SCAN
+    WAIT -->|"예"| FAIL(["멈춤 + '찾은 카메라' 목록<br/>다른 카메라로 대신 안 엶"])
+    SCAN -->|"후보들"| OPEN["열고 한 장 읽기"]
+    OPEN --> GRAY{"흑백? (IR · 가려짐)"}
+    GRAY -->|"예 → 다음 후보"| OPEN
+    GRAY -->|"아니오"| OK(["카메라 열림<br/>로그에 장치·이름 남김"])
+    OK -.->|"실행 중 2초 못 읽음"| SCAN
+    classDef bad fill:#fdecec,stroke:#d9534f
+    class FAIL bad
+```
+
 1. 경로를 직접 줬으면 그걸 연다.
 2. 아니면 `/sys/class/video4linux/video*/name` 에서 이름이 맞고 `index` 가 0 이고 IR 이 아닌 것을 고른다 (5초까지 다시 봄).
 3. 열어서 한 장 읽어 보고, **흑백이면**(IR·가려짐) 다음 후보.

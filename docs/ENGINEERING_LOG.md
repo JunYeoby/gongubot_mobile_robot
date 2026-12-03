@@ -23,6 +23,28 @@
 | 기술 | 사람 인식, 다가가기, 팔 동작, 주행 | `mobile_robot_perception`, `mobile_robot_approach`, `mobile_robot_arm` |
 | 장치 | 바퀴 명령 정리, 모터 | `mobile_robot_safety`, LeRobot, 브링업 |
 
+```mermaid
+flowchart TB
+    L1["<b>① 대화층</b><br/>듣기 STT · 명령 해석 · 말하기 TTS<br/><code>mobile_robot_voice</code>"]
+    L2["<b>② 임무층</b><br/>여러 단계 일의 순서 (상태 머신)<br/>가져와줘: 집기 → 손 찾기 → 건네기<br/><code>mobile_robot_mission</code>"]
+    L3["<b>③ 기술층</b><br/>사람 인식 · 다가가기 · 팔 동작<br/><code>perception</code> · <code>approach</code> · <code>arm</code>"]
+    L4["<b>④ 장치층</b><br/>바퀴 중재 · 팔 서버 · 빅핑키 바퀴·라이다<br/><code>safety</code> · LeRobot · bringup"]
+    L1 -->|"가져와줘"| L2
+    L1 -->|"이리 와 · 멈춰<br/>(한 단계라 임무층 없이)"| L3
+    L2 -->|"기술을 순서대로 부름"| L3
+    L3 -->|"바퀴 명령 · 팔 명령"| L4
+    L4 -.->|"팔 상태 · 바퀴 움직임"| L3
+    SIDE["<b>옆에서 돕는 것</b><br/><code>common</code>: 공용 계산<br/><code>tools</code>: 켜기·보기·녹화<br/><code>calibration</code>: 보정"]
+    SIDE -.- L2
+    SIDE -.- L3
+    classDef side fill:#f6f6f6,stroke:#999,stroke-dasharray:4 3
+    class SIDE side
+```
+
+- 위층은 아래층을 **부르기만** 하고, 아래층은 위층을 모른다 (팔 서버는 "가져와줘"가 뭔지 모름).
+- "이리 와"처럼 한 단계짜리는 임무층 없이 바로 기술층으로. 여러 단계(가져와줘)만 임무층이 순서를 잡는다.
+- 자세한 원리 그림: [`PRINCIPLES.md`](PRINCIPLES.md)
+
 **결과**: 기능을 추가해도 층 하나만 바뀌었다. "제자리로 가"는 대화층 규칙 한 줄, 임무층 함수 하나, 팔 서버 명령 하나로 끝났다.
 
 ---
