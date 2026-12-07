@@ -45,3 +45,24 @@ def test_launch_never_moves_arm_by_itself():
     assert "DeclareLaunchArgument('torque', default_value='false'" in s
     assert "DeclareLaunchArgument('motion', default_value='false'" in s
     assert "condition=IfCondition(LaunchConfiguration('motion'))" in s
+
+
+def test_arm_torque_off_only_at_home():
+    from mobile_robot_arm import arm_torque as at
+    seq = {'pick_driver': [{'q': {'shoulder_pan': 0.6, 'shoulder_lift': -57.0, 'elbow_flex': 54.6,
+                                  'wrist_flex': 40.8, 'wrist_roll': -0.4, 'gripper': 58.0}}]}
+    home = at.home_rad(seq)
+    assert set(home) == {'joint1', 'joint2', 'joint3', 'joint4', 'joint5'}
+    js = dict(home)
+    assert at.at_home(at.home_errors(js, home))
+    js['joint1'] += math.radians(30)                         # pan 30° 돌아가 있음 → 힘 빼면 안 됨 (떨어지진 않아도 규칙대로)
+    assert not at.at_home(at.home_errors(js, home))
+    del js['joint2']                                          # 관절을 못 읽으면 home 아님
+    assert not at.at_home(at.home_errors(dict(home, joint2=None) if False else {k: v for k, v in home.items() if k != 'joint2'}, home))
+
+
+def test_driver_patch_keeps_torque_and_refuses_torque_dropping_services():
+    p = read('patches', 'dhi-torque-off-on-stop.patch')
+    assert 'torque_off_on_stop' in p and 'keeping torque ON' in p
+    assert '[set_dxl_data] refused' in p and '[reboot_dxl] refused' in p
+    assert '<param name="torque_off_on_stop">false</param>' in read('urdf', 'mobile_robot_arm.ros2_control.xacro')

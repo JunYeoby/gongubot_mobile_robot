@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'arm_bridge = mobile_robot_arm.arm_bridge:main',
+            'arm_torque = mobile_robot_arm.arm_torque:main',
         ],
     },
 )

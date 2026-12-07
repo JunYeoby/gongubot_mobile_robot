@@ -55,3 +55,12 @@ jobs:
           done; done
           test "$(xacro $X torque:=false | grep -c '<param name="Torque Enable">0</param>')" = 6
           test "$(xacro $X torque:=true | grep -c '<param name="Torque Enable">1</param>')" = 6
+      - name: 팔 드라이버 + 우리 패치 (힘 유지) 빌드
+        shell: bash
+        run: |
+          apt-get install -y -qq ros-jazzy-ros2-control ros-jazzy-dynamixel-sdk ros-jazzy-dynamixel-interfaces > /dev/null
+          git clone -q --depth 1 -b jazzy https://github.com/ROBOTIS-GIT/dynamixel_hardware_interface.git /tmp/dhiws/src/dynamixel_hardware_interface
+          cd /tmp/dhiws/src/dynamixel_hardware_interface && git apply $GITHUB_WORKSPACE/src/gongubot_mobile_robot/mobile_robot_arm_control/patches/dhi-torque-off-on-stop.patch
+          source /opt/ros/jazzy/setup.bash
+          cd /tmp/dhiws && colcon build --event-handlers console_direct- 2>&1 | tail -5
+          test -f install/dynamixel_hardware_interface/lib/libdynamixel_hardware_interface.so

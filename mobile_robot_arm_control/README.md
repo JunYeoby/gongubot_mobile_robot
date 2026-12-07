@@ -10,7 +10,16 @@
 | 켤 때 힘이 들어간 모터의 힘을 뺌 (`disable_torque_at_init: true`) | 힘이 들어가 있으면 빼지 않고 멈춤 |
 | 켜면 힘 ON | 기본 힘 OFF (`torque:=true` 일 때만) |
 
-**주의**: 이 드라이버는 꺼질 때(Ctrl+C) 모든 모터 힘을 뺀다 → `torque:=true` 로 쓸 땐 **팔이 home 일 때만 끈다.**
+**힘 규칙 (지금 팔 서버와 같음: home 이면 힘 OFF, 아니면 유지)**
+- 원래 드라이버는 꺼질 때(Ctrl+C) 모든 모터 힘을 뺀다 → home 이 아니면 팔이 떨어짐. 로보티즈 이슈 #102 로 요청돼 있지만 아직 해결 안 됨.
+- 그래서 **우리 패치**(`patches/dhi-torque-off-on-stop.patch`, 약 30줄)를 드라이버에 적용한다:
+  - `torque_off_on_stop: false` → 꺼질 때 힘 유지 (Ctrl+C·deactivate·드라이버 종료)
+  - 힘을 빼는 서비스 `set_dxl_data`(값을 쓰기 전에 힘을 끄고 안 켬)·`reboot_dxl` 은 거절
+  - 힘을 다시 켤 때 목표 = 지금 자세로 먼저 맞춤 (손으로 움직인 뒤 켜도 튀지 않게)
+- 힘 빼기: `ros2 run mobile_robot_arm arm_torque off` → **home 일 때만** 뺌, 아니면 거절. `arm_torque status` 로 확인.
+- 힘이 남은 채(home 이 아닌 채) 꺼졌다면: 다음에 켤 때 드라이버가 시작을 거절함(`disable_torque_at_init: false`) = 팔은 계속 버팀.
+  이때는 **손으로 팔을 받치고** `[il venv] python mobile_robot_arm/scripts/tray_teach.py off` 로 힘을 빼고 천천히 home 에 내려놓는다.
+- 전원(12V)이 끊기면 어떤 소프트웨어도 못 막음 → 전원은 home 에서 힘을 뺀 뒤에만 끈다.
 
 ## 설치 (노트북, 한 번)
 ```bash
@@ -20,6 +29,8 @@ git clone -b jazzy https://github.com/ROBOTIS-GIT/DynamixelSDK.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/dynamixel_interfaces.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/dynamixel_hardware_interface.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/open_manipulator.git
+# 우리 패치 (꺼질 때 힘 유지) — 꼭 적용
+cd ~/robotis_src/dynamixel_hardware_interface && git apply ~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm_control/patches/dhi-torque-off-on-stop.patch
 cd ~/vicpinky_ws/src
 ln -s ~/robotis_src/DynamixelSDK/dynamixel_sdk ~/robotis_src/dynamixel_interfaces \
       ~/robotis_src/dynamixel_hardware_interface ~/robotis_src/open_manipulator/open_manipulator_description .
