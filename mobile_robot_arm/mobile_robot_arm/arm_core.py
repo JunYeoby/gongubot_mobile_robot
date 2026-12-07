@@ -28,6 +28,14 @@ GRIP_SETTLE = 1.0                         # 쥐기/열기 뒤 기다림
 HOME_TOL = 10.0                           # home 판정 (관절마다)
 FLIP, MAX_JUMP = 70.0, 120.0              # 경계 넘음 판정 (tray_teach.wrap_risk)
 DIRECT_MARGIN, JOINT_HARD, CLAMP_TOL = 3.0, 98.5, 1.2
+# pan 만 정면(+100)까지 (D26): ros2_control 은 LeRobot 처럼 0~4095 로 자르지 않고, 모터는 확장 위치 모드라 경계를 넘어 돎
+# (로보티즈 URDF 도 joint1 ±2π). 전원이 경계 너머에서 꺼졌다 켜지면 한 바퀴 틀리게 읽힘 → home_path 가 저장 경로와
+# 멀다고 거부(HOME_NEAR), run 도 시작점이 멀면 거부 → 손으로 돌려 놓기. 나머지 관절은 그대로 ±98.5.
+PAN_HARD = 103.0
+
+
+def hard(m):
+    return PAN_HARD if m == 'shoulder_pan' else JOINT_HARD
 HOME_NEAR = 25.0
 
 
@@ -95,14 +103,14 @@ def wrap_risk(cur, target):
 
 
 def envelope(d, cur=None):
-    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ JOINT_HARD. 없으면 None."""
+    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ hard(관절). 없으면 None."""
     ref = [w['q'] for w in d.get('give_grid', [])] + [w['q'] for w in d.get('give', [])]
     if not ref:
         return None
     if cur is not None:
         ref.append(cur)
-    return {m: (max(-JOINT_HARD, min(q[m] for q in ref) - DIRECT_MARGIN),
-                min(JOINT_HARD, max(q[m] for q in ref) + DIRECT_MARGIN)) for m in ARM}
+    return {m: (max(-hard(m), min(q[m] for q in ref) - DIRECT_MARGIN),
+                min(hard(m), max(q[m] for q in ref) + DIRECT_MARGIN)) for m in ARM}
 
 
 def direct_path(d, cur, waypoints, grip_cmd):
@@ -185,8 +193,8 @@ def to_rad(q):
 
 
 def check_limits(path):
-    """어떤 목표도 |관절| ≤ JOINT_HARD + CLAMP_TOL (엔코더 경계 D11). 문제 관절 이름 목록."""
-    return sorted({m for q, _ in path for m in ARM if abs(q[m]) > JOINT_HARD + CLAMP_TOL})
+    """어떤 목표도 |관절| ≤ hard(관절) + CLAMP_TOL (엔코더 경계 D11, pan 은 D26). 문제 관절 이름 목록."""
+    return sorted({m for q, _ in path for m in ARM if abs(q[m]) > hard(m) + CLAMP_TOL})
 
 
 def dist(a, b):

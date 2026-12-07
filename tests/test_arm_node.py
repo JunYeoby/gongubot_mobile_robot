@@ -49,7 +49,8 @@ def test_plan_opens_slowly_when_releasing():
 def test_wrap_and_limits_and_direct_range():
     assert core.wrap_risk(Q(95), Q(-95))                                           # 경계를 넘음
     assert not core.wrap_risk(Q(0), Q(90))
-    assert core.check_limits([(Q(99.9), False)]) == ['shoulder_pan']
+    assert core.check_limits([(Q(99.9), False)]) == []                     # pan 은 정면(100)까지 (D26)
+    assert core.check_limits([(Q(104.5), False)]) == ['shoulder_pan']
     d = {'give_grid': [{'q': Q(90)}, {'q': Q(95)}]}
     ok, err = core.direct_path(d, Q(0), [({m: Q(93)[m] for m in core.ARM}, None, True)], grip_cmd=10.0)
     assert err == '' and ok[0][0]['gripper'] == 10.0
@@ -108,3 +109,31 @@ def test_arm_node_torque_rules_after_field_run():
     assert 'self.torque_any is False' in s
     assert s.count('not self.holding_tool(') >= 3
     assert "'/dynamixel_hardware_interface/" not in s
+
+
+def test_pan_reaches_front_only_pan_and_only_give_poses(tmp_path, monkeypatch):
+    """D26: ros2_control 에선 pan 만 ±103 (정면 100 + 여유), 나머지는 ±98.5. 바꾸는 건 건넴 자세뿐 (집기 경로는 그대로)."""
+    assert core.hard('shoulder_pan') == 103.0 and core.hard('elbow_flex') == 98.5
+    q = {'shoulder_pan': 100.0, 'shoulder_lift': -11, 'elbow_flex': 47, 'wrist_flex': 21, 'wrist_roll': 0.5}
+    assert core.check_limits([(q, False)]) == []
+    assert core.check_limits([(dict(q, shoulder_pan=105.0), False)]) == ['shoulder_pan']
+    assert core.check_limits([(dict(q, elbow_flex=100.0), False)]) == ['elbow_flex']
+    import importlib.util
+    import json
+    spec = importlib.util.spec_from_file_location('pan_front', os.path.join(
+        os.path.dirname(__file__), '..', 'mobile_robot_arm', 'scripts', 'pan_front.py'))
+    pf = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pf)
+    d = {'give': [{'q': dict(q, shoulder_pan=97.7)}], 'give_grid': [{'q': dict(q, shoulder_pan=97.0)}, {'q': dict(q, shoulder_pan=50.0)}],
+         'pick_driver': [{'q': dict(q, shoulder_pan=97.0)}]}
+    f = tmp_path / 'tray_seq.json'
+    f.write_text(json.dumps(d))
+    monkeypatch.setattr(pf, 'FILE', str(f))
+    monkeypatch.setattr('sys.argv', ['pan_front.py', '--apply'])
+    pf.main()
+    out = json.loads(f.read_text())
+    assert out['give'][0]['q']['shoulder_pan'] == 100.0 and out['give_grid'][0]['q']['shoulder_pan'] == 100.0
+    assert out['give_grid'][1]['q']['shoulder_pan'] == 50.0 and out['pick_driver'][0]['q']['shoulder_pan'] == 97.0
+    monkeypatch.setattr('sys.argv', ['pan_front.py', '--undo'])
+    pf.main()
+    assert json.loads(f.read_text()) == d

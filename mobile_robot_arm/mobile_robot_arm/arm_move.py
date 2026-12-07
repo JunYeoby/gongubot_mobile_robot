@@ -30,7 +30,7 @@ VEL_NORMAL, VEL_FINE = 20.0 * UNIT, 5.0 * UNIT          # rad/s (tray_teach 와 
 MIN_SEG = 0.6
 START_TOL = 10.0 * UNIT
 NUDGE_MAX = 0.3
-LIMIT = math.pi * 0.985                                 # LeRobot ±98.5 (arm_server JOINT_HARD)
+LIMITS = [math.pi * 1.03] + [math.pi * 0.985] * 4       # pan ±103, 나머지 ±98.5 (arm_core.hard, D26)
 
 
 def path_points(seq, name, reverse=False):
@@ -63,9 +63,9 @@ def check(start, plan):
     if far:
         return '시작점이 지금 자세에서 멂: ' + ', '.join(far)
     for q, _ in plan:
-        bad = [n for n, v in zip(NAMES, q) if abs(v) > LIMIT]
+        bad = [n for n, v, lim in zip(NAMES, q, LIMITS) if abs(v) > lim]
         if bad:
-            return '경계(±98.5) 밖 목표: ' + ', '.join(bad)
+            return '경계(pan ±103, 나머지 ±98.5) 밖 목표: ' + ', '.join(bad)
     return ''
 
 
