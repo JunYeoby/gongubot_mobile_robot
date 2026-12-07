@@ -14,16 +14,20 @@
 
 ## 설치 (노트북, 한 번)
 ```bash
-cd ~/vicpinky_ws/src
+# 로보티즈 저장소는 작업공간 밖에 받고, 필요한 패키지만 src 에 연결 (open_manipulator 의 MoveIt·Gazebo 패키지가 빌드에 끼지 않게)
+mkdir -p ~/robotis_src && cd ~/robotis_src
 git clone -b jazzy https://github.com/ROBOTIS-GIT/DynamixelSDK.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/dynamixel_interfaces.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/dynamixel_hardware_interface.git
 git clone -b jazzy https://github.com/ROBOTIS-GIT/open_manipulator.git
-sudo apt install ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-xacro
+cd ~/vicpinky_ws/src
+ln -s ~/robotis_src/DynamixelSDK/dynamixel_sdk ~/robotis_src/dynamixel_interfaces \
+      ~/robotis_src/dynamixel_hardware_interface ~/robotis_src/open_manipulator/open_manipulator_description .
 cd ~/vicpinky_ws && source /opt/ros/jazzy/setup.bash
-colcon build --packages-up-to mobile_robot_arm_control open_manipulator_description dynamixel_hardware_interface
+sudo apt install -y ros-jazzy-ros2-control ros-jazzy-ros2-controllers ros-jazzy-xacro
+rosdep install --from-paths src/dynamixel_hardware_interface src/open_manipulator_description src/vicpinky_voice/mobile_robot_arm_control --ignore-src -y
+colcon build --packages-up-to mobile_robot_arm_control && source install/setup.bash
 ```
-(open_manipulator 저장소에서 쓰는 건 팔 모양(description)뿐. 그 저장소의 bringup 실행 파일은 쓰지 않는다.)
 
 ## 단계
 | 단계 | 명령 | 팔 힘 |
