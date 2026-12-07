@@ -22,6 +22,8 @@
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
+  <!-- 팔 연결: ros2_control(기본, 12-07 실기 통과 D25) / lerobot(예전 소켓: 보정 도구 give_setup·give_sweep·pull_probe·reach_measure 쓸 때) -->
+  <arg name="arm_backend" default="ros2_control"/>
   <!-- 조정값(당김·잡았나·기다리는 시간·카메라 위치)은 config/mobile_robot.yaml. 빌드 없이 시험: params_file:=$HOME/my.yaml -->
   <arg name="params_file" default="$(find-pkg-share mobile_robot_bringup)/config/mobile_robot.yaml"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.
@@ -50,6 +52,7 @@
       <arg name="seq" value="$(var seq)"/>
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
+      <arg name="backend" value="$(var arm_backend)"/>
       <arg name="output" value="$(var out)"/>
       <arg name="server_output" value="screen"/>
     </include>
@@ -70,6 +73,7 @@
   <node pkg="mobile_robot_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
     <param from="$(var params_file)"/>
     <param name="hand_give" value="$(var hand_give)"/>
+    <param name="arm_backend" value="$(var arm_backend)"/>
   </node>
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->

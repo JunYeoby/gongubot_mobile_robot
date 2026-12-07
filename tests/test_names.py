@@ -70,7 +70,7 @@ def test_from_imports_exist():
         for f in (pkg_dir / pkg_dir.name).glob('*.py'):
             for n in ast.walk(ast.parse(f.read_text())):
                 if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module.startswith('mobile_robot') \
-                        and n.module.count('.') == 1 and not n.module.endswith('.msg'):
+                        and n.module.count('.') == 1 and not n.module.endswith(('.msg', '.action')):
                     pkg, mod = n.module.split('.')
                     target = ROOT / pkg / pkg / f'{mod}.py'
                     if not target.exists():

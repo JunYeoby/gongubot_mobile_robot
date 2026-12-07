@@ -1,0 +1,110 @@
+"""팔 ros2_control 4단계 (arm_core·arm_sense·arm_ros): 예전 arm_server 와 같은 규칙인지, ROS 없이."""
+import math
+import os
+import re
+
+from mobile_robot_arm import arm_core as core
+from mobile_robot_arm import arm_sense as sense
+from mobile_robot_mission.arm_ros import to_waypoints
+
+ROOT = os.path.join(os.path.dirname(__file__), '..')
+
+
+def Q(pan=0.0, lift=-57.0, grip=58.0):
+    return {'shoulder_pan': pan, 'shoulder_lift': lift, 'elbow_flex': 54.6, 'wrist_flex': 40.8, 'wrist_roll': 0.0,
+            'gripper': grip}
+
+
+PICK = [{'q': Q(0)}, {'q': Q(20)}, {'q': Q(30), 'slow': True}, {'q': Q(30, grip=47), 'grip': 'close'}, {'q': Q(10, grip=47)}]
+
+
+def test_build_and_reverse_match_tray_teach():
+    fwd = core.build(PICK)
+    assert [q['gripper'] for q, _ in fwd] == [58, 58, 58, core.GRIP_FIRM, core.GRIP_FIRM]
+    rev = core.load_path({'pick_driver': PICK}, 'pick_driver', reverse=True, holding=True)
+    assert [q['gripper'] for q, _ in rev][:2] == [core.GRIP_FIRM, core.GRIP_FIRM] and rev[-1][0]['gripper'] == 58
+
+
+def test_plan_stops_arm_then_grips_then_waits():
+    cur = Q(0)
+    steps = core.plan(cur, core.build(PICK), grip_cmd=58.0, speed=1.0)
+    kinds = [s[0] for s in steps]
+    assert kinds == ['traj', 'grip', 'wait', 'traj']
+    seg = steps[0][1]
+    assert seg[-1][0]['shoulder_pan'] == 30 and seg[-1][0]['gripper'] == 58     # 쥐는 점: 그리퍼는 그대로 둔 채 도착
+    assert steps[1][1]['gripper'] == core.GRIP_FIRM and steps[1][2] == 0.0          # 그다음 바로 꽉
+    assert steps[2][1] == core.GRIP_SETTLE
+    times = [t for _, t in seg]
+    assert times == sorted(times) and abs(times[1] - times[0] - 1.0) < 1e-6         # 20 단위 / 20 = 1 s
+    assert abs(times[2] - times[1] - 2.0) < 1e-6                                   # 천천히 10 단위 / 5 = 2 s
+
+
+def test_plan_opens_slowly_when_releasing():
+    hold = Q(30, grip=core.GRIP_FIRM)
+    steps = core.plan(hold, [(dict(hold, gripper=core.GRIP_OPEN), True)], grip_cmd=core.GRIP_FIRM)
+    assert [s[0] for s in steps] == ['traj', 'grip', 'wait']
+    assert steps[1][2] == core.GRIP_OPEN_SEC
+
+
+def test_wrap_and_limits_and_direct_range():
+    assert core.wrap_risk(Q(95), Q(-95))                                           # 경계를 넘음
+    assert not core.wrap_risk(Q(0), Q(90))
+    assert core.check_limits([(Q(99.9), False)]) == ['shoulder_pan']
+    d = {'give_grid': [{'q': Q(90)}, {'q': Q(95)}]}
+    ok, err = core.direct_path(d, Q(0), [({m: Q(93)[m] for m in core.ARM}, None, True)], grip_cmd=10.0)
+    assert err == '' and ok[0][0]['gripper'] == 10.0
+    bad, err = core.direct_path(d, Q(0), [({m: Q(93, lift=0)[m] for m in core.ARM}, None, True)], grip_cmd=10.0)
+    assert bad is None and '범위 밖' in err
+
+
+def test_home_path_held_tool_only_goes_back_through_pick():
+    d = {'pick_driver': PICK, 'release': [{'q': Q(30)}, {'q': Q(0)}]}
+    path, err = core.home_path(d, Q(10), grip_cmd=core.GRIP_FIRM)
+    assert err == '' and path[-1][0]['shoulder_pan'] == 0
+    assert core.home_path(d, Q(0), None) == (None, 'already')
+    assert core.home_path(d, Q(60, lift=20), None)[0] is None                      # 찍어 둔 길과 멂 → 거절
+
+
+def test_sense_parsing_and_signed_load():
+    q = sense.parse_joint_states(['joint1', 'gripper_joint_1'], [0.0, math.pi * 0.16])
+    assert abs(q['shoulder_pan'] - 0.0) < 0.1 and 'gripper' in q
+
+    class IV:
+        def __init__(self, names, vals):
+            self.interface_names, self.values = names, vals
+    cur, temp = sense.parse_dynamic(['dxl11', 'dxl16', 'joint1'],
+                                    [IV(['Present Position', 'Present Load'], [2048, 65500]),
+                                     IV(['Present Current', 'Present Temperature'], [-20, 33]), IV(['position'], [0])])
+    assert cur == {'shoulder_pan': -36, 'gripper': -20} and temp == 33
+
+
+def test_mission_waypoints_keep_grip_unless_open():
+    w = to_waypoints([{'q': Q(90), 'slow': False}])
+    assert len(w[0][0]) == 5 and math.isnan(w[0][1]) and w[0][2] is False
+    assert to_waypoints([{'q': Q(90)}], grip='open')[0][1] == 58.0
+
+
+def test_arm_node_never_uses_torque_dropping_services_and_launch_switch():
+    src = open(os.path.join(ROOT, 'mobile_robot_arm/mobile_robot_arm/arm_node.py')).read()
+    assert 'set_dxl_data' not in src and 'reboot_dxl' not in src
+    lx = open(os.path.join(ROOT, 'mobile_robot_arm/launch/arm.launch.xml')).read()
+    assert '<arg name="backend" default="ros2_control"/>' in lx and 'exec="arm_node"' in lx
+    y = open(os.path.join(ROOT, 'mobile_robot_arm_control/config/controllers.yaml')).read()
+    # 팔·그리퍼 컨트롤러 따로 (검토 B1): 팔을 멈춰도 그리퍼 목표(꽉)를 '잰 자세'로 바꾸지 않게
+    assert 'joints: [joint1, joint2, joint3, joint4, joint5]' in y and 'joints: [gripper_joint_1]' in y
+    assert 'gripper_joint_1: {trajectory: 0.0, goal: 0.0}' in y
+    assert len(re.findall(r'goal: 0\.0', y)) == 6                     # 도착 허용은 컨트롤러가 안 봄 (중단 → 잰 자세 붙잡기 방지)
+    assert "arguments=['arm_controller', 'gripper_controller']" in open(
+        os.path.join(ROOT, 'mobile_robot_arm_control/launch/arm_control.launch.py')).read()
+    # 멈춤은 팔 목표만 취소 (그리퍼는 계속 쥠), 기다림엔 시간 한계
+    assert 'gh.cancel_goal_async()                # 팔만 세움' in src and 't_limit' in src
+
+
+def test_arm_node_torque_rules_after_field_run():
+    """12-07 실기 + 독립 검토: 힘 끄기는 '하나라도 켜짐'이 사라질 때까지 확인, 'Already…' 답은 안 믿음,
+    home 이어도 공구를 쥐었으면 힘을 안 뺌, 이름공간 없는 예비 이름은 안 씀 (다른 드라이버와 섞임)."""
+    s = open(os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_arm', 'mobile_robot_arm', 'arm_node.py')).read()
+    assert 'self.torque_any = bool(m.torque_state) and any(m.torque_state)' in s
+    assert 'self.torque_any is False' in s
+    assert s.count('not self.holding_tool(') >= 3
+    assert "'/dynamixel_hardware_interface/" not in s

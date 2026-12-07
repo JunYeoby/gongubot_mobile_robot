@@ -16,8 +16,8 @@ def code_names():
     pat = re.compile(r"create_(?:publisher|subscription|service|client)\(\s*\w+,\s*f?'(/[^']+)'")
     for f in ROOT.glob('mobile_robot_*/**/*.py'):
         for n in pat.findall(f.read_text()):
-            if '{name}' in n:                      # arm_bridge: f'/arm/{name}' for name in (support, done, stop)
-                names |= {n.replace('{name}', x) for x in ('support', 'done', 'stop')}
+            if '{name}' in n or '{n}' in n:        # arm_bridge·arm_node: f'/arm/{name}' for name in (support, done, stop, home)
+                names |= {n.replace('{name}', x).replace('{n}', x) for x in ('support', 'done', 'stop', 'home')}
             else:
                 names.add(n)
     cfg = yaml.safe_load((ROOT / 'mobile_robot_safety/config/twist_mux.yaml').read_text())['twist_mux']['ros__parameters']
