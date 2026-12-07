@@ -87,6 +87,11 @@ class ArmNode(Node):
             self.get_logger().info(f'팔 상태: {self.state} → {state} {msg}'.rstrip())
         self.state, self.msg = state, msg
 
+    def alert(self, text, level='warn'):
+        """안전에 관한 줄(경고·오류): robot 화면엔 event_console 이 /rosout 경고 이상을 띄움 (노드 출력은 own_log).
+        평소 상태 변화(info)는 로그 파일에만 (화면 정리, 12-07)."""
+        (self.get_logger().error if level == 'error' else self.get_logger().warn)(text)
+
     def event(self, icon, text):
         self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': 'arm'}, ensure_ascii=False)))
 
@@ -158,7 +163,7 @@ class ArmNode(Node):
 
     def torque_set(self, on, timeout=3.0):
         if not self.cli_torque.wait_for_service(timeout_sec=1.0):
-            self.get_logger().error('set_dxl_torque 서비스 없음')
+            self.alert('set_dxl_torque 서비스 없음', 'error')
             return False
 
         def done():
@@ -182,6 +187,8 @@ class ArmNode(Node):
             time.sleep(0.02)
         ok = done()
         self.get_logger().info(f'팔 힘 {"ON" if on else "OFF"}: {"확인" if ok else "확인 못 함"}')
+        if not ok:
+            self.alert(f'팔 힘 {"ON" if on else "OFF"} 확인 못 함', 'error')
         return ok
 
     def ensure_torque(self):
@@ -193,7 +200,7 @@ class ArmNode(Node):
             return False
         ok, why = self.send_traj([(q, 0.2)], hold_only=True)
         if not ok:                                   # 목표를 못 맞췄으면 힘을 켜지 않음 (켜는 순간 예전 목표로 튐)
-            self.get_logger().error(f'힘 켜기 전 목표 맞추기 실패: {why}')
+            self.alert(f'힘 켜기 전 목표 맞추기 실패: {why}', 'error')
             return False
         return self.torque_set(True)
 
@@ -306,7 +313,7 @@ class ArmNode(Node):
                 for q, _ in step[1]:
                     bad = core.wrap_risk(prev, q)
                     if bad:                                   # 경계를 넘어 한 바퀴 돌 위험 → 움직이지 않음
-                        self.get_logger().error('이동 거부 (한 바퀴 돌 위험): ' + ' / '.join(bad))
+                        self.alert('이동 거부 (한 바퀴 돌 위험): ' + ' / '.join(bad), 'error')
                         self.set('stopped', '관절이 경계를 넘어가 있음: 손으로 돌려 놓아야 함')
                         return self.state, self.msg
                     prev = q
@@ -340,7 +347,7 @@ class ArmNode(Node):
         try:
             return self.run_path(path, moving, after)
         except Exception as e:
-            self.get_logger().error(f'팔 동작 중 오류: {e!r}')
+            self.alert(f'팔 동작 중 오류: {e!r}', 'error')
             self.stop_evt.set()
             gh = getattr(self, 'arm_gh', None)
             if gh is not None:
@@ -401,7 +408,8 @@ class ArmNode(Node):
                 return None, f'지금({self.state})은 그 자리에서 열 수 없음'
             path = [(dict(self.hold_q, gripper=core.GRIP_OPEN), True)]
         elif req.get('waypoints'):
-            path, err = core.direct_path(d, cur, req['waypoints'], self.grip_cmd if self.grip_cmd is not None else cur['gripper'])
+            path, err = core.direct_path(d, cur, req['waypoints'], self.grip_cmd if self.grip_cmd is not None else cur['gripper'],
+                                         setup=bool(req.get('setup')))
             if err:
                 return None, err
         else:
@@ -434,7 +442,7 @@ class ArmNode(Node):
                     self.set(job[1])
                     self.worker.start()
             if job is None and why != 'already':
-                self.get_logger().warn(f'{cmd} 거절 [{self.state}] {why}')
+                self.alert(f'{cmd} 거절 [{self.state}] {why}')
                 self.pub_say.publish(String(data=SAY.get(self.state, '지금은 할 수 없어요.')))
             res.success = job is not None or why == 'already'
             res.message = f'{self.state} {why or "시작"}'.strip()
@@ -447,7 +455,7 @@ class ArmNode(Node):
 
     def on_run(self, gh):
         g = gh.request
-        req = {'seq': g.seq, 'reverse': g.reverse, 'start': g.start, 'after': g.after, 'open_here': g.open_here,
+        req = {'seq': g.seq, 'reverse': g.reverse, 'start': g.start, 'after': g.after, 'open_here': g.open_here, 'setup': g.setup,
                'waypoints': [({m: float(v) for m, v in zip(core.ARM, w.q)}, core.sanitize(float(w.gripper)), w.slow)
                              for w in g.waypoints]}
         result = self.ArmRun.Result()
@@ -461,7 +469,7 @@ class ArmNode(Node):
                 self.worker = threading.current_thread()
                 self.set(job[1])
         if job is None:
-            self.get_logger().warn(f'run 거절 [{self.state}] {why}')
+            self.alert(f'run 거절 [{self.state}] {why}')
             result.ok, result.state, result.message = False, self.state, why
             gh.abort()
             return result

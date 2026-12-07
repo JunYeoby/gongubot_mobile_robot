@@ -59,7 +59,7 @@ def parse(text):
     return {'action': 'unknown'}
 
 
-TOOL_KO = {'driver': '드라이버', 'spanner': '스패너'}
+TOOL_KO = {'driver': '드라이버', 'wrench': '스패너'}   # 키 = 명령 해석의 target (경로 이름 pick_<키>)
 
 
 def intent_text(intent):

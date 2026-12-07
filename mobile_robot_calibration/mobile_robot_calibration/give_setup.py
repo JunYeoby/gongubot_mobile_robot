@@ -130,7 +130,6 @@ def main():
     from rclpy.executors import SingleThreadedExecutor
     from rclpy.node import Node
     from std_msgs.msg import String
-    from mobile_robot_arm.arm_client import send
 
     stamp = time.strftime('%Y%m%d-%H%M%S')
     log_dir = os.path.join(LOG_ROOT, f'setup-{stamp}')
@@ -171,6 +170,12 @@ def main():
             pass
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
+    from mobile_robot_arm.arm_link import make_call
+    send, backend = make_call(node)
+    if backend != 'lerobot':                         # 손으로 미세 조정(jog)은 예전 팔 서버에만 있음
+        node.destroy_node()
+        rclpy.shutdown()
+        raise SystemExit('give_setup 은 예전 팔 서버에서만 됩니다: robot arm_backend:=lerobot 로 켠 뒤 (높이 보정은 give_sweep 이 기본)')
     kb = Keys()
 
     def call(cmd, **kw):

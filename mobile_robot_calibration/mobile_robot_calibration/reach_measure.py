@@ -67,7 +67,6 @@ def main():
     from rclpy.executors import SingleThreadedExecutor
     from rclpy.node import Node
     from std_msgs.msg import String
-    from mobile_robot_arm.arm_client import send
 
     dists = [float(a) for a in sys.argv[1:]] or list(range(1, 9))     # 거리 [m] 또는 자리 번호
     named = bool(sys.argv[1:])
@@ -106,6 +105,9 @@ def main():
             pass
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
+    from mobile_robot_arm.arm_link import make_call
+    send, backend = make_call(node)                  # 팔 노드(ros2_control, 기본) 또는 예전 팔 서버 소켓
+    print(f'  팔 연결: {backend}')
 
     def call(cmd, **kw):
         try:
