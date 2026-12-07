@@ -35,7 +35,7 @@ def test_our_ros2_control_never_writes_motor_eeprom():
     for item in ('Operating Mode', 'Drive Mode', 'Limit', 'Profile', 'Homing', 'Shutdown', 'Gain'):
         assert item not in body, item
     assert '<param name="disable_torque_at_init">false</param>' in body     # 힘이 들어간 팔을 켤 때 빼지 않음
-    assert "${1 if torque == 'true' else 0}" in body                         # 기본은 힘 없음
+    assert "${1 if str(torque).lower() == 'true' else 0}" in body                         # 기본은 힘 없음
 
 
 def test_launch_never_moves_arm_by_itself():
