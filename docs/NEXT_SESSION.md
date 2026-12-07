@@ -51,7 +51,10 @@ python3 -m pytest -q tests        # 157개 (GitHub 에 올리면 CI 가 테스�
 끝난 것: twist_mux(D17), 저장소 정리, 카메라 두 대(D20·21), 가져와 간소화(D22), 경계 조사(D11), 팀원 문서, **ros2_control 전환(D23~D25)**, **정면 건네기(D26)**, 정리(보정 도구 연결·로그·문서).
 
 - **3-A. 2번 칸 경로** (사용자 손 작업): robot 끈 상태에서 `[노트북, il venv] python mobile_robot_arm/scripts/tray_teach.py teach pick_slot2` (home 에서 시작, 잡는 점 `c`, 들어 올린 자세로 끝) → 음성 "스패너 가져와" 확인. 1번 칸은 지금 `pick_driver` 그대로 씀.
-- **3-B. 모방학습** (`docs/IL_PLAN.md`): 집기 구간만, 그리퍼 두 값. 녹화·학습은 LeRobot(리더 팔, robot 끈 상태), 실행은 정책 → ros2_control 노드(로보티즈 Physical AI Tools 방식). 시작 전 교차 검증.
+- **3-B. 모방학습 — 12-07 결정: 녹화를 ROS(ros2_control) 방식으로 바꾼다 (로보티즈 Physical AI Tools 방식)** (D29)
+  - 지금 있는 것 (브랜치 `feat/il-record`, 시험 통과·데이터 0개): `il_record.py`(il venv, LeRobot 이 모터에 직접), `il_cam.py`(기준 사진 겹쳐 맞추기), `il_common.py`(카메라 이름 HCAM01N=탑뷰, Innomaker=손목). 흐름·안전 규칙(칸 위 3번 시작, 리더 맞춘 뒤만 따라감, 급변·너무 깊음 멈춤, 쥐고 1초 자동 끝, 쥔 자세에 내려놓기, 배치 5가지 기본/좌30°/우30°/뒤집힘/밀림)은 그대로 옮길 것.
+  - 할 일: ① ROS + LeRobot 이 같이 있는 파이썬 3.12 환경(LeRobot 은 >=3.10, numpy·opencv 가 ROS 와 부딪히지 않게 고정, il venv 대체) ② 리더 OMX-L 을 ros2_control 로(로보티즈 `omx_l_leader_ai` 설정 참고, 이름공간 따로) ③ 녹화 노드: 리더 관절 → 팔로워 컨트롤러로 따라가기 + `/omx/joint_states`·카메라 토픽 → LeRobotDataset(15 fps) ④ 학습(ACT, chunk 30 / n_action_steps 15, 증강 켬, 칸별 정책) ⑤ 실행 노드(같은 환경, JTC 에 짧은 궤적) + 이어 붙이기(쥔 자세 기억 → 위로 빼기 → 7번 → 건네기, 실패 시 재시도 → 좌표 경로 → 알림).
+  - 사용자 할 일은 녹화 때 공구 놓기·리더로 잡기만. 사용자 요청: 터미널 안내는 짧고 분명하게, 사람 동작 최소.
 - **3-C. 지도 + Nav2**: 빅핑키로 지도 그리기 → Nav2 → "○○로 가". 바퀴는 twist_mux 의 nav 입력(우선순위 10)으로.
 - 보류: 그리퍼 버티기 전류 350 mA (IL_PLAN 7절), msg·action 타입화(JSON 글자 토픽), `/robot/status`·이름공간 팀 합의.
 
