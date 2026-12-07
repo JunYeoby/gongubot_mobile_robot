@@ -164,7 +164,7 @@ flowchart LR
 
 | 언제 | 무엇이 | 어떻게 | 팀원 영향 |
 |---|---|---|---|
-| 다음 순서 2번 (ros2_control) | 2-6 팔 | 소켓 없어짐, `/joint_states`·컨트롤러 토픽·Action 생김. `/arm/state` 는 값 유지 목표 | 팔을 직접 다루던 코드만 |
+| 다음 순서 2번 (ros2_control, 이유: [`WHY_ROS2_CONTROL.md`](WHY_ROS2_CONTROL.md)) | 2-6 팔 | 소켓 없어짐, `/joint_states`·컨트롤러 토픽·Action 생김. `/arm/state` 는 값 유지 목표 | 팔을 직접 다루던 코드만 |
 | 다음 순서 4번 (타입 메시지) | 🟡 전부 | `/mission/request` → Action `Fetch`(진행 상황·취소 표준), `/person/wrists` → `HandFrame`, `/robot/event` → `RobotEvent` | JSON 파싱 부분만 교체 |
 | 팀 합의 | 모든 이름 | 네임스페이스 앞붙임, `/robot/status` 추가 (`TEAM_GUIDE.md` 3장) | 이름 앞부분만 |
 

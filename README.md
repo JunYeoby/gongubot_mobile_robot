@@ -16,7 +16,7 @@ gongubot_mobile_robot/
 ├─ mobile_robot_mission/      가져와줘 임무 (상태 머신)
 ├─ mobile_robot_calibration/  give_setup·give_sweep·reach_measure·pull_probe
 ├─ mobile_robot_tools/        robot 명령·사건 콘솔·녹화기
-├─ docs/                      TEAM_GUIDE(팀원용 시작), INTERFACES(주고받는 이름), ENGINEERING_LOG(결정 기록), PRINCIPLES(원리), NEXT_SESSION(작업 메모), IL_PLAN(모방학습)
+├─ docs/                      TEAM_GUIDE(팀원용 시작), INTERFACES(주고받는 이름), WHY_ROS2_CONTROL(팔 전환 이유), ENGINEERING_LOG(결정 기록), PRINCIPLES(원리), NEXT_SESSION(작업 메모), IL_PLAN(모방학습)
 ├─ scripts/                   udev 규칙, 카메라 비교 같은 일회성 도구
 └─ .github/workflows/ci.yml   올릴 때마다 자동 테스트·빌드
 ```
