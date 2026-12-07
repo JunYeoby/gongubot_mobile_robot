@@ -17,14 +17,16 @@
       command_interfaces: [position]
       state_interfaces: [position, velocity]
       allow_partial_joints_goal: true
-      constraints:                       # 따라가는 오차가 크면 멈춤 (부딪힘·막힘). 3단계 실기에서 다시 맞춤
+      # 따라가는 오차가 크면 멈춤 (부딪힘·막힘). 도착 허용은 12-07 3단계 실기로 맞춤:
+      # 경로 끝에서 0.05 rad 로는 pan 0.052·elbow 0.060 이 남아 '도착 실패'(움직임은 정상) → 처짐·마찰만큼 여유 0.12 rad(≈7°)
+      constraints:
         stopped_velocity_tolerance: 0.05
-        goal_time: 1.0
-        joint1: {trajectory: 0.35, goal: 0.05}
-        joint2: {trajectory: 0.35, goal: 0.05}
-        joint3: {trajectory: 0.35, goal: 0.05}
-        joint4: {trajectory: 0.35, goal: 0.05}
-        joint5: {trajectory: 0.35, goal: 0.05}
+        goal_time: 2.0
+        joint1: {trajectory: 0.35, goal: 0.12}
+        joint2: {trajectory: 0.35, goal: 0.12}
+        joint3: {trajectory: 0.35, goal: 0.12}
+        joint4: {trajectory: 0.35, goal: 0.12}
+        joint5: {trajectory: 0.35, goal: 0.12}
 
 /**:
   gripper_controller:
