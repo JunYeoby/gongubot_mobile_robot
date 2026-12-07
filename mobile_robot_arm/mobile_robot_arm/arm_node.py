@@ -1,7 +1,9 @@
 """팔 노드 (ros2_control 버전): 예전 arm_server(LeRobot, 소켓) + arm_bridge 를 ROS 안에서 한 노드로.
 
 밑에서는 ros2_control 표준만 씀 (docs/ENGINEERING_LOG.md D23·D24):
-  보냄  /arm_controller/follow_joint_trajectory (FollowJointTrajectory 액션, 관절 5개 + 그리퍼 = 로보티즈 omx_f_follower_ai 구성)
+  보냄  /arm_controller/follow_joint_trajectory (관절 5개), /gripper_controller/follow_joint_trajectory (그리퍼)
+        → 둘을 같은 시각표로 같이 보냄. 따로 두는 이유: 컨트롤러가 멈춤·취소 때 '잰 자세'를 붙잡는데 그리퍼가 같이 있으면
+          공구에 막힌 위치를 붙잡아 쥐는 힘이 0 → 팔을 멈춰도 그리퍼는 계속 꽉 (D24 검토)
         /dynamixel_hardware_interface/set_dxl_torque (힘 켜기·끄기: 켤 땐 목표 = 지금 자세 먼저, 끌 땐 home 에서만)
   읽음  /joint_states, /dynamic_joint_states (arm_sense.JointReader), /dynamixel_hardware_interface/dxl_state (힘 상태)
 위로는 예전과 같은 이름을 그대로 냄 (다른 모듈이 안 깨지게, INTERFACES.md 2-6):
@@ -28,7 +30,7 @@ from mobile_robot_arm.arm_bridge import SAY, arm_event
 from mobile_robot_arm.arm_sense import JointReader
 
 OFFLINE_SEC = 1.0
-CODE_OK, CODE_PATH, CODE_GOAL = 0, -4, -5       # FollowJointTrajectory.Result error_code
+CODE_OK, CODE_PATH = 0, -4       # FollowJointTrajectory.Result error_code (도착 허용은 컨트롤러가 안 봄 → -5 없음)
 
 
 class ArmNode(Node):
@@ -40,6 +42,7 @@ class ArmNode(Node):
         self.speed = float(p('speed', 1.5).value)
         self.release_at_home = bool(p('release_at_home', True).value)
         ctrl = p('controller', '/arm_controller/follow_joint_trajectory').value
+        gctrl = p('gripper_controller', '/gripper_controller/follow_joint_trajectory').value
 
         cb = ReentrantCallbackGroup()
         self.reader = JointReader(self)
@@ -49,6 +52,7 @@ class ArmNode(Node):
         from control_msgs.action import FollowJointTrajectory
         self.FJT = FollowJointTrajectory
         self.jtc = ActionClient(self, FollowJointTrajectory, ctrl, callback_group=cb)
+        self.jtc_g = ActionClient(self, FollowJointTrajectory, gctrl, callback_group=cb)
         self.cli_torque = self.create_client(SetBool, '/dynamixel_hardware_interface/set_dxl_torque', callback_group=cb)
 
         self.pub_state = self.create_publisher(String, '/arm/state', 10)
@@ -71,6 +75,7 @@ class ArmNode(Node):
         self.worker = None
         self.goal = None                                   # 지금 컨트롤러에 보낸 목표 (멈출 때 취소)
         self.off_since, self.off_told = None, False
+        self.connecting = False
         self.create_timer(0.1, self.tick, callback_group=cb)
         self.get_logger().info(f'arm_node 시작 (ros2_control, 경로 "{self.seq_name}" 받쳐줘 1~{self.support_end}번, 속도 x{self.speed})')
 
@@ -94,8 +99,9 @@ class ArmNode(Node):
         if not fresh and not self.busy() and self.state != 'offline':
             self.resume = 'idle' if self.state == 'idle' else 'stopped'
             self.set('offline', '팔 상태가 안 옴 (arm_control 켜졌나, USB·12V)')
-        if fresh and self.state == 'offline':
-            self.on_connect()
+        if fresh and self.state == 'offline' and not self.connecting:   # 힘 끄기가 몇 초 걸려도 한 번만 (타이머가 다시 들어오지 않게)
+            self.connecting = True
+            threading.Thread(target=self.on_connect, daemon=True).start()
         self.pub_state.publish(String(data=self.state))
         if self.state == 'offline':
             self.off_since = self.off_since or time.time()
@@ -111,18 +117,27 @@ class ArmNode(Node):
             self.last_pub = self.state
 
     def on_connect(self):
-        """처음 (또는 다시) 팔 값이 들어옴: home 이면 힘 OFF → idle, 아니면 그 자리에서 힘 유지 → stopped."""
-        d = core.load()
-        q = self.reader.pose()
-        if self.resume in (None, 'idle') and core.at_home(q, d):
-            if self.release_at_home and self.torque:
-                self.torque_set(False)
-            self.set('idle', '팔 연결됨')
-        else:
-            held = q['gripper'] < core.GRIP_OPEN - 4
-            self.grip_cmd = core.GRIP_FIRM if held else None
-            self.set('stopped', '켤 때 home 이 아님 → 힘 유지. "핑키야, 제자리로 가"')
-        self.resume = None
+        """처음 (또는 다시) 팔 값이 들어옴 (arm_server.connect 와 같음): home 이면 힘 OFF → idle.
+        아니면 그 자리에서 힘 유지. 그리퍼가 공구에 막혀 덜 닫혀 있으면 쥔 것으로 → 꽉 쥐고 holding, 빈손이면 stopped."""
+        try:
+            d = core.load()
+            q = self.reader.pose()
+            if q is None:
+                return
+            if self.resume in (None, 'idle') and core.at_home(q, d):
+                if self.release_at_home and self.torque:
+                    self.torque_set(False)
+                self.set('idle', '팔 연결됨')
+            else:
+                held = q['gripper'] < core.GRIP_OPEN - 4
+                if held and self.torque:
+                    ok, _ = self.send_traj([(dict(q, gripper=core.GRIP_FIRM), 0.05)], gripper_only=True)
+                    self.grip_cmd = core.GRIP_FIRM if ok else None
+                    self.hold_q = dict(q, gripper=core.GRIP_FIRM)
+                self.set('holding' if held else 'stopped', '켤 때 home 이 아님 → 힘 유지. "핑키야, 제자리로 가"')
+            self.resume = None
+        finally:
+            self.connecting = False
 
     # ---------- 힘 ----------
     def torque_set(self, on, timeout=3.0):
@@ -146,63 +161,100 @@ class ArmNode(Node):
         q = self.reader.pose()
         if q is None:
             return False
-        self.send_traj([(q, 0.2)], hold_only=True)
+        ok, why = self.send_traj([(q, 0.2)], hold_only=True)
+        if not ok:                                   # 목표를 못 맞췄으면 힘을 켜지 않음 (켜는 순간 예전 목표로 튐)
+            self.get_logger().error(f'힘 켜기 전 목표 맞추기 실패: {why}')
+            return False
         return self.torque_set(True)
 
     # ---------- 컨트롤러에 보내기 ----------
-    def send_traj(self, seg, gripper_only=False, hold_only=False):
-        """seg = [(LeRobot 자세 dict, 도착 s)]. (성공?, 이유). 멈춤이면 목표 취소 → 컨트롤러가 그 자리에 세움."""
+    def _goal(self, names, pts, index=None):
         from builtin_interfaces.msg import Duration
         from trajectory_msgs.msg import JointTrajectoryPoint
-        if not self.jtc.wait_for_server(timeout_sec=2.0):
-            return False, 'arm_controller 없음 (arm_control motion:=true)'
         goal = self.FJT.Goal()
-        names = ['gripper_joint_1'] if gripper_only else core.NAMES
         goal.trajectory.joint_names = names
+        for q, t in pts:
+            r = core.to_rad(q)
+            pos = r[:5] if index is None else [r[index]]
+            pt = JointTrajectoryPoint(positions=pos, velocities=[0.0] * len(pos))
+            pt.time_from_start = Duration(sec=int(t), nanosec=int((t % 1) * 1e9))
+            goal.trajectory.points.append(pt)
+        return goal
+
+    def _send(self, client, goal):
+        if not client.wait_for_server(timeout_sec=2.0):
+            return None
+        fut = client.send_goal_async(goal)
+        t_end = time.time() + 3.0
+        while not fut.done() and time.time() < t_end:
+            time.sleep(0.01)
+        gh = fut.result() if fut.done() else None
+        return gh if gh is not None and gh.accepted else None
+
+    def send_traj(self, seg, gripper_only=False, hold_only=False):
+        """seg = [(LeRobot 자세 dict, 도착 s)]. 팔(관절 5개)과 그리퍼를 같은 시각표로 두 컨트롤러에. (성공?, 이유).
+        멈춤이면 팔 목표만 취소 → 팔은 그 자리에 서고 그리퍼는 계속 쥠. 시간 넘김·팔 값 끊김이면 실패 (멈춰 있음)."""
         pts = list(seg)
         if not gripper_only and not hold_only and core.firm(pts[0][0]):
             cur = self.reader.pose()                        # 꽉 쥐는 구간: 출발 순간부터 그리퍼 = 꽉 (보간하면 힘이 빠짐)
             if cur is not None:
                 pts = [(dict(cur, gripper=pts[0][0]['gripper']), 0.0)] + pts
                 pts = [(q, t + 0.05) for q, t in pts]
-        for q, t in pts:
-            pos = [core.to_rad(q)[-1]] if gripper_only else core.to_rad(q)
-            pt = JointTrajectoryPoint(positions=pos, velocities=[0.0] * len(pos))
-            pt.time_from_start = Duration(sec=int(t), nanosec=int((t % 1) * 1e9))
-            goal.trajectory.points.append(pt)
-        fut = self.jtc.send_goal_async(goal)
-        t_end = time.time() + 3.0
-        while not fut.done() and time.time() < t_end:
-            time.sleep(0.01)
-        gh = fut.result() if fut.done() else None
-        if gh is None or not gh.accepted:
-            return False, 'arm_controller 가 목표를 거절'
+        gh_g = self._send(self.jtc_g, self._goal(['gripper_joint_1'], pts, index=5))   # 힘 켜기 전 맞추기도 그리퍼까지
+        if gh_g is None:
+            return False, 'gripper_controller 가 목표를 받지 않음 (arm_control motion:=true)'
+        if gripper_only:
+            gh, res = gh_g, gh_g.get_result_async()
+        else:
+            gh = self._send(self.jtc, self._goal(core.NAMES[:5], pts))
+            if gh is None:
+                return False, 'arm_controller 가 목표를 받지 않음 (arm_control motion:=true)'
+            res = gh.get_result_async()
         self.goal = gh
-        res = gh.get_result_async()
-        while not res.done():
-            if self.stop_evt.is_set():
-                gh.cancel_goal_async()
-                t_end = time.time() + 2.0
-                while not res.done() and time.time() < t_end:
-                    time.sleep(0.01)
-                self.goal = None
-                return False, ''
-            time.sleep(0.01)
-        self.goal = None
+        t_limit = time.time() + pts[-1][1] + 5.0
+        stale_since = None
+        try:
+            while not res.done():
+                why = ''
+                if self.stop_evt.is_set():
+                    why = 'stop'
+                elif time.time() > t_limit:
+                    why = '움직임이 시간 안에 안 끝남'
+                elif not self.reader.fresh():
+                    stale_since = stale_since or time.time()
+                    if time.time() - stale_since > 1.0:
+                        why = '움직이는 중 팔 상태가 끊김'
+                else:
+                    stale_since = None
+                if why:
+                    if not gripper_only:
+                        gh.cancel_goal_async()                # 팔만 세움 (그리퍼 목표는 그대로 → 계속 쥠)
+                    t_end = time.time() + 2.0
+                    while not res.done() and time.time() < t_end:
+                        time.sleep(0.01)
+                    return False, '' if why == 'stop' else why
+                time.sleep(0.01)
+        finally:
+            self.goal = None
         r = res.result().result
         if r.error_code == CODE_OK:
-            return True, ''
-        if r.error_code == CODE_GOAL:                      # 끝에서 처짐만큼 덜 감 (경로 중엔 정상이었음) → 도착으로 봄
-            self.get_logger().warn(f'도착 허용 밖이지만 계속: {r.error_string}')
             return True, ''
         if r.error_code == CODE_PATH:
             return False, '움직이다 무언가에 걸려 멈췄어요'
         return False, f'컨트롤러 오류 {r.error_code} {r.error_string}'
 
+    def settle(self, target, tol=1.0, timeout=1.5):
+        """쥐기·열기 전에 팔이 정말 그 자리에 왔나 (arm_server settle: 1 단위 안, 최대 1.5 s)."""
+        t_end = time.time() + timeout
+        while time.time() < t_end and not self.stop_evt.is_set():
+            q = self.reader.pose()
+            if q is not None and core.dist(q, target) < tol:
+                return
+            time.sleep(0.02)
+
     # ---------- 실행 ----------
     def run_path(self, path, moving, after):
-        """경로를 끝까지. 끝난 상태와 이유를 돌려줌. 어디서 멈춰도 힘은 유지."""
-        self.stop_evt.clear()
+        """경로를 끝까지. 끝난 상태와 이유를 돌려줌. 어디서 멈춰도 힘은 유지. (stop_evt 는 begin 에서 지움)"""
         self.set(moving)
         cur = self.reader.pose()
         if cur is None:
@@ -212,7 +264,8 @@ class ArmNode(Node):
             self.set('error', '팔 힘을 켜지 못함')
             return self.state, self.msg
         prev = cur
-        for i, step in enumerate(core.plan(cur, path, self.grip_cmd, self.speed), 1):
+        steps = core.plan(cur, path, self.grip_cmd, self.speed)
+        for i, step in enumerate(steps):
             if self.stop_evt.is_set():
                 self.set('stopped', f'{moving} 멈춤')
                 return self.state, self.msg
@@ -227,6 +280,8 @@ class ArmNode(Node):
                 ok, why = self.send_traj(step[1])
                 if ok:
                     self.grip_cmd = step[1][-1][0]['gripper']
+                    if i + 1 < len(steps) and steps[i + 1][0] == 'grip':
+                        self.settle(step[1][-1][0])           # 손잡이를 제대로 감싸게 다 선 뒤 쥠
             elif step[0] == 'grip':
                 q, sec = step[1], step[2]
                 ok, why = self.send_traj([(q, max(0.05, sec))], gripper_only=True)
@@ -241,10 +296,23 @@ class ArmNode(Node):
                 self.set('stopped', why or f'{moving} 멈춤')
                 return self.state, self.msg
         self.hold_q = path[-1][0] if path else self.hold_q
-        if after == 'idle' and self.release_at_home and core.at_home(self.reader.pose() or path[-1][0], core.load()):
+        q = self.reader.pose()                                # 잰 자세로만 판단 (모르면 힘 유지)
+        if after == 'idle' and self.release_at_home and q is not None and core.at_home(q, core.load()):
             self.torque_set(False)
         self.set(after)
         return self.state, self.msg
+
+    def run_guarded(self, path, moving, after):
+        """run_path 가 예외로 죽어도 '움직이는 중'으로 굳지 않게: 팔을 세우고 error."""
+        try:
+            return self.run_path(path, moving, after)
+        except Exception as e:
+            self.get_logger().error(f'팔 동작 중 오류: {e!r}')
+            self.stop_evt.set()
+            self.set('error', f'팔 동작 중 오류: {e!r}')
+            return self.state, self.msg
+        finally:
+            self.worker = None
 
     def begin(self, cmd, req=None):
         """명령 확인 (arm_server.handle 과 같은 규칙). (path, moving, after) 또는 (None, 거절 이유)."""
@@ -254,6 +322,9 @@ class ArmNode(Node):
         if self.busy():
             return None, '아직 움직이는 중'
         d = core.load()
+        cur = self.reader.pose()
+        if cur is None:
+            return None, '팔 상태가 안 옴'
         if cmd in ('support', 'done') and self.state in ('stopped', 'error') and self.kind == 'run':
             return None, '가져와줘 하다 멈춘 상태: "됐어"로 공구부터 정리 (임무 노드)'
         if cmd in ('support', 'done'):
@@ -268,7 +339,6 @@ class ArmNode(Node):
             if self.state not in ('supporting', 'stopped', 'error'):
                 return None, f'지금({self.state})은 됐어를 할 수 없음'
             return (full[self.support_end:], 'moving_done', 'idle'), ''
-        cur = self.reader.pose()
         if cmd == 'home':
             if self.state == 'supporting':
                 return (core.build(d[self.seq_name])[self.support_end:], 'moving_done', 'idle'), ''
@@ -323,7 +393,8 @@ class ArmNode(Node):
                 job, why = self.begin(cmd)
                 if job is not None:
                     self.kind = 'tray' if cmd in ('support', 'done') else 'run'
-                    self.worker = threading.Thread(target=self.run_path, args=job, daemon=True)
+                    self.stop_evt.clear()
+                    self.worker = threading.Thread(target=self.run_guarded, args=job, daemon=True)
                     self.set(job[1])
                     self.worker.start()
             if job is None and why != 'already':
@@ -348,6 +419,9 @@ class ArmNode(Node):
             job, why = self.begin('run', req)
             if job is not None:
                 self.kind = 'run'
+                self.stop_evt.clear()
+                if gh.is_cancel_requested:                    # 시작 전에 온 멈춤도 지키기
+                    self.stop_evt.set()
                 self.worker = threading.current_thread()
                 self.set(job[1])
         if job is None:
@@ -358,8 +432,7 @@ class ArmNode(Node):
         fb = self.ArmRun.Feedback()
         fb.state = job[1]
         gh.publish_feedback(fb)
-        state, msg = self.run_path(*job)
-        self.worker = None
+        state, msg = self.run_guarded(*job)
         result.ok, result.state, result.message = state == job[2], state, msg
         if gh.is_cancel_requested:
             gh.canceled()
@@ -370,10 +443,17 @@ class ArmNode(Node):
         return result
 
     def shutdown(self):
-        """끌 때: 움직이면 멈추고, home 이면 힘 OFF, 아니면 힘 유지 (드라이버 패치가 꺼져도 힘을 유지)."""
+        """끌 때 (arm_server.shutdown): 움직이면 멈추고 끝날 때까지 기다린 뒤, home 이고 공구를 안 쥐었을 때만 힘 OFF.
+        그 밖엔 힘 유지 (드라이버 패치로 꺼져도 유지)."""
         self.stop_evt.set()
+        t_end = time.time() + 2.0
+        while self.busy() and time.time() < t_end:
+            time.sleep(0.05)
+        if self.busy():
+            return
         q = self.reader.pose()
-        if q is not None and core.at_home(q, core.load()) and self.torque:
+        held = self.grip_cmd is not None and self.grip_cmd <= core.GRIP_FIRM + 0.5
+        if q is not None and not held and core.at_home(q, core.load()) and self.torque:
             self.torque_set(False, timeout=1.5)
 
 

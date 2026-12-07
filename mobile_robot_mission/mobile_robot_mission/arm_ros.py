@@ -74,16 +74,23 @@ class RosArm:
         return True, ''
 
     def wait(self, cancelled):
-        """끝날 때까지. 끝난 상태 ('holding' / 'idle' / 'stopped' / 'error' / 'offline'). 멈춤이면 목표 취소."""
-        if self.res is None:
+        """끝날 때까지. 끝난 상태 ('holding' / 'idle' / 'stopped' / 'error' / 'offline'). 멈춤이면 목표 취소.
+        팔 노드가 죽어 결과가 안 오면(/arm/state 가 5초 넘게 끊김) 'offline' 로 끝냄 → 임무는 실패로 정리."""
+        res, gh = self.res, self.gh
+        if res is None:
             return self.state()
-        sent_cancel = False
-        while not self.res.done():
+        sent_cancel, last_seen = False, time.time()
+        while not res.done():
             if cancelled() and not sent_cancel:
-                self.gh.cancel_goal_async()
+                gh.cancel_goal_async()
                 sent_cancel = True
+            if time.time() - getattr(self.node, 'arm_topic_t', time.time()) < 1.0:
+                last_seen = time.time()
+            elif time.time() - last_seen > 5.0:
+                self.gh = self.res = None
+                return 'offline'
             time.sleep(0.05)
-        r = self.res.result().result
+        r = res.result().result
         self.gh = self.res = None
         return r.state or self.state()
 
@@ -98,8 +105,9 @@ class RosArm:
         return {'ok': r.success, 'msg': r.message.split(' ', 1)[1] if ' ' in r.message else r.message}
 
     def stop(self):
-        if self.gh is not None:
-            self.gh.cancel_goal_async()
+        gh = self.gh                                      # 임무 스레드가 None 으로 바꿀 수 있어서 먼저 잡아 둠
+        if gh is not None:
+            gh.cancel_goal_async()
         return self.call('stop')
 
     def sense(self):

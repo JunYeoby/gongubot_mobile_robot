@@ -88,6 +88,6 @@ class JointReader:
         with self.lock:
             if time.time() - self.cur_t < STALE and self.cur:
                 out['cur'] = dict(self.cur)
-            if self.temp is not None:
+            if self.temp is not None and time.time() - self.cur_t < STALE:
                 out['grip_temp'] = self.temp
         return out

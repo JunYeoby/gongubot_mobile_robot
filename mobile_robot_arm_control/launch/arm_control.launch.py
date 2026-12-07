@@ -42,7 +42,7 @@ def generate_launch_description():
              arguments=['joint_state_broadcaster']),
         # 움직이는 컨트롤러는 motion:=true 일 때만. 자동으로 자세를 보내는 노드는 없음 (명령이 와야만 움직임)
         Node(package='controller_manager', executable='spawner', output='both',
-             arguments=['arm_controller'],
+             arguments=['arm_controller', 'gripper_controller'],
              condition=IfCondition(LaunchConfiguration('motion'))),
         Node(package='rviz2', executable='rviz2', output='both',
              arguments=['-d', PathJoinSubstitution([pkg, 'rviz', 'arm.rviz'])],   # 로보티즈 설정, 기준 좌표만 arm_mount

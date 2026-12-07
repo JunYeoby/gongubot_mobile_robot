@@ -90,5 +90,11 @@ def test_arm_node_never_uses_torque_dropping_services_and_launch_switch():
     lx = open(os.path.join(ROOT, 'mobile_robot_arm/launch/arm.launch.xml')).read()
     assert '<arg name="backend" default="lerobot"/>' in lx and 'exec="arm_node"' in lx
     y = open(os.path.join(ROOT, 'mobile_robot_arm_control/config/controllers.yaml')).read()
-    assert 'gripper_joint_1]' in y and 'gripper_joint_1: {trajectory: 0.0, goal: 0.0}' in y
-    assert not re.search(r'gripper_controller', y)
+    # 팔·그리퍼 컨트롤러 따로 (검토 B1): 팔을 멈춰도 그리퍼 목표(꽉)를 '잰 자세'로 바꾸지 않게
+    assert 'joints: [joint1, joint2, joint3, joint4, joint5]' in y and 'joints: [gripper_joint_1]' in y
+    assert 'gripper_joint_1: {trajectory: 0.0, goal: 0.0}' in y
+    assert len(re.findall(r'goal: 0\.0', y)) == 6                     # 도착 허용은 컨트롤러가 안 봄 (중단 → 잰 자세 붙잡기 방지)
+    assert "arguments=['arm_controller', 'gripper_controller']" in open(
+        os.path.join(ROOT, 'mobile_robot_arm_control/launch/arm_control.launch.py')).read()
+    # 멈춤은 팔 목표만 취소 (그리퍼는 계속 쥠), 기다림엔 시간 한계
+    assert 'gh.cancel_goal_async()                # 팔만 세움' in src and 't_limit' in src
