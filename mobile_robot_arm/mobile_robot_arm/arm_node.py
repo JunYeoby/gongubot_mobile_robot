@@ -120,6 +120,11 @@ class ArmNode(Node):
         """처음 (또는 다시) 팔 값이 들어옴 (arm_server.connect 와 같음): home 이면 힘 OFF → idle.
         아니면 그 자리에서 힘 유지. 그리퍼가 공구에 막혀 덜 닫혀 있으면 쥔 것으로 → 꽉 쥐고 holding, 빈손이면 stopped."""
         try:
+            if not self.busy():
+                self.stop_evt.clear()                       # 예전 멈춤이 남아 있으면 아래 '꽉 쥐기'가 바로 취소됨 (검증 1)
+            t_end = time.time() + 2.0                      # 힘 상태(dxl_state)를 알 때까지 잠깐 기다림
+            while self.torque is None and time.time() < t_end:
+                time.sleep(0.05)
             d = core.load()
             q = self.reader.pose()
             if q is None:
@@ -130,10 +135,12 @@ class ArmNode(Node):
                 self.set('idle', '팔 연결됨')
             else:
                 held = q['gripper'] < core.GRIP_OPEN - 4
-                if held and self.torque:
-                    ok, _ = self.send_traj([(dict(q, gripper=core.GRIP_FIRM), 0.05)], gripper_only=True)
-                    self.grip_cmd = core.GRIP_FIRM if ok else None
+                if held:
+                    # 쥔 것으로 본다 (보내기가 실패해도): 그래야 '제자리로'가 그리퍼를 여는 빈손 길이 아니라 pick 거꾸로(칸에 넣기)로 감
+                    self.grip_cmd = core.GRIP_FIRM
                     self.hold_q = dict(q, gripper=core.GRIP_FIRM)
+                    if self.torque:
+                        self.send_traj([(dict(q, gripper=core.GRIP_FIRM), 0.05)], gripper_only=True)
                 self.set('holding' if held else 'stopped', '켤 때 home 이 아님 → 힘 유지. "핑키야, 제자리로 가"')
             self.resume = None
         finally:
@@ -195,6 +202,8 @@ class ArmNode(Node):
         """seg = [(LeRobot 자세 dict, 도착 s)]. 팔(관절 5개)과 그리퍼를 같은 시각표로 두 컨트롤러에. (성공?, 이유).
         멈춤이면 팔 목표만 취소 → 팔은 그 자리에 서고 그리퍼는 계속 쥠. 시간 넘김·팔 값 끊김이면 실패 (멈춰 있음)."""
         pts = list(seg)
+        if hold_only and self.grip_cmd is not None and self.grip_cmd <= core.GRIP_FIRM + 0.5:
+            pts = [(dict(q, gripper=self.grip_cmd), t) for q, t in pts]   # 공구를 쥐고 있으면 그리퍼는 잰 위치 말고 계속 꽉 (검증 2)
         if not gripper_only and not hold_only and core.firm(pts[0][0]):
             cur = self.reader.pose()                        # 꽉 쥐는 구간: 출발 순간부터 그리퍼 = 꽉 (보간하면 힘이 빠짐)
             if cur is not None:
@@ -207,6 +216,7 @@ class ArmNode(Node):
             gh, res = gh_g, gh_g.get_result_async()
         else:
             gh = self._send(self.jtc, self._goal(core.NAMES[:5], pts))
+            self.arm_gh = gh
             if gh is None:
                 return False, 'arm_controller 가 목표를 받지 않음 (arm_control motion:=true)'
             res = gh.get_result_async()
@@ -309,6 +319,9 @@ class ArmNode(Node):
         except Exception as e:
             self.get_logger().error(f'팔 동작 중 오류: {e!r}')
             self.stop_evt.set()
+            gh = getattr(self, 'arm_gh', None)
+            if gh is not None:
+                gh.cancel_goal_async()                    # 팔을 그 자리에 세움 (그리퍼는 그대로 쥠)
             self.set('error', f'팔 동작 중 오류: {e!r}')
             return self.state, self.msg
         finally:

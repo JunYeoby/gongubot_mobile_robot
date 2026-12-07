@@ -87,6 +87,7 @@ class RosArm:
             if time.time() - getattr(self.node, 'arm_topic_t', time.time()) < 1.0:
                 last_seen = time.time()
             elif time.time() - last_seen > 5.0:
+                gh.cancel_goal_async()
                 self.gh = self.res = None
                 return 'offline'
             time.sleep(0.05)
