@@ -18,6 +18,7 @@ OMX 팔로워로 받침 트레이를 거치대에서 떼어 작업자에게 내�
 |---|---|---|
 | `scripts/tray_teach.py` | `~/venv/il` | 웨이포인트 저장·수정·재생 도구. 저장 파일 `~/tray_seq.json` |
 | `scripts/arm_server.py` | `~/venv/il` | 팔 동작 서버. 경로 하나를 `--support-end` 번호에서 둘로 나눔 |
+| `scripts/motor_info.py` | `~/venv/il` | 모터 설정 **읽기만** (Homing_Offset·위치 한계·동작 모드·지금 위치·이음매까지 각도). robot 꺼진 상태에서. 결과 `~/robot_logs/motor_info-*.json` |
 | `mobile_robot_arm/arm_bridge.py` | ROS (`~/venvs/mobile_robot`) | `/arm/support`·`/arm/done`·`/arm/stop` 서비스, `/arm/state`, 거절 이유 `/robot/say`. `listen_voice:=true`면 `/voice/command`를 직접 들음(기본 끔, command_node와 같이 켜면 두 번 들어감) |
 | `mobile_robot_arm/arm_client.py` | 둘 다 | 소켓 클라이언트, 음성 문장 → 명령 규칙 |
 

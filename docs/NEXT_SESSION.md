@@ -78,7 +78,7 @@ python3 -m pytest -q tests        # 134개 (GitHub 에 올리면 CI 가 테스�
 3-1. **팔 경계(±100 뒤집힘)를 캘리브레이션으로 근본 해결** — 미착수 (2026-12-04 사용자 질문에서 나옴, ros2_control 전에 하면 좋음)
    - 지금: D10 의 임시 방어(저장 자세 97.0 정리, 한 바퀴 이동 거부, 관절 ±98.5)만 있음. D11 은 "기준값 옮기기는 안 됨"으로 버렸는데 **근거 재확인 필요**.
    - 찾은 것: 다이나믹셀 `현재 위치 = 실제 위치 + Homing Offset`(모터 레지스터에 쓰면 보고 값 자체가 옮겨짐) → D11 의 '화면 값만 바뀜'은 파일만 고친 경우일 수 있음. 단 위치 제어 모드는 유효 범위 밖 오프셋을 무시. LeRobot 표준 캘리브레이션 = 가운데 자세 → homing offset, 끝까지 돌리기 → range_min/max (우리 파일: 오프셋 0, 범위 0~4095 = 경계 버그의 전형). 모터 Min/Max Position Limit 로 한 층 더 막기 가능.
-   - 순서: ① **읽기만**: 팔 home 에서 모터 Homing_Offset·Min/Max Position Limit·Operating Mode 읽어 기록 ② 교차 검증(파일만 vs 모터까지, 저장 경로 `tray_seq.json`·`give_grid.json` 숫자 옮기는 법) ③ 바꾸기 ④ 임시 방어는 **그대로 유지**(여러 층).
+   - 순서: ① **읽기만**: 팔 home 에서 모터 Homing_Offset·Min/Max Position Limit·Operating Mode 읽어 기록 (`mobile_robot_arm/scripts/motor_info.py`, 2026-12-07. LeRobot connect 는 연결마다 힘을 빼고 모드를 다시 써서 안 씀. OMX 는 확장 위치 모드 → 위치 한계 레지스터는 안 쓰임, 전원 켤 때 한 바퀴 안으로 다시 잡히는 '이음매'가 ±100 경계) ② 교차 검증(파일만 vs 모터까지, 저장 경로 `tray_seq.json`·`give_grid.json` 숫자 옮기는 법) ③ 바꾸기 ④ 임시 방어는 **그대로 유지**(여러 층).
    - 위험: EEPROM 변경 → 기존 경로 숫자가 전부 어긋날 수 있음. 바꾸기 전 백업, 처음 움직일 땐 저속·home 근처에서.
 3-2. **팀원용 문서** — 완료 2026-12-07: `docs/TEAM_GUIDE.md`(모듈 틀·안전 규칙·팀 합의 제안), `docs/INTERFACES.md`(토픽·서비스 전체 + 안정 등급, `tests/test_interfaces_doc.py` 가 코드와 대조). 팀 합의 대기: 네임스페이스(우리 코드의 절대 이름 → 상대 이름 작업 필요), `/robot/status`, 공용 메시지 패키지.
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
