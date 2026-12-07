@@ -27,7 +27,7 @@
 | 멈춰 / 제자리로 가 | 됨 (팔+바퀴 정지 / 복구. 시연엔 안 쓰지만 안전장치로 유지) |
 | 팔 | **ros2_control 기본** (D23~D26). 예전 LeRobot 은 `robot arm_backend:=lerobot` |
 | 보정 도구 | give_sweep·pull_probe·reach_measure 는 팔 연결 자동(ros2_control/예전). give_setup 만 예전 전용 |
-| 스패너 경로 | 아직 안 찍음 (아래 3-A) |
+| 공구 → 칸 | 적재표(`slots`: 1번 드라이버, 2번 스패너) → `pick_slot<N>` (D28). 2번 칸 경로 찍는 중 |
 | ○○로 가 (지도·Nav2) | 없음 (아래 3-C) |
 
 ## 2. 실행
@@ -50,7 +50,7 @@ python3 -m pytest -q tests        # 157개 (GitHub 에 올리면 CI 가 테스�
 ## 3. 다음 순서 (2026-12-07 갱신)
 끝난 것: twist_mux(D17), 저장소 정리, 카메라 두 대(D20·21), 가져와 간소화(D22), 경계 조사(D11), 팀원 문서, **ros2_control 전환(D23~D25)**, **정면 건네기(D26)**, 정리(보정 도구 연결·로그·문서).
 
-- **3-A. 스패너 경로** (사용자 손 작업, 작음): robot 끈 상태에서 `[노트북, il venv] python mobile_robot_arm/scripts/tray_teach.py teach pick_wrench` → 드라이버와 같은 방식으로 찍기 → 음성 "스패너 가져와" 확인.
+- **3-A. 2번 칸 경로** (사용자 손 작업): robot 끈 상태에서 `[노트북, il venv] python mobile_robot_arm/scripts/tray_teach.py teach pick_slot2` (home 에서 시작, 잡는 점 `c`, 들어 올린 자세로 끝) → 음성 "스패너 가져와" 확인. 1번 칸은 지금 `pick_driver` 그대로 씀.
 - **3-B. 모방학습** (`docs/IL_PLAN.md`): 집기 구간만, 그리퍼 두 값. 녹화·학습은 LeRobot(리더 팔, robot 끈 상태), 실행은 정책 → ros2_control 노드(로보티즈 Physical AI Tools 방식). 시작 전 교차 검증.
 - **3-C. 지도 + Nav2**: 빅핑키로 지도 그리기 → Nav2 → "○○로 가". 바퀴는 twist_mux 의 nav 입력(우선순위 10)으로.
 - 보류: 그리퍼 버티기 전류 350 mA (IL_PLAN 7절), msg·action 타입화(JSON 글자 토픽), `/robot/status`·이름공간 팀 합의.

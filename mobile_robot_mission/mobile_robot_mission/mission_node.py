@@ -54,7 +54,7 @@ from mobile_robot_common import geometry as geo
 
 from mobile_robot_common import handover
 from mobile_robot_common.diag import diag_logger
-from .fetch_mission import FetchMission, recover
+from .fetch_mission import FetchMission, pick_path, recover
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 
@@ -96,6 +96,7 @@ class MissionNode(Node):
         super().__init__('mission_node')
         p = self.declare_parameter
         self.take_timeout = p('take_timeout', 30.0).value
+        self.slots = list(p('slots', ['driver', 'wrench']).value)   # 적재표: N번 칸의 공구 (D28)
         self.port = int(p('arm_port', 5577).value)
         # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
         self.arm_backend = p('arm_backend', 'ros2_control').value
@@ -155,7 +156,7 @@ class MissionNode(Node):
         self.worker = None
         self.cancel = threading.Event()
         self.confirm = threading.Event()
-        self.last_tool, self.last_gave, self.last_yaw = None, False, 0.0
+        self.last_tool, self.last_gave, self.last_yaw, self.last_pick = None, False, 0.0, None
         self.yaw = None
         if self.arm_backend == 'ros2_control':
             from .arm_ros import RosArm
@@ -577,8 +578,8 @@ class MissionNode(Node):
             if self.cur == 'WAIT_TAKE':
                 self.confirm.set()
             elif self.cur == 'STOPPED' and not self.busy():
-                tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
-                self.start(lambda: recover(self, tool, gave, yaw))
+                tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
+                self.start(lambda: recover(self, tool, gave, yaw, pick))
             return
 
         if cmd == 'fetch':
@@ -589,9 +590,10 @@ class MissionNode(Node):
                 self.say('지금 공구를 가져가는 중이에요.')
                 return
             tool = req.get('tool', '')
+            slot, pick = pick_path(tool, self.slots, self.has_path)
             m = FetchMission(self, tool, take_timeout=self.take_timeout,
-                             grasp_min=self.grasp_min, hand=self.hand_cfg)
-            self.last_tool = tool
+                             grasp_min=self.grasp_min, hand=self.hand_cfg, pick=pick, slot=slot)
+            self.last_tool, self.last_pick = tool, pick
 
             def run():
                 result = m.run()
@@ -617,14 +619,14 @@ class MissionNode(Node):
                 while self.busy():
                     time.sleep(0.1)
                 if self.cur == 'STOPPED':
-                    tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
-                    self.start(lambda: recover(self, tool, gave, yaw))
+                    tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
+                    self.start(lambda: recover(self, tool, gave, yaw, pick))
             threading.Thread(target=after, daemon=True).start()
             return
         if self.cur == 'STOPPED':
             self.say('공구를 제자리에 넣고 돌아갈게요.')
-            tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
-            self.start(lambda: recover(self, tool, gave, yaw))
+            tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
+            self.start(lambda: recover(self, tool, gave, yaw, pick))
             return
         def home():
             r = self.ros_arm.call('home') if self.ros_arm else send('home', port=self.port)
