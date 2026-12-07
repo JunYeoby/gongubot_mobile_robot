@@ -348,9 +348,13 @@ def teach(a, d):
     """teach A B C : 한 번 켜서 경로 여러 개를 이어 찍는다. n = 이 경로 끝, 다음 경로로 (팔 힘 유지)."""
     from lerobot.teleoperators.omx_leader import OmxLeader, OmxLeaderConfig
     names = list(a.args)
-    r = follower(a)
+    # 리더 먼저: 리더가 안 꽂혀 있으면 팔로워에 손대기 전에 끝냄 (12-07: 팔로워만 힘이 들어간 채 멈춤)
     t = OmxLeader(OmxLeaderConfig(port=a.leader_port, id=a.leader_id))
-    t.connect()
+    try:
+        t.connect()
+    except Exception as e:
+        sys.exit(f'리더 팔 연결 안 됨 ({a.leader_port}): USB·전원 확인. 팔로워는 건드리지 않았습니다.\n  {e}')
+    r = follower(a)
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
     held = False                                       # 앞 경로가 꽉 쥔 채 끝났으면 다음 경로도 쥔 채 시작
@@ -412,9 +416,13 @@ def teach(a, d):
 def capture(a, msg):
     """리더로 원격조작하다가 Enter(보통)/s(천천히) 를 누른 순간의 자세 하나를 돌려준다. q 면 None."""
     from lerobot.teleoperators.omx_leader import OmxLeader, OmxLeaderConfig
-    r = follower(a)
+    # 리더 먼저: 리더가 안 꽂혀 있으면 팔로워에 손대기 전에 끝냄 (12-07: 팔로워만 힘이 들어간 채 멈춤)
     t = OmxLeader(OmxLeaderConfig(port=a.leader_port, id=a.leader_id))
-    t.connect()
+    try:
+        t.connect()
+    except Exception as e:
+        sys.exit(f'리더 팔 연결 안 됨 ({a.leader_port}): USB·전원 확인. 팔로워는 건드리지 않았습니다.\n  {e}')
+    r = follower(a)
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
     print(msg + '  Enter=저장  s=저장(천천히)  c=꽉 쥐기  o=열기  q=취소')
