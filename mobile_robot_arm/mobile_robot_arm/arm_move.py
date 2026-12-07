@@ -92,7 +92,7 @@ def main():
     while not all(n in js for n in NAMES) and time.time() < t_end:
         rclpy.spin_once(node, timeout_sec=0.1)
     if not all(n in js for n in NAMES):
-        sys.exit('/joint_states 가 안 옴 (arm_control.launch.py torque:=true motion:=true)')
+        sys.exit('/omx/joint_states 가 안 옴 (arm_control.launch.py torque:=true motion:=true)')
     start = [js[n] for n in NAMES]
 
     if a.cmd == 'nudge':

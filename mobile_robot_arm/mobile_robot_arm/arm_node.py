@@ -1,11 +1,12 @@
 """팔 노드 (ros2_control 버전): 예전 arm_server(LeRobot, 소켓) + arm_bridge 를 ROS 안에서 한 노드로.
 
 밑에서는 ros2_control 표준만 씀 (docs/ENGINEERING_LOG.md D23·D24):
-  보냄  /arm_controller/follow_joint_trajectory (관절 5개), /gripper_controller/follow_joint_trajectory (그리퍼)
+  (팔 ros2_control 은 이름공간 /omx: mobile_robot_arm/topics.py)
+  보냄  /omx/arm_controller/follow_joint_trajectory (관절 5개), /omx/gripper_controller/follow_joint_trajectory (그리퍼)
         → 둘을 같은 시각표로 같이 보냄. 따로 두는 이유: 컨트롤러가 멈춤·취소 때 '잰 자세'를 붙잡는데 그리퍼가 같이 있으면
           공구에 막힌 위치를 붙잡아 쥐는 힘이 0 → 팔을 멈춰도 그리퍼는 계속 꽉 (D24 검토)
-        /dynamixel_hardware_interface/set_dxl_torque (힘 켜기·끄기: 켤 땐 목표 = 지금 자세 먼저, 끌 땐 home 에서만)
-  읽음  /joint_states, /dynamic_joint_states (arm_sense.JointReader), /dynamixel_hardware_interface/dxl_state (힘 상태)
+        /omx/dynamixel_hardware_interface/set_dxl_torque (힘 켜기·끄기: 켤 땐 목표 = 지금 자세 먼저, 끌 땐 home 에서만)
+  읽음  /omx/joint_states, /omx/dynamic_joint_states (arm_sense.JointReader), /omx/dynamixel_hardware_interface/dxl_state (힘 상태)
 위로는 예전과 같은 이름을 그대로 냄 (다른 모듈이 안 깨지게, INTERFACES.md 2-6):
   /arm/state (String, 10Hz)  idle / moving_support / supporting / moving_done / moving_run / holding / stopped / error / offline
   /arm/support, /arm/done, /arm/stop, /arm/home (Trigger)
@@ -47,16 +48,14 @@ class ArmNode(Node):
 
         cb = ReentrantCallbackGroup()
         self.reader = JointReader(self)
-        self.torque = None                                # 모든 모터 힘 ON 인가 (dxl_state), 모르면 None
+        self.torque_any = None                            # 하나라도 힘 ON 인가 (끄기 확인용)
         from dynamixel_interfaces.msg import DynamixelState
-        for t in (topics.DXL_STATE, '/dynamixel_hardware_interface/dxl_state'):   # 드라이버 노드가 이름공간을 안 따를 때 대비
-            self.create_subscription(DynamixelState, t, self.on_dxl, 10)
+        self.create_subscription(DynamixelState, topics.DXL_STATE, self.on_dxl, 10)
         from control_msgs.action import FollowJointTrajectory
         self.FJT = FollowJointTrajectory
         self.jtc = ActionClient(self, FollowJointTrajectory, ctrl, callback_group=cb)
         self.jtc_g = ActionClient(self, FollowJointTrajectory, gctrl, callback_group=cb)
-        self.cli_torque_all = [self.create_client(SetBool, t, callback_group=cb)
-                               for t in (topics.TORQUE_SRV, '/dynamixel_hardware_interface/set_dxl_torque')]
+        self.cli_torque = self.create_client(SetBool, topics.TORQUE_SRV, callback_group=cb)
 
         self.pub_state = self.create_publisher(String, '/arm/state', 10)
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
@@ -92,7 +91,9 @@ class ArmNode(Node):
         self.pub_event.publish(String(data=json.dumps({'icon': icon, 'text': text, 'src': 'arm'}, ensure_ascii=False)))
 
     def on_dxl(self, m):
-        self.torque = bool(m.torque_state) and all(m.torque_state)
+        # 패치한 드라이버가 내는 값 = 드라이버가 마지막으로 쓴 힘 상태 (모터가 과부하로 스스로 끈 건 hw_state 오류로 보임)
+        self.torque = bool(m.torque_state) and all(m.torque_state)          # 전부 켜짐
+        self.torque_any = bool(m.torque_state) and any(m.torque_state)      # 하나라도 켜짐 (끄기 확인은 이걸로)
 
     def busy(self):
         return self.worker is not None and self.worker.is_alive()
@@ -133,7 +134,7 @@ class ArmNode(Node):
             if q is None:
                 return
             if self.resume in (None, 'idle') and core.at_home(q, d):
-                if self.release_at_home and self.torque:
+                if self.release_at_home and self.torque_any and not self.holding_tool(q):   # 쥔 공구는 떨어뜨리지 않음
                     self.torque_set(False)
                 self.set('idle', '팔 연결됨')
             else:
@@ -150,21 +151,36 @@ class ArmNode(Node):
             self.connecting = False
 
     # ---------- 힘 ----------
+    def holding_tool(self, q):
+        """공구를 쥐었나: 그리퍼가 덜 열렸거나 마지막 명령이 '꽉'. home 이어도 쥐었으면 힘을 빼지 않음 (공구가 떨어짐)."""
+        closed = q is not None and q.get('gripper', core.GRIP_OPEN) < core.GRIP_OPEN - 4
+        return closed or (self.grip_cmd is not None and self.grip_cmd <= core.GRIP_FIRM + 0.5)
+
     def torque_set(self, on, timeout=3.0):
-        cli = next((c for c in self.cli_torque_all if c.wait_for_service(timeout_sec=0.5)), None)
-        if cli is None:
+        if not self.cli_torque.wait_for_service(timeout_sec=1.0):
             self.get_logger().error('set_dxl_torque 서비스 없음')
             return False
-        fut = cli.call_async(SetBool.Request(data=on))
+
+        def done():
+            return self.torque is True if on else self.torque_any is False
+
+        def ask(v):
+            fut = self.cli_torque.call_async(SetBool.Request(data=v))
+            t = time.time() + 1.0
+            while not fut.done() and time.time() < t:
+                time.sleep(0.02)
+            return fut.result() if fut.done() else None
+
         t_end = time.time() + timeout
-        while not fut.done() and time.time() < t_end:
+        r = ask(on)
+        if not on and r is not None and r.message.startswith('Already') and self.torque_any:
+            # 드라이버는 '하나라도 꺼짐'이면 '이미 꺼짐'으로 답하고 아무것도 안 함 → 켰다가 다시 끔 (home 에서만 불림)
+            ask(True)
+            time.sleep(0.2)
+            ask(False)
+        while time.time() < t_end and not done():                  # 'Already…' 답은 안 믿고 dxl_state 로 확인
             time.sleep(0.02)
-        r = fut.result() if fut.done() else None
-        if r is not None and r.success and r.message.startswith('Already'):   # 드라이버가 이미 그 상태라고 답함
-            self.torque = on
-        while time.time() < t_end and self.torque is not on:       # dxl_state(패치로 실제 값)로 바뀌었나
-            time.sleep(0.02)
-        ok = self.torque is on
+        ok = done()
         self.get_logger().info(f'팔 힘 {"ON" if on else "OFF"}: {"확인" if ok else "확인 못 함"}')
         return ok
 
@@ -367,7 +383,7 @@ class ArmNode(Node):
             path, err = core.home_path(d, cur, self.grip_cmd, self.seq_name, self.support_end)
             if err == 'already':
                 if self.state != 'idle':
-                    if self.release_at_home:
+                    if self.release_at_home and not self.holding_tool(cur):
                         self.torque_set(False)
                     self.set('idle')
                 return None, 'already'
@@ -472,8 +488,7 @@ class ArmNode(Node):
         if self.busy():
             return
         q = self.reader.pose()
-        held = self.grip_cmd is not None and self.grip_cmd <= core.GRIP_FIRM + 0.5
-        if q is not None and not held and core.at_home(q, core.load()) and self.torque:
+        if q is not None and not self.holding_tool(q) and core.at_home(q, core.load()) and self.torque_any:
             self.torque_set(False, timeout=1.5)
 
 

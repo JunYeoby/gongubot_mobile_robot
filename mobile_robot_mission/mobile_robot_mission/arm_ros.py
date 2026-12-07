@@ -2,7 +2,7 @@
 
   run/wait   → /arm/run (ArmRun 액션, arm_node)
   status     → /arm/state (arm_node 가 10Hz)
-  sense/pose → /joint_states, /dynamic_joint_states (arm_sense.JointReader, 표준 토픽)
+  sense/pose → /omx/joint_states, /omx/dynamic_joint_states (arm_sense.JointReader, 표준 토픽)
   stop, home → /arm/stop, /arm/home (Trigger)
 mission_node 는 rclpy.spin 하는 스레드가 따로 있고, 이 함수들은 임무 스레드에서 불림 → 미래(future)는 끝날 때까지 기다림.
 """

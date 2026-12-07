@@ -98,3 +98,13 @@ def test_arm_node_never_uses_torque_dropping_services_and_launch_switch():
         os.path.join(ROOT, 'mobile_robot_arm_control/launch/arm_control.launch.py')).read()
     # 멈춤은 팔 목표만 취소 (그리퍼는 계속 쥠), 기다림엔 시간 한계
     assert 'gh.cancel_goal_async()                # 팔만 세움' in src and 't_limit' in src
+
+
+def test_arm_node_torque_rules_after_field_run():
+    """12-07 실기 + 독립 검토: 힘 끄기는 '하나라도 켜짐'이 사라질 때까지 확인, 'Already…' 답은 안 믿음,
+    home 이어도 공구를 쥐었으면 힘을 안 뺌, 이름공간 없는 예비 이름은 안 씀 (다른 드라이버와 섞임)."""
+    s = open(os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_arm', 'mobile_robot_arm', 'arm_node.py')).read()
+    assert 'self.torque_any = bool(m.torque_state) and any(m.torque_state)' in s
+    assert 'self.torque_any is False' in s
+    assert s.count('not self.holding_tool(') >= 3
+    assert "'/dynamixel_hardware_interface/" not in s

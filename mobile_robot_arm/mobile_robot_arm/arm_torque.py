@@ -31,7 +31,7 @@ def home_rad(seq):
 
 
 def home_errors(js, home):
-    """{로보티즈 관절: 지금 − home [rad]}. 관절이 /joint_states 에 없으면 None."""
+    """{로보티즈 관절: 지금 − home [rad]}. 관절이 /omx/joint_states 에 없으면 None."""
     return {j: (js[j] - h) if j in js else None for j, h in home.items()}
 
 
@@ -62,7 +62,7 @@ def main():
     while not got and time.time() < t_end:
         rclpy.spin_once(node, timeout_sec=0.1)
     if not got:
-        sys.exit('/joint_states 가 안 옴 (arm_control.launch.py 가 켜져 있나)')
+        sys.exit('/omx/joint_states 가 안 옴 (arm_control.launch.py 가 켜져 있나)')
     errs = home_errors(got, home)
     for j, e in errs.items():
         print(f'  {j}: home 과 {"?" if e is None else f"{math.degrees(e):+.1f}°"}')
@@ -72,9 +72,8 @@ def main():
         return
     if not ok:
         sys.exit('거절: home 이 아니라 힘을 빼면 팔이 떨어짐. 먼저 home 으로 보낼 것.')
-    cli = next((c for c in (node.create_client(SetBool, t) for t in (SRV, '/dynamixel_hardware_interface/set_dxl_torque'))
-                if c.wait_for_service(timeout_sec=1.0)), None)
-    if cli is None:
+    cli = node.create_client(SetBool, SRV)
+    if not cli.wait_for_service(timeout_sec=2.0):
         sys.exit(f'{SRV} 없음')
     fut = cli.call_async(SetBool.Request(data=False))
     rclpy.spin_until_future_complete(node, fut, timeout_sec=3.0)
