@@ -245,7 +245,11 @@ def safe_end(r, d=None, grip=None):
 
 def now(r):
     # 모터만 읽음 (카메라가 붙은 팔로워에서 get_observation 은 카메라가 늦으면 예외 → 내려놓기·힘 처리가 멈춤, D29 검토)
-    o = r.bus.sync_read('Present_Position')
+    bus = getattr(r, 'bus', None)
+    if bus is None:                                    # 테스트용 가짜 팔
+        o = r.get_observation()
+        return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
+    o = bus.sync_read('Present_Position')
     return {m: round(float(o[m]), 2) for m in MOTORS}
 
 
