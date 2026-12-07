@@ -32,8 +32,9 @@ def test_our_ros2_control_never_writes_motor_eeprom():
     """로보티즈 설정은 켤 때 동작 모드·한계·이동 방식을 모터에 씀 → LeRobot 이 다음에 팔 전체를 공장값으로 되돌림."""
     x = read('urdf', 'mobile_robot_arm.ros2_control.xacro')
     body = re.sub(r'<!--.*?-->', '', x, flags=re.S)
-    for item in ('Operating Mode', 'Drive Mode', 'Limit', 'Profile', 'Homing', 'Shutdown', 'Gain'):
-        assert item not in body, item
+    for item in ('Operating Mode', 'Drive Mode', 'Limit', 'Homing', 'Shutdown', 'Return Delay', 'Profile Acceleration'):
+        assert item not in body, item           # EEPROM 항목
+    assert body.count('Profile Velocity') == 1          # RAM 속도 상한만 (매크로 한 곳)
     assert '<param name="disable_torque_at_init">false</param>' in body     # 힘이 들어간 팔을 켤 때 빼지 않음
     assert "${1 if str(torque).lower() == 'true' else 0}" in body                         # 기본은 힘 없음
 
@@ -66,3 +67,19 @@ def test_driver_patch_keeps_torque_and_refuses_torque_dropping_services():
     assert 'torque_off_on_stop' in p and 'keeping torque ON' in p
     assert '[set_dxl_data] refused' in p and '[reboot_dxl] refused' in p
     assert '<param name="torque_off_on_stop">false</param>' in read('urdf', 'mobile_robot_arm.ros2_control.xacro')
+
+
+def test_arm_move_plan_matches_tray_teach_timing_and_refuses_far_start():
+    from mobile_robot_arm import arm_move as am
+    seq = {'p': [{'q': {'shoulder_pan': 0, 'shoulder_lift': 0, 'elbow_flex': 0, 'wrist_flex': 0, 'wrist_roll': 0}},
+                 {'q': {'shoulder_pan': 40, 'shoulder_lift': 0, 'elbow_flex': 0, 'wrist_flex': 0, 'wrist_roll': 0}},
+                 {'q': {'shoulder_pan': 41, 'shoulder_lift': 0, 'elbow_flex': 0, 'wrist_flex': 0, 'wrist_roll': 0},
+                  'slow': True}]}
+    pts = am.path_points(seq, 'p')
+    plan = am.timeline([0.0] * 5, pts)
+    assert [t for _, t in plan] == [0.6, 2.6, 3.2]              # 0.6 최소, 40 단위 / 20 = 2 s, 1 단위 천천히 → 0.6 최소
+    assert am.check([0.0] * 5, plan) == ''
+    assert '멂' in am.check([0.5, 0, 0, 0, 0], plan)             # 지금 자세가 첫 점에서 0.5 rad(≈29°) 떨어짐
+    assert '경계' in am.check([3.1, 0, 0, 0, 0], am.timeline([3.1] + [0.0] * 4, [([3.12, 0, 0, 0, 0], False)]))
+    assert am.timeline([0.0] * 5, pts, speed=5.0)[-1][1] == plan[-1][1]     # 1.0 넘게 빠르게는 안 됨
+    assert [p[0] for p in am.path_points(seq, 'p', reverse=True)][0] == pts[-1][0]

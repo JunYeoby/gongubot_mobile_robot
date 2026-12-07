@@ -48,4 +48,7 @@ colcon build --packages-up-to mobile_robot_arm_control && source install/setup.b
 | 2 home 에서 힘만 | `torque:=true` | ON (home) |
 | 3 천천히 움직이기 | `torque:=true motion:=true` | ON |
 
+3단계 움직이기 (다른 터미널): `ros2 run mobile_robot_arm arm_move nudge joint1 0.15` → `arm_move path pick_driver` (공구는 빼 두고).
+속도·모양은 지금 팔 서버와 같음(점마다 멈췄다 출발, 20 단위/s, 천천히 5), 모터 자체 속도 상한 30 rpm(RAM, `Profile Velocity`), 시작점이 18° 넘게 멀면 거부, Ctrl+C = 그 자리에 멈춤.
+
 관절 이름: `joint1`=shoulder_pan … `joint5`=wrist_roll, `gripper_joint_1`=gripper. 단위 변환: `mobile_robot_arm/joint_units.py` (LeRobot ±100 = ±π rad).
