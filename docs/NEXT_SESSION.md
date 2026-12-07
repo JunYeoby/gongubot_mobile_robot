@@ -52,7 +52,7 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
 
 1. **바퀴 중재 → twist_mux** (작음) — **코드 완료, 브랜치 `feat/twist-mux`, 실기 확인 대기** (아래 실기 순서)
    - 실기 순서(바퀴를 띄우거나 앞이 빈 곳에서): ① `sudo apt install ros-jazzy-twist-mux` ② 빌드 후 robot ③ 콘솔에 `/cmd_vel 보내는 노드` 경고 없는지 ④ "이리 와"로 바퀴 움직임 ⑤ 움직이는 중 "멈춰" → 바로 섬 ⑥ "가져와줘" 몸 돌리기·거리 맞추기 ⑦ (선택) 빈 터미널에서 `pkill -f wheel_guard` → 0.5초 안에 바퀴 막힘
-   - 지금: `mobile_robot_safety/cmd_vel_mux.py` + `mux_core.py` (twist_mux 규칙을 본떠 직접 만듦). 입력: teleop 100 / mission 80 / follow 50 / nav 10. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만).
+   - (12-02 바뀜) 표준 twist_mux + wheel_guard. 입력: teleop 100 / mission 80 / follow 50 / nav 10 / brake 255. 잠금: 멈춤(전부), 팔 움직임(전부), 팔 작업 중(follow·nav만). 결정 기록 17.
    - twist_mux 로: 잠금은 std_msgs/Bool 토픽 + 우선순위(멈춤 255, 팔 움직임 255, 팔 작업 60). /arm/state → Bool 잠금 바꾸는 작은 노드 필요. 막힘 알림(누가 누구 때문에)은 유지할 방법 찾기.
    - **알려진 약점(꼭 고칠 것)**: 지금 mux 는 팔 상태가 2초 끊기면 잠금을 풂(위험 쪽). twist_mux 잠금은 timeout 이 있으면 보내는 쪽이 죽을 때 잠금이 걸림(안전 쪽).
    - 교차 검증 후 진행, 실기 확인.
@@ -80,6 +80,7 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
    - 찾은 것: 다이나믹셀 `현재 위치 = 실제 위치 + Homing Offset`(모터 레지스터에 쓰면 보고 값 자체가 옮겨짐) → D11 의 '화면 값만 바뀜'은 파일만 고친 경우일 수 있음. 단 위치 제어 모드는 유효 범위 밖 오프셋을 무시. LeRobot 표준 캘리브레이션 = 가운데 자세 → homing offset, 끝까지 돌리기 → range_min/max (우리 파일: 오프셋 0, 범위 0~4095 = 경계 버그의 전형). 모터 Min/Max Position Limit 로 한 층 더 막기 가능.
    - 순서: ① **읽기만**: 팔 home 에서 모터 Homing_Offset·Min/Max Position Limit·Operating Mode 읽어 기록 ② 교차 검증(파일만 vs 모터까지, 저장 경로 `tray_seq.json`·`give_grid.json` 숫자 옮기는 법) ③ 바꾸기 ④ 임시 방어는 **그대로 유지**(여러 층).
    - 위험: EEPROM 변경 → 기존 경로 숫자가 전부 어긋날 수 있음. 바꾸기 전 백업, 처음 움직일 땐 저속·home 근처에서.
+3-2. **팀원용 문서** — 완료 2026-12-07: `docs/TEAM_GUIDE.md`(모듈 틀·안전 규칙·팀 합의 제안), `docs/INTERFACES.md`(토픽·서비스 전체 + 안정 등급, `tests/test_interfaces_doc.py` 가 코드와 대조). 팀 합의 대기: 네임스페이스(우리 코드의 절대 이름 → 상대 이름 작업 필요), `/robot/status`, 공용 메시지 패키지.
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
