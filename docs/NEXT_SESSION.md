@@ -81,7 +81,7 @@ python3 -m pytest -q tests        # 134개 (GitHub 에 올리면 CI 가 테스�
    - 순서: ① **읽기만**: 팔 home 에서 모터 Homing_Offset·Min/Max Position Limit·Operating Mode 읽어 기록 (`mobile_robot_arm/scripts/motor_info.py`, 2026-12-07. LeRobot connect 는 연결마다 힘을 빼고 모드를 다시 써서 안 씀. OMX 는 확장 위치 모드 → 위치 한계 레지스터는 안 쓰임, 전원 켤 때 한 바퀴 안으로 다시 잡히는 '이음매'가 ±100 경계) ② 교차 검증(파일만 vs 모터까지, 저장 경로 `tray_seq.json`·`give_grid.json` 숫자 옮기는 법) ③ 바꾸기 ④ 임시 방어는 **그대로 유지**(여러 층).
    - 위험: EEPROM 변경 → 기존 경로 숫자가 전부 어긋날 수 있음. 바꾸기 전 백업, 처음 움직일 땐 저속·home 근처에서.
 3-2. **팀원용 문서** — 완료 2026-12-07: `docs/TEAM_GUIDE.md`(모듈 틀·안전 규칙·팀 합의 제안), `docs/INTERFACES.md`(토픽·서비스 전체 + 안정 등급, `tests/test_interfaces_doc.py` 가 코드와 대조). 팀 합의 대기: 네임스페이스(우리 코드의 절대 이름 → 상대 이름 작업 필요), `/robot/status`, 공용 메시지 패키지.
-3-3. **ros2_control 전환** — 진행 중 (D23, `feat/ros2-control`, `mobile_robot_arm_control/README.md` 단계표). 0~3단계 실기 통과(읽기·힘·Ctrl+C 힘 유지·움직이기), 4단계(arm_node·/arm/run 액션) 구현 → `robot arm_backend:=ros2_control` 실기 대기 (D24).
+3-3. **ros2_control 전환** — **완료 12-07, main 기본값** (D25 실기 통과, D26 정면 건네기). 이전 기록: (D23, `feat/ros2-control`, `mobile_robot_arm_control/README.md` 단계표). 0~3단계 실기 통과(읽기·힘·Ctrl+C 힘 유지·움직이기), 4단계(arm_node·/arm/run 액션) 구현 → `robot arm_backend:=ros2_control` 실기 대기 (D24).
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
