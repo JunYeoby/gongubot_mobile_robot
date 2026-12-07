@@ -130,15 +130,18 @@ def main():
             log('say', text)
             self.say_pub.publish(String(data=text))
 
-    rclpy.init()
+    from rclpy.signals import SignalHandlerOptions
+    # Ctrl+C 를 rclpy 가 가로채 ROS 를 먼저 닫으면 finally 의 '건넴 자세 → home' 복귀가 안 됨 (arm_node 와 같은 이유)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
     def spin():
         try:
             ex.spin()
-        except Exception:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
-            pass
+        except Exception as e:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
+            if rclpy.ok():
+                print(f'  (ROS 받기 멈춤: {e!r})')
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
     from mobile_robot_arm.arm_link import make_call
@@ -186,10 +189,10 @@ def main():
         w, h = node.msg.get('w', 640), node.msg.get('h', 480)
         input(f'공구를 빼 주세요. Enter 를 누르고 로봇 정면, 그리퍼에 손이 닿는 자리에 서 주세요 ({n_steps}단계) ')
         node.rec.publish(String(data=f'start sweep-{stamp}'))
+        moved = True                                 # 받아들여지기 전부터: 늦게 받아들여져도 끝날 때 되돌림
         r = call('run', seq='release', reverse=True, after='holding')
         if not r.get('ok'):
             raise SystemExit(f'팔 거절: {r.get("msg")}')
-        moved = True
         if not wait_state(('holding',)):
             raise SystemExit('건넴 자세로 못 갔습니다')
         time.sleep(3.0)                                 # 자리 잡을 시간

@@ -334,6 +334,8 @@ class ArmNode(Node):
                 ok, why = True, ''
             if not ok:
                 self.set('stopped', why or f'{moving} 멈춤')
+                if not self.stop_evt.is_set():                # '멈춰'가 아닌 멈춤(부딪힘·시간 초과·컨트롤러 오류)은 화면에도
+                    self.alert(f'팔 멈춤: {self.msg}')
                 return self.state, self.msg
         self.hold_q = path[-1][0] if path else self.hold_q
         q = self.reader.pose()                                # 잰 자세로만 판단 (모르면 힘 유지)

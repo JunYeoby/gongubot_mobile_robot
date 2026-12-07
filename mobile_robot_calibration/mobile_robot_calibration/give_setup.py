@@ -158,7 +158,9 @@ def main():
                 return ho.offered_hand(self.msg, ref, side=side)
             return None
 
-    rclpy.init()
+    from rclpy.signals import SignalHandlerOptions
+    # Ctrl+C 를 rclpy 가 가로채 ROS 를 먼저 닫으면 finally 의 '건넴 자세 → home' 복귀가 안 됨 (arm_node 와 같은 이유)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
@@ -166,15 +168,19 @@ def main():
     def spin():
         try:
             ex.spin()
-        except Exception:
-            pass
+        except Exception as e:
+            if rclpy.ok():
+                print(f'  (ROS 받기 멈춤: {e!r})')
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
     from mobile_robot_arm.arm_link import make_call
     send, backend = make_call(node)
     if backend != 'lerobot':                         # 손으로 미세 조정(jog)은 예전 팔 서버에만 있음
+        ex.shutdown()
+        spin_t.join(2.0)
         node.destroy_node()
         rclpy.shutdown()
+        logf.close()
         raise SystemExit('give_setup 은 예전 팔 서버에서만 됩니다: robot arm_backend:=lerobot 로 켠 뒤 (높이 보정은 give_sweep 이 기본)')
     kb = Keys()
 

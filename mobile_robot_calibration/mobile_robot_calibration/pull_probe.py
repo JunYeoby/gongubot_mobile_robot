@@ -63,15 +63,18 @@ def main():
             except Exception:                        # Ctrl+C 뒤엔 ROS 가 먼저 꺼짐 → 말은 못 해도 정리는 계속
                 pass
 
-    rclpy.init()
+    from rclpy.signals import SignalHandlerOptions
+    # Ctrl+C 를 rclpy 가 가로채 ROS 를 먼저 닫으면 finally 의 '건넴 자세 → home' 복귀가 안 됨 (arm_node 와 같은 이유)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
     def spin():
         try:
             ex.spin()
-        except Exception:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
-            pass
+        except Exception as e:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
+            if rclpy.ok():
+                print(f'  (ROS 받기 멈춤: {e!r})')
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
     from mobile_robot_arm.arm_link import make_call

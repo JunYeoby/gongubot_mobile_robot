@@ -34,6 +34,9 @@ def _ros_call(node):
     node.create_subscription(String, '/arm/state', on_state, 10)
     arm = RosArm(node)
     last = {'state': None, 't': 0.0}
+    t_end = time.time() + 3.0                        # 첫 /arm/state·관절 값이 올 때까지 (안 기다리면 바로 'offline')
+    while time.time() < t_end and (node.arm_topic is None or not arm.reader.fresh()):
+        time.sleep(0.05)
 
     def call(cmd, **kw):
         if cmd == 'status':

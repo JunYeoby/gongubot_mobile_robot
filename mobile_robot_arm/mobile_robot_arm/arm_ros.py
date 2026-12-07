@@ -70,6 +70,8 @@ class RosArm:
             time.sleep(0.01)
         if self.res.done() and not self.started:
             r = self.res.result().result
+            if r.ok:                                      # 아주 짧은 동작: 결과가 피드백보다 먼저 옴 (끝난 상태는 wait/status 가 봄)
+                return True, ''
             self.gh = self.res = None
             return False, r.message
         return True, ''
