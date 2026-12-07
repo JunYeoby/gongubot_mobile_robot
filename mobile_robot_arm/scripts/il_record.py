@@ -51,6 +51,7 @@ VARIATIONS = [               # 돌아가며 안내 (배치를 고르게 섞기)
     '칸 안에서 조금 밀어 놓기 (앞/뒤/옆 중 하나)',
 ]
 TOOL = {1: 'driver', 2: 'wrench'}
+TOOL_KO = {1: '드라이버', 2: '스패너'}
 LINE = '━' * 52
 DOWN = ('shoulder_lift', 'elbow_flex', 'wrist_flex')
 
@@ -283,8 +284,8 @@ def main():
         go(r, p3o)
         while saved < a.episodes:
             var = VARIATIONS[ep % len(VARIATIONS)]
-            say(f'\n{LINE}\n  {saved + 1} / {a.episodes}   이번 배치: {var}\n{LINE}')
-            say('  ① 공구를 그렇게 놓고 Enter   (s = 이 배치 건너뛰기, q = 그만)')
+            say(f'\n{LINE}\n  {saved + 1} / {a.episodes}   놓는 방법: {var}\n{LINE}')
+            say(f'  ① {TOOL_KO.get(a.slot, "공구")}를 {a.slot}번 칸에 위 방법대로 놓고 Enter   (s = 이 방법 건너뛰기, q = 그만)')
             keys.clear()
             k = keys.wait(r, p3o)
             if k == 'q':
