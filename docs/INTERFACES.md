@@ -107,16 +107,16 @@ flowchart LR
 | `/arm/support`, `/arm/done`, `/arm/stop` | 서비스 Trigger | command_node → arm_bridge | 받쳐줘 / 됐어 / 멈춰 | 🟡 |
 | 소켓 `127.0.0.1:5577` (JSON 한 줄) | TCP | mission_node·arm_bridge → arm_server | 경로 재생·상태·전류 | 🔴 **없어질 예정** |
 
-ros2_control 전환 중 (`mobile_robot_arm_control`, D23, 아직 robot 에 안 들어감)
+ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend:=ros2_control`). 팔 ros2_control 은 이름공간 `/omx` (빅핑키의 `/robot_description`·`/joint_states` 와 안 섞이게)
 | 이름 | 타입 | 보냄 → 받음 | 뜻 | 등급 |
 |---|---|---|---|---|
-| `/joint_states` | sensor_msgs/JointState | joint_state_broadcaster → 누구나 | 팔 관절 rad (`joint1`=pan … `joint5`, `gripper_joint_1`). LeRobot ±100 = ±π | 🟢 (ROS 표준) |
-| `/arm_controller/follow_joint_trajectory` | 액션 FollowJointTrajectory | arm_node·arm_move → arm_controller | 관절 경로 (관절 5개 + `gripper_joint_1`) | 🟢 (ROS 표준) |
-| `/dynamic_joint_states` | control_msgs/DynamicJointState | joint_state_broadcaster → arm_node·mission_node | 모터별 값: `dxl11~13` Present Load, `dxl14~16` Present Current, `dxl16` Present Temperature (당김·온도) | 🟢 (ROS 표준) |
-| `/dynamixel_hardware_interface/dxl_state` | dynamixel_interfaces/DynamixelState | 드라이버 → arm_node | 모터별 힘 ON/OFF·오류 | 🟡 |
+| `/omx/joint_states` | sensor_msgs/JointState | joint_state_broadcaster → 누구나 | 팔 관절 rad (`joint1`=pan … `joint5`, `gripper_joint_1`). LeRobot ±100 = ±π | 🟢 (ROS 표준) |
+| `/omx/arm_controller/follow_joint_trajectory`, `/omx/gripper_controller/follow_joint_trajectory` | 액션 FollowJointTrajectory | arm_node·arm_move → 컨트롤러 | 관절 경로 (팔 5개 / 그리퍼 따로) | 🟢 (ROS 표준) |
+| `/omx/dynamic_joint_states` | control_msgs/DynamicJointState | joint_state_broadcaster → arm_node·mission_node | 모터별 값: `dxl11~13` Present Load, `dxl14~16` Present Current, `dxl16` Present Temperature (당김·온도) | 🟢 (ROS 표준) |
+| `/omx/dynamixel_hardware_interface/dxl_state` | dynamixel_interfaces/DynamixelState | 드라이버 → arm_node | 모터별 힘 ON/OFF·오류 (원본은 힘 상태가 늘 false → 우리 패치로 실제 값) | 🟡 |
 | `/arm/run` | 액션 mobile_robot_interfaces/ArmRun | mission_node → arm_node | 저장 경로·계산한 자세·그 자리 열기 (예전 소켓 'run') | 🟡 |
 | `/arm/home` | 서비스 Trigger | mission_node → arm_node | 찍어 둔 길로 home ("제자리로 가") | 🟡 |
-| `/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
+| `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
 | `/dynamixel_hardware_interface/set_dxl_data`, `reboot_dxl` | 서비스 | — | 우리 패치에선 **거절** (힘이 빠짐) | 🔴 쓰지 말 것 |
 
 ### 2-7. 공용·기록

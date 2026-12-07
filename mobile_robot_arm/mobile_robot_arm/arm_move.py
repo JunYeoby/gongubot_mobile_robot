@@ -19,6 +19,7 @@ import os
 import sys
 import time
 
+from mobile_robot_arm import topics
 from mobile_robot_arm.joint_units import JOINTS, lerobot_to_rad
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
@@ -86,7 +87,7 @@ def main():
     rclpy.init()
     node = rclpy.create_node('arm_move')
     js = {}
-    node.create_subscription(JointState, '/joint_states', lambda m: js.update(zip(m.name, m.position)), 10)
+    node.create_subscription(JointState, topics.JOINT_STATES, lambda m: js.update(zip(m.name, m.position)), 10)
     t_end = time.time() + 3.0
     while not all(n in js for n in NAMES) and time.time() < t_end:
         rclpy.spin_once(node, timeout_sec=0.1)
@@ -113,7 +114,7 @@ def main():
     if why:
         sys.exit('거부: ' + why)
 
-    ac = ActionClient(node, FollowJointTrajectory, '/arm_controller/follow_joint_trajectory')
+    ac = ActionClient(node, FollowJointTrajectory, topics.ARM_FJT)
     if not ac.wait_for_server(timeout_sec=3.0):
         sys.exit('arm_controller 없음 (motion:=true 로 켰나)')
     goal = FollowJointTrajectory.Goal()

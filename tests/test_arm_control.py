@@ -66,6 +66,19 @@ def test_driver_patch_keeps_torque_and_refuses_torque_dropping_services():
     p = read('patches', 'dhi-torque-off-on-stop.patch')
     assert 'torque_off_on_stop' in p and 'keeping torque ON' in p
     assert '[set_dxl_data] refused' in p and '[reboot_dxl] refused' in p
+    assert 'torque_map = dxl_comm_->GetDxlTorqueState()' in p     # 12-07 실기: 원본은 힘 상태를 늘 false 로 냄
+
+
+def test_arm_control_runs_in_its_own_namespace_quietly():
+    """12-07 실기: 빅핑키 bringup 의 /robot_description 을 컨트롤러 매니저가 먼저 받아 'ros2_control 태그 없음',
+    로그가 robot 화면을 덮음 → 이름공간 /omx + 출력은 robot 설정(own_log)을 따름."""
+    from mobile_robot_arm import topics
+    s = read('launch', 'arm_control.launch.py')
+    assert "PushRosNamespace(LaunchConfiguration('namespace'))" in s and "default_value='omx'" in s
+    assert "output='both'" not in s and 'output=out' in s
+    assert topics.JOINT_STATES == '/omx/joint_states' and topics.ARM_FJT.startswith('/omx/')
+    lx = open(os.path.join(ROOT, '..', 'mobile_robot_arm', 'launch', 'arm.launch.xml')).read()
+    assert '<arg name="output" value="$(var output)"/>' in lx
     assert '<param name="torque_off_on_stop">false</param>' in read('urdf', 'mobile_robot_arm.ros2_control.xacro')
 
 

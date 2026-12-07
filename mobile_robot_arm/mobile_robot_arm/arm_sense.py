@@ -1,7 +1,7 @@
 """ros2_control 표준 토픽에서 팔 값을 읽어 예전 arm_server 'sense' 와 같은 모양으로 (arm_node·mission_node 가 씀).
 
-  /joint_states          관절 rad → LeRobot 단위 (팔 −100~100, 그리퍼 0~100)
-  /dynamic_joint_states  모터별 gpio 값: dxl11~13 'Present Load'(XL430), dxl14~16 'Present Current'(XL330),
+  /omx/joint_states          관절 rad → LeRobot 단위 (팔 −100~100, 그리퍼 0~100)
+  /omx/dynamic_joint_states  모터별 gpio 값: dxl11~13 'Present Load'(XL430), dxl14~16 'Present Current'(XL330),
                          dxl16 'Present Temperature'. LeRobot 이 'Present_Current' 로 읽던 같은 주소(126)의 원시값이라
                          당김 기준(cur_delta 25)이 그대로 맞음.
 값 변환은 ROS 없이 시험할 수 있게 함수로 (parse_*).
@@ -9,6 +9,7 @@
 import threading
 import time
 
+from mobile_robot_arm import topics
 from mobile_robot_arm.joint_units import JOINTS, rad_to_lerobot
 
 MOTORS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper']
@@ -54,8 +55,8 @@ class JointReader:
         self.lock = threading.Lock()
         self.q, self.q_t = {}, 0.0
         self.cur, self.temp, self.cur_t = {}, None, 0.0
-        node.create_subscription(JointState, '/joint_states', self.on_js, 10)
-        node.create_subscription(DynamicJointState, '/dynamic_joint_states', self.on_dyn, 10)
+        node.create_subscription(JointState, topics.JOINT_STATES, self.on_js, 10)
+        node.create_subscription(DynamicJointState, topics.DYNAMIC_JOINT_STATES, self.on_dyn, 10)
 
     def on_js(self, m):
         q = parse_joint_states(m.name, m.position)

@@ -17,7 +17,9 @@ from mobile_robot_arm.joint_units import JOINTS, lerobot_to_rad
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll']
 HOME_TOL = 10.0 * math.pi / 100            # LeRobot 10 단위 = 0.314 rad
-SRV = '/dynamixel_hardware_interface/set_dxl_torque'
+from mobile_robot_arm import topics  # noqa: E402
+
+SRV = topics.TORQUE_SRV
 
 
 def home_rad(seq):
@@ -55,7 +57,7 @@ def main():
     rclpy.init()
     node = rclpy.create_node('arm_torque')
     got = {}
-    node.create_subscription(JointState, '/joint_states', lambda m: got.update(zip(m.name, m.position)), 10)
+    node.create_subscription(JointState, topics.JOINT_STATES, lambda m: got.update(zip(m.name, m.position)), 10)
     t_end = time.time() + 3.0
     while not got and time.time() < t_end:
         rclpy.spin_once(node, timeout_sec=0.1)
@@ -70,8 +72,9 @@ def main():
         return
     if not ok:
         sys.exit('거절: home 이 아니라 힘을 빼면 팔이 떨어짐. 먼저 home 으로 보낼 것.')
-    cli = node.create_client(SetBool, SRV)
-    if not cli.wait_for_service(timeout_sec=2.0):
+    cli = next((c for c in (node.create_client(SetBool, t) for t in (SRV, '/dynamixel_hardware_interface/set_dxl_torque'))
+                if c.wait_for_service(timeout_sec=1.0)), None)
+    if cli is None:
         sys.exit(f'{SRV} 없음')
     fut = cli.call_async(SetBool.Request(data=False))
     rclpy.spin_until_future_complete(node, fut, timeout_sec=3.0)

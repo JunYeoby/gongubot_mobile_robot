@@ -26,6 +26,7 @@ from std_msgs.msg import String
 from std_srvs.srv import SetBool, Trigger
 
 from mobile_robot_arm import arm_core as core
+from mobile_robot_arm import topics
 from mobile_robot_arm.arm_bridge import SAY, arm_event
 from mobile_robot_arm.arm_sense import JointReader
 
@@ -41,19 +42,21 @@ class ArmNode(Node):
         self.support_end = int(p('support_end', 6).value)
         self.speed = float(p('speed', 1.5).value)
         self.release_at_home = bool(p('release_at_home', True).value)
-        ctrl = p('controller', '/arm_controller/follow_joint_trajectory').value
-        gctrl = p('gripper_controller', '/gripper_controller/follow_joint_trajectory').value
+        ctrl = p('controller', topics.ARM_FJT).value
+        gctrl = p('gripper_controller', topics.GRIPPER_FJT).value
 
         cb = ReentrantCallbackGroup()
         self.reader = JointReader(self)
         self.torque = None                                # 모든 모터 힘 ON 인가 (dxl_state), 모르면 None
         from dynamixel_interfaces.msg import DynamixelState
-        self.create_subscription(DynamixelState, '/dynamixel_hardware_interface/dxl_state', self.on_dxl, 10)
+        for t in (topics.DXL_STATE, '/dynamixel_hardware_interface/dxl_state'):   # 드라이버 노드가 이름공간을 안 따를 때 대비
+            self.create_subscription(DynamixelState, t, self.on_dxl, 10)
         from control_msgs.action import FollowJointTrajectory
         self.FJT = FollowJointTrajectory
         self.jtc = ActionClient(self, FollowJointTrajectory, ctrl, callback_group=cb)
         self.jtc_g = ActionClient(self, FollowJointTrajectory, gctrl, callback_group=cb)
-        self.cli_torque = self.create_client(SetBool, '/dynamixel_hardware_interface/set_dxl_torque', callback_group=cb)
+        self.cli_torque_all = [self.create_client(SetBool, t, callback_group=cb)
+                               for t in (topics.TORQUE_SRV, '/dynamixel_hardware_interface/set_dxl_torque')]
 
         self.pub_state = self.create_publisher(String, '/arm/state', 10)
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
@@ -148,14 +151,18 @@ class ArmNode(Node):
 
     # ---------- 힘 ----------
     def torque_set(self, on, timeout=3.0):
-        if not self.cli_torque.wait_for_service(timeout_sec=1.0):
+        cli = next((c for c in self.cli_torque_all if c.wait_for_service(timeout_sec=0.5)), None)
+        if cli is None:
             self.get_logger().error('set_dxl_torque 서비스 없음')
             return False
-        fut = self.cli_torque.call_async(SetBool.Request(data=on))
+        fut = cli.call_async(SetBool.Request(data=on))
         t_end = time.time() + timeout
         while not fut.done() and time.time() < t_end:
             time.sleep(0.02)
-        while time.time() < t_end and self.torque is not on:       # dxl_state 로 실제로 바뀌었나
+        r = fut.result() if fut.done() else None
+        if r is not None and r.success and r.message.startswith('Already'):   # 드라이버가 이미 그 상태라고 답함
+            self.torque = on
+        while time.time() < t_end and self.torque is not on:       # dxl_state(패치로 실제 값)로 바뀌었나
             time.sleep(0.02)
         ok = self.torque is on
         self.get_logger().info(f'팔 힘 {"ON" if on else "OFF"}: {"확인" if ok else "확인 못 함"}')
