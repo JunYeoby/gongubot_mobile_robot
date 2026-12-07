@@ -138,8 +138,8 @@ def leader_q(t):
 
 def bar(diff):
     names = {'shoulder_pan': '좌우', 'shoulder_lift': '어깨', 'elbow_flex': '팔꿈치', 'wrist_flex': '손목', 'wrist_roll': '회전'}
-    out = [f'{names[m]} ' + ('✅' if abs(diff[m]) < MATCH_TOL else f'{abs(diff[m]):2.0f}') for m in tt.ARM]
-    return '  '.join(out) + '   (숫자가 줄어드는 쪽으로)'
+    out = [f'{names[m]} ' + ('✅' if abs(diff[m]) < MATCH_TOL else f'{abs(diff[m]):.0f}') for m in tt.ARM]
+    return ' '.join(out)
 
 
 def drop_unsaved_images(dataset):
@@ -295,7 +295,7 @@ def main():
                 continue
 
             # ② 맞추기: 팔로워는 3번에 서 있고, 리더가 다 맞으면 시작
-            say('  ② 리더 팔을 칸 위 자세로 맞추세요 (그리퍼는 연 채로)')
+            say('  ② 리더 팔을 칸 위 자세로 맞추세요 (그리퍼는 연 채로, 숫자가 줄어드는 쪽으로)')
             ok_since, last, quit_now = None, 0.0, False
             while True:
                 hold(r, p3o)
@@ -303,7 +303,7 @@ def main():
                 diff = {m: p3[m] - lq[m] for m in tt.ARM}
                 closed = leader_closed(lq['gripper'])
                 if time.time() - last > 0.2:
-                    print('\r     ' + bar(diff) + ('   그리퍼를 여세요' if closed else '') + ' ' * 8, end='', flush=True)
+                    print('\r\033[K     ' + bar(diff) + (' | 그리퍼 열기' if closed else ''), end='', flush=True)   # 한 줄에서 갱신
                     last = time.time()
                 if all(abs(v) < MATCH_TOL for v in diff.values()) and not closed:
                     ok_since = ok_since or time.time()
