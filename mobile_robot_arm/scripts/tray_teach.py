@@ -244,8 +244,9 @@ def safe_end(r, d=None, grip=None):
 
 
 def now(r):
-    o = r.get_observation()
-    return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
+    # 모터만 읽음 (카메라가 붙은 팔로워에서 get_observation 은 카메라가 늦으면 예외 → 내려놓기·힘 처리가 멈춤, D29 검토)
+    o = r.bus.sync_read('Present_Position')
+    return {m: round(float(o[m]), 2) for m in MOTORS}
 
 
 # ±100 = ±180°. 관절이 이 경계를 넘어가 있으면(힘 빠진 사이 손으로 밀리거나 처져서) 값이 +100 ↔ -100 으로 뒤집히고,

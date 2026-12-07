@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """모방학습 카메라 맞추기 (D29): 탑뷰·손목 화면을 띄우고, 저장해 둔 기준 사진을 반투명하게 겹쳐 보여 줌.
 
-  [노트북, il venv, robot 끈 상태]  python -I il_cam.py
+  [노트북, mobile_robot venv, robot 끈 상태]  python -I il_cam.py
     창에서  s = 지금 화면을 기준으로 저장 (처음 한 번, 카메라를 맞춘 뒤)
             g = 겹쳐 보기 켜기/끄기
             q = 끝
@@ -13,7 +13,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from il_record import CAMS, cam_path  # noqa: E402
+from il_common import CAMS, cam_path  # noqa: E402  (LeRobot 없이: mobile_robot venv 에서도)
 
 REF = os.path.expanduser('~/il_data/cam_ref')
 
@@ -48,7 +48,11 @@ def main():
             cv2.putText(v, k + (' + ref' if overlay and refs.get(k) is not None else ''), (10, 30),
                         cv2.FONT_HERSHEY_SIMPLEX, 0.9, (0, 255, 255), 2)
             shown.append(v)
-        cv2.imshow('il_cam (s=save ref, g=overlay, q=quit)', np.hstack(shown))
+        shown = [cv2.resize(v, (640, 480)) for v in shown]
+        try:
+            cv2.imshow('il_cam (s=save ref, g=overlay, q=quit)', np.hstack(shown))
+        except cv2.error:
+            sys.exit('이 파이썬의 OpenCV 는 화면을 못 띄웁니다 (headless). mobile_robot venv 에서 실행하세요.')
         key = cv2.waitKey(30) & 0xFF
         if key == ord('q'):
             break
