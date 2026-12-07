@@ -137,3 +137,20 @@ def test_pan_reaches_front_only_pan_and_only_give_poses(tmp_path, monkeypatch):
     monkeypatch.setattr('sys.argv', ['pan_front.py', '--undo'])
     pf.main()
     assert json.loads(f.read_text()) == d
+
+
+def test_calibration_tools_use_arm_link_and_setup_range():
+    """정리(12-07): 보정 도구도 ros2_control 팔로. setup 범위 = give ± 60 (pan·roll ±3), pan 은 정면 한계 안."""
+    d = {'give': [{'q': {'shoulder_pan': 100.0, 'shoulder_lift': -11.0, 'elbow_flex': 47.0, 'wrist_flex': 21.0, 'wrist_roll': 0.5}}]}
+    cur = dict(d['give'][0]['q'])
+    env = core.setup_envelope(d, cur)
+    assert env['shoulder_pan'] == (97.0, 103.0) and env['elbow_flex'] == (-13.0, 98.5)
+    far = dict(cur, elbow_flex=0.0)
+    assert core.direct_path(d, cur, [(far, None, True)], 10.0, setup=True)[0] is not None
+    assert core.direct_path(d, cur, [(far, None, True)], 10.0)[1]      # 평소 범위는 give_grid ± 3
+    base = os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_calibration', 'mobile_robot_calibration')
+    for f in ('give_sweep', 'pull_probe', 'reach_measure', 'give_setup'):
+        s = open(os.path.join(base, f + '.py')).read()
+        assert 'make_call(node)' in s and 'arm_client import send' not in s, f
+    act = open(os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_interfaces', 'action', 'ArmRun.action')).read()
+    assert '\nbool setup' in act

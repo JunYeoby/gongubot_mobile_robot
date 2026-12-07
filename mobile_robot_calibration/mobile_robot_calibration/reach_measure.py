@@ -67,7 +67,6 @@ def main():
     from rclpy.executors import SingleThreadedExecutor
     from rclpy.node import Node
     from std_msgs.msg import String
-    from mobile_robot_arm.arm_client import send
 
     dists = [float(a) for a in sys.argv[1:]] or list(range(1, 9))     # 거리 [m] 또는 자리 번호
     named = bool(sys.argv[1:])
@@ -95,17 +94,23 @@ def main():
                 return
             self.say_pub.publish(String(data=text))
 
-    rclpy.init()
+    from rclpy.signals import SignalHandlerOptions
+    # Ctrl+C 를 rclpy 가 가로채 ROS 를 먼저 닫으면 finally 의 '건넴 자세 → home' 복귀가 안 됨 (arm_node 와 같은 이유)
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = N()
     ex = SingleThreadedExecutor()
     ex.add_node(node)
     def spin():
         try:
             ex.spin()
-        except Exception:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
-            pass
+        except Exception as e:                            # Ctrl+C 로 ROS 가 먼저 꺼질 때
+            if rclpy.ok():
+                print(f'  (ROS 받기 멈춤: {e!r})')
     spin_t = threading.Thread(target=spin, daemon=True)
     spin_t.start()
+    from mobile_robot_arm.arm_link import make_call
+    send, backend = make_call(node)                  # 팔 노드(ros2_control, 기본) 또는 예전 팔 서버 소켓
+    print(f'  팔 연결: {backend}')
 
     def call(cmd, **kw):
         try:
@@ -132,10 +137,10 @@ def main():
             raise SystemExit('/person/wrists 가 안 옵니다. robot hand_give:=true 로 켰는지 확인하세요')
         w, h = node.msg.get('w', 640), node.msg.get('h', 480)
         input('공구를 빼고 팔 주변을 비워 주세요. Enter 를 누르면 팔이 건넴 자세로 갑니다 ')
+        moved = True                                 # 받아들여지기 전부터: 늦게 받아들여져도 끝날 때 되돌림
         r = call('run', seq='release', reverse=True, after='holding')
         if not r.get('ok'):
             raise SystemExit(f'팔이 못 감: {r.get("msg")}')
-        moved = True
         if not wait_state(('holding',)):
             raise SystemExit('팔이 건넴 자세에 도착하지 않았습니다')
         node.rec.publish(String(data=f'start dmeasure-{stamp}'))

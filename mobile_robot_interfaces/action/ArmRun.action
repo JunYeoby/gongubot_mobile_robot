@@ -2,12 +2,14 @@
 #   seq          저장된 경로 이름 (~/tray_seq.json). reverse = 거꾸로, start = 몇 번 점부터 (1 부터)
 #   waypoints    계산한 자세 (손 높이 건네기). 찍어 둔 give_grid·give 범위 ± 여유 안일 때만
 #   open_here    그 자리에서 그리퍼만 스르르 열기
+#   (setup: 보정 도구가 높이를 찾을 때만. 평소 임무는 false)
 # after: 끝난 뒤 상태. holding = 그 자리에서 힘 유지 / idle = home 이면 힘 OFF
 string seq
 bool reverse
 int32 start 1
 ArmWaypoint[] waypoints
 bool open_here
+bool setup         # 보정 도구(give_sweep)용: waypoints 범위를 give 자세 ± 60 (pan·roll ±3) 으로 넓힘
 string after "holding"
 ---
 bool ok

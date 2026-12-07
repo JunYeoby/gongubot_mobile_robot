@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <!-- 팔 한 번에. backend 로 고름 (D23·D24):
-     lerobot      (예전, 기본) arm_server (LeRobot venv 파이썬, 소켓) + arm_bridge (ROS)
+     lerobot      (예전) arm_server (LeRobot venv 파이썬, 소켓) + arm_bridge (ROS)
                   arm_server 는 python -I 로 실행: ROS 가 잡아 둔 PYTHONPATH(파이썬 3.12)가 3.10 venv 에 섞이지 않게
-     ros2_control (새)  arm_control (로보티즈 드라이버 + 우리 설정, 힘 켜고 경로 컨트롤러까지) + arm_node -->
+     ros2_control (기본)  arm_control (로보티즈 드라이버 + 우리 설정, 힘 켜고 경로 컨트롤러까지) + arm_node -->
 <launch>
   <arg name="backend" default="ros2_control"/>
   <arg name="output" default="screen"/>
@@ -27,7 +27,8 @@
       <arg name="motion" value="true"/>
       <arg name="output" value="$(var output)"/>
     </include>
-    <node pkg="mobile_robot_arm" exec="arm_node" name="arm_node" output="$(var server_output)">
+    <!-- arm_node 는 robot 설정(own_log)을 따름: 안전에 관한 줄은 사건(/robot/event 등)으로 화면에 나옴 -->
+    <node pkg="mobile_robot_arm" exec="arm_node" name="arm_node" output="$(var output)">
       <param name="seq" value="$(var seq)"/>
       <param name="support_end" value="$(var support_end)"/>
       <param name="speed" value="$(var speed)"/>

@@ -6,13 +6,14 @@
 gongubot_mobile_robot/
 ├─ mobile_robot/              묶음 패키지 (이것 하나 빌드·설치하면 전부 따라옴)
 ├─ mobile_robot_bringup/      launch/ + config/mobile_robot.yaml (조정값)
-├─ mobile_robot_interfaces/   메시지 (PersonTarget)
+├─ mobile_robot_interfaces/   메시지·액션 (PersonTarget, ArmWaypoint, ArmRun)
 ├─ mobile_robot_common/       거리·손 계산, 라이다 읽기, 날짜별 로그 (다들 이걸 씀)
 ├─ mobile_robot_voice/        STT·TTS·명령 해석 (호출어 "핑키야")
 ├─ mobile_robot_perception/   카메라·자세 인식 (YOLO-pose)
 ├─ mobile_robot_approach/     이리 와 (카메라 방향 + 라이다 거리)
 ├─ mobile_robot_safety/       바퀴 중재: 표준 twist_mux 설정 + wheel_guard (멈춤·팔 잠금, 브레이크, 막힘 알림)
-├─ mobile_robot_arm/          팔 서버(LeRobot)·ROS 다리 → 나중: ros2_control
+├─ mobile_robot_arm/          arm_node (/arm/* 서비스·/arm/run 액션) + 예전 팔 서버(LeRobot)
+├─ mobile_robot_arm_control/  팔 ros2_control: 로보티즈 드라이버(+우리 패치) 설정·컨트롤러, 이름공간 /omx
 ├─ mobile_robot_mission/      가져와줘 임무 (상태 머신)
 ├─ mobile_robot_calibration/  give_setup·give_sweep·reach_measure·pull_probe
 ├─ mobile_robot_tools/        robot 명령·사건 콘솔·녹화기
@@ -36,7 +37,8 @@ pip install -r mobile_robot_perception/requirements.txt
 ```
 
 ## 빌드
-`sudo apt install ros-jazzy-twist-mux` 가 필요합니다. venv를 켠 상태에서 `python -m colcon`으로 빌드해야 실행 파일이 venv의 파이썬을 씁니다.
+`sudo apt install ros-jazzy-twist-mux` 와 팔 드라이버 설치([`mobile_robot_arm_control/README.md`](mobile_robot_arm_control/README.md) '설치', 패치 포함)가 필요합니다.
+**꼭 `mobile_robot` venv를 켠 상태에서 `python -m colcon`으로 빌드**합니다. venv 없이 빌드하면 음성·카메라 노드가 시스템 파이썬으로 바뀌어 켜자마자 꺼집니다 (12-07 실제로 겪음).
 ```bash
 source /opt/ros/jazzy/setup.bash
 source ~/venvs/mobile_robot/bin/activate
@@ -46,7 +48,7 @@ source install/setup.bash
 ```
 
 ## 한 번에 실행 [노트북]
-빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켜고 (`[빅핑키] ros2 launch vicpinky_bringup bringup.launch.xml`), 노트북은 이것 하나로 팔 서버(LeRobot venv) + 브리지 + 음성(듣기·해석·말하기)까지 켭니다.
+빅핑키 bringup(모터·라이다)은 빅핑키에서 따로 켜고 (`[빅핑키] ros2 launch vicpinky_bringup bringup.launch.xml`), 노트북은 이것 하나로 팔(ros2_control) + 음성(듣기·해석·말하기) + 카메라 + 이리 와 + 손 건네기까지 켭니다.
 ```bash
 source /opt/ros/jazzy/setup.bash && source ~/vicpinky_ws/install/setup.bash
 robot                                                                              # 기본: 팔·음성·카메라·이리 와·손 건네기 전부, 터미널엔 준비 점검과 사건만
@@ -56,6 +58,7 @@ ros2 launch mobile_robot_bringup robot.launch.xml verbose:=true                 
 # 1초마다 숫자(당김 대기·그리퍼 온도·인식 속도):  tail -f ~/robot_logs/$(date +%Y%m%d)/mission.log
 ```
 - Ctrl+C 한 번이면 전부 꺼집니다. 팔이 home 이면 힘을 빼고, 아니면 그 자리에서 힘을 유지합니다
+- 팔은 기본이 ros2_control. 예전 LeRobot 팔 서버는 `robot arm_backend:=lerobot` (그 전에 `python3 mobile_robot_arm/scripts/pan_front.py --undo`: 정면 건넴 자세가 예전 범위 밖)
 - 옵션: `arm:=false`(팔 없이), `tts_engine:=espeak`, `stt_device:=cpu stt_model:=small`, `arm_speed:=1.2`, `support_end:=6`
 
 ## 테스트

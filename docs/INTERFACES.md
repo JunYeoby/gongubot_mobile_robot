@@ -114,7 +114,7 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/omx/arm_controller/follow_joint_trajectory`, `/omx/gripper_controller/follow_joint_trajectory` | 액션 FollowJointTrajectory | arm_node·arm_move → 컨트롤러 | 관절 경로 (팔 5개 / 그리퍼 따로) | 🟢 (ROS 표준) |
 | `/omx/dynamic_joint_states` | control_msgs/DynamicJointState | joint_state_broadcaster → arm_node·mission_node | 모터별 값: `dxl11~13` Present Load, `dxl14~16` Present Current, `dxl16` Present Temperature (당김·온도) | 🟢 (ROS 표준) |
 | `/omx/dynamixel_hardware_interface/dxl_state` | dynamixel_interfaces/DynamixelState | 드라이버 → arm_node | 모터별 힘 ON/OFF·오류 (원본은 힘 상태가 늘 false → 우리 패치로 실제 값) | 🟡 |
-| `/arm/run` | 액션 mobile_robot_interfaces/ArmRun | mission_node → arm_node | 저장 경로·계산한 자세·그 자리 열기 (예전 소켓 'run') | 🟡 |
+| `/arm/run` | 액션 mobile_robot_interfaces/ArmRun | mission_node → arm_node | 저장 경로·계산한 자세·그 자리 열기 (예전 소켓 'run'). 보정 도구도 씀(`arm_link`, `setup` = 보정 범위) | 🟡 |
 | `/arm/home` | 서비스 Trigger | mission_node → arm_node | 찍어 둔 길로 home ("제자리로 가") | 🟡 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
 | `/dynamixel_hardware_interface/set_dxl_data`, `reboot_dxl` | 서비스 | — | 우리 패치에선 **거절** (힘이 빠짐) | 🔴 쓰지 말 것 |

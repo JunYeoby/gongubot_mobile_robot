@@ -37,6 +37,7 @@ PAN_HARD = 103.0
 def hard(m):
     return PAN_HARD if m == 'shoulder_pan' else JOINT_HARD
 HOME_NEAR = 25.0
+SETUP_REACH = 60.0                        # 보정 도구(give_sweep)가 give 자세에서 갈 수 있는 최대 (arm_server 와 같음)
 
 
 def load(path=FILE):
@@ -113,10 +114,22 @@ def envelope(d, cur=None):
                 min(hard(m), max(q[m] for q in ref) + DIRECT_MARGIN)) for m in ARM}
 
 
-def direct_path(d, cur, waypoints, grip_cmd):
+def setup_envelope(d, cur):
+    """보정 도구용 (arm_server.setup_envelope): give 자세 ± SETUP_REACH (pan·roll 은 ±3), |관절| ≤ hard(관절)."""
+    if not d.get('give'):
+        return None
+    g = d['give'][0]['q']
+    out = {}
+    for m in ARM:
+        r = 3.0 if m in ('shoulder_pan', 'wrist_roll') else SETUP_REACH
+        out[m] = (max(-hard(m), min(g[m], cur[m]) - r), min(hard(m), max(g[m], cur[m]) + r))
+    return out
+
+
+def direct_path(d, cur, waypoints, grip_cmd, setup=False):
     """계산한 자세들 → path. 범위 밖이면 (None, 이유). 살짝 넘은 건 범위 끝으로 자름 (arm_server.direct_path).
-    waypoints: [(팔 5개 dict, 그리퍼 또는 None, 천천히?)]. 그리퍼 None = 지금 목표 그대로."""
-    env = envelope(d, cur)
+    waypoints: [(팔 5개 dict, 그리퍼 또는 None, 천천히?)]. 그리퍼 None = 지금 목표 그대로. setup = 보정 도구 범위."""
+    env = setup_envelope(d, cur) if setup else envelope(d, cur)
     if env is None:
         return None, 'give_grid / give 경로가 없음'
     path = []

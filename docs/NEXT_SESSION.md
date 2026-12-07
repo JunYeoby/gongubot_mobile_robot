@@ -17,18 +17,18 @@
 - 사용자 노트북 로그는 연결된 폴더 `~/handover_logs`, `.../mobile_robot_arm/scripts` 에서 직접 읽을 수 있음.
 - 사용자 바람: **이론보다 손으로 돌려 보며 빨리 완성**. 단계마다 로봇에서 돌아가는 결과로 끝낼 것.
 
-## 1. 지금 상태 (기능은 거의 완성)
+## 1. 지금 상태 (2026-12-07: 시연 기능 완성, 남은 큰 것 = 모방학습·지도/Nav2)
 | 기능 | 상태 |
 |---|---|
 | 음성 ("핑키야, …") | 됨 |
 | 받쳐줘 / 됐어 (트레이) | 됨 (웨이포인트 재생) |
-| 이리 와 | 건넴 거리 D(1.04 m)에서 멈춤. **실기 재확인 필요** (방금까지 노드가 기본으로 안 켜졌었음 → 고침) |
-| 드라이버 가져와 | 12-07 `main`(카메라 두 대) 실기 7번: 성공 5, 제자리에 넣기 2, 평균 55초. → **`feat/simple-fetch`**(D22): 사람 확인 → 손 한 번 보기(못 보면 기본 높이) → 거리·몸 한 번 → 한 번 내밂 → 팔 안 움직이고 당김 대기. **실기 미확인** |
-| 멈춰 / 제자리로 가 | 됨 |
-| 스패너 경로 | 아직 안 찍음 |
-| ○○로 가 (지도) | 아직 없음 |
-
-마지막 실기 전 바꾼 것(실기 미확인): 다시 맞춤을 한 번에(8초 따라가기 제거), 거리 맞추기 중 방향 보정, 준비 점검 화면, own_log, 팔 상태 0.1초.
+| 이리 와 | 됨 (건넴 거리 1.04 m 에서 멈춤, 앞 카메라) |
+| 드라이버 가져와 | 됨 (간소화 D22: 사람 확인 → 손 한 번 보기 → 거리·몸 한 번 → **정면(+100)**으로 한 번 내밂 → 당김 → 놓기 → home) |
+| 멈춰 / 제자리로 가 | 됨 (팔+바퀴 정지 / 복구. 시연엔 안 쓰지만 안전장치로 유지) |
+| 팔 | **ros2_control 기본** (D23~D26). 예전 LeRobot 은 `robot arm_backend:=lerobot` |
+| 보정 도구 | give_sweep·pull_probe·reach_measure 는 팔 연결 자동(ros2_control/예전). give_setup 만 예전 전용 |
+| 공구 → 칸 | 적재표(`slots`: 1번 드라이버, 2번 스패너) → `pick_slot<N>` (D28). 2번 칸 경로 찍는 중 |
+| ○○로 가 (지도·Nav2) | 없음 (아래 3-C) |
 
 ## 2. 실행
 ```bash
@@ -40,14 +40,23 @@ robot                        # 전부 켜짐 (팔·음성·카메라·이리 와
 cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
 python -m colcon build --packages-up-to mobile_robot && source install/setup.bash
 # 테스트 (저장소 맨 위, ROS·팔 없이)
-python3 -m pytest -q tests        # 134개 (GitHub 에 올리면 CI 가 테스트 + Jazzy 빌드)
+python3 -m pytest -q tests        # 157개 (GitHub 에 올리면 CI 가 테스트 + Jazzy 빌드)
 ```
 - 숫자 기록(당김 대기·온도·인식 속도): `~/robot_logs/YYYYMMDD/*.log`, 노드 로그: `~/.ros/log/latest`
 - 녹화: `~/handover_logs/<시각>-<작업>/` (video.mp4, frames.csv, wrists.csv)
 - 보정: `~/give_grid.json`(손 y ↔ 팔 자세, **dist = 건넴 거리 D**), `~/tray_seq.json`(경로·give_grid·give_limits). 지금 값 = 12-01 손 매핑 + D 1.04 m(어깨 폭으로 추정). 12-02 보정은 `.bak-today`.
 - 보정을 다시 할 때: `ros2 run mobile_robot_calibration give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
 
-## 3. 합의한 다음 순서 (2026-12-02)
+## 3. 다음 순서 (2026-12-07 갱신)
+끝난 것: twist_mux(D17), 저장소 정리, 카메라 두 대(D20·21), 가져와 간소화(D22), 경계 조사(D11), 팀원 문서, **ros2_control 전환(D23~D25)**, **정면 건네기(D26)**, 정리(보정 도구 연결·로그·문서).
+
+- **3-A. 2번 칸 경로** (사용자 손 작업): robot 끈 상태에서 `[노트북, il venv] python mobile_robot_arm/scripts/tray_teach.py teach pick_slot2` (home 에서 시작, 잡는 점 `c`, 들어 올린 자세로 끝) → 음성 "스패너 가져와" 확인. 1번 칸은 지금 `pick_driver` 그대로 씀.
+- **3-B. 모방학습** (`docs/IL_PLAN.md`): 집기 구간만, 그리퍼 두 값. 녹화·학습은 LeRobot(리더 팔, robot 끈 상태), 실행은 정책 → ros2_control 노드(로보티즈 Physical AI Tools 방식). 시작 전 교차 검증.
+- **3-C. 지도 + Nav2**: 빅핑키로 지도 그리기 → Nav2 → "○○로 가". 바퀴는 twist_mux 의 nav 입력(우선순위 10)으로.
+- 보류: 그리퍼 버티기 전류 350 mA (IL_PLAN 7절), msg·action 타입화(JSON 글자 토픽), `/robot/status`·이름공간 팀 합의.
+
+<details><summary>예전 순서 기록 (12-02)</summary>
+
 사용자 결정: **ROS 표준 패키지로 바꾸고, 정갈한 모듈로 다듬은 뒤, 모방학습 결과를 낸다.** 팀원들이 이 모듈을 토대로 자기 것을 진행할 수 있게.
 
 1. **바퀴 중재 → twist_mux** (작음) — **코드 완료, 브랜치 `feat/twist-mux`, 실기 확인 대기** (아래 실기 순서)
@@ -83,6 +92,9 @@ python3 -m pytest -q tests        # 134개 (GitHub 에 올리면 CI 가 테스�
 3-2. **팀원용 문서** — 완료 2026-12-07: `docs/TEAM_GUIDE.md`(모듈 틀·안전 규칙·팀 합의 제안), `docs/INTERFACES.md`(토픽·서비스 전체 + 안정 등급, `tests/test_interfaces_doc.py` 가 코드와 대조). 팀 합의 대기: 네임스페이스(우리 코드의 절대 이름 → 상대 이름 작업 필요), `/robot/status`, 공용 메시지 패키지.
 3-3. **ros2_control 전환** — **완료 12-07, main 기본값** (D25 실기 통과, D26 정면 건네기). 이전 기록: (D23, `feat/ros2-control`, `mobile_robot_arm_control/README.md` 단계표). 0~3단계 실기 통과(읽기·힘·Ctrl+C 힘 유지·움직이기), 4단계(arm_node·/arm/run 액션) 구현 → `robot arm_backend:=ros2_control` 실기 대기 (D24).
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
+
+
+</details>
 
 ## 4. 남은 문제·관찰
 - 손이 화면 맨 위(v=10~30)에 걸리면 높이가 부정확 (12-07 부터 다시 맞춤은 없음 → 사람이 맞춤).

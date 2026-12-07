@@ -322,3 +322,18 @@ def test_hand_camera_drops_after_pick_puts_back():
     io = IOd('pull', hand=lambda t: None)
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
     assert seqs(io)[-1] == 'pick_driver-rev' and reaches(io) == []
+
+
+def test_slot_table_picks_from_the_tools_slot_and_puts_back_there():
+    """D28: 적재표로 칸을 찾아 pick_slot<N>. 칸 경로가 없으면 예전 pick_<공구>. 되돌려 넣기도 같은 칸."""
+    from mobile_robot_mission.fetch_mission import pick_path, recover
+    have = {'pick_slot2', 'pick_driver'}
+    assert pick_path('wrench', ['driver', 'wrench'], have.__contains__) == (2, 'pick_slot2')
+    assert pick_path('driver', ['driver', 'wrench'], have.__contains__) == (1, 'pick_driver')   # 아직 예전 이름
+    assert pick_path('hammer', ['driver', 'wrench'], have.__contains__) == (None, 'pick_hammer')
+    io = IO()
+    assert FetchMission(io, 'wrench', pick='pick_slot2', slot=2).run() == 'DONE'
+    assert seqs(io)[0] == 'pick_slot2'
+    io = IO()
+    recover(io, 'wrench', False, 0.0, 'pick_slot2')
+    assert seqs(io)[-1] == 'pick_slot2-rev'

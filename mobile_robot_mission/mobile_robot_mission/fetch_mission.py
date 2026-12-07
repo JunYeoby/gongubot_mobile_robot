@@ -15,7 +15,7 @@
   - 앞에 사람이 아예 없으면(좌우 한 번 둘러봐도) 팔을 뻗지 않고 제자리에 넣는다.
 
 팔 경로 (tray_teach.py 로 저장, 이름 고정)
-  pick_<tool>  home → 칸 위 → 잡기(그리퍼 닫힘) → 들어올림 → 들고 있는 자세      필수
+  pick_slot<N> home → 칸 위 → 잡기(그리퍼 닫힘) → 들어올림 → 들고 있는 자세      필수
   give         들고 있는 자세 → 작업자 쪽으로 내밂                              선택 (손 건네기를 안 쓸 때)
   release      내민 자세 → 그리퍼 열기 → 물러남 → home                          필수
   되돌려 넣기는 저장하지 않는다: give 를 거꾸로 → pick_<tool> 을 거꾸로 (잡은 자리에서 그리퍼가 열려 공구가 칸에 들어감)
@@ -24,6 +24,16 @@
 from mobile_robot_common import handover as ho
 
 TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너'}
+DEFAULT_SLOTS = ['driver', 'wrench']          # 칸 번호 = 순서+1 (1번 드라이버, 2번 스패너). 나중엔 팀 시스템의 적재 정보
+
+
+def pick_path(tool, slots, has_path):
+    """공구 → 집기 경로 이름 (D28). 적재표에서 칸을 찾아 pick_slot<N>, 없으면 예전 이름 pick_<공구>.
+    (칸, 경로) 튜플. 칸을 모르면 칸 None."""
+    slot = slots.index(tool) + 1 if tool in (slots or []) else None
+    if slot and has_path(f'pick_slot{slot}'):
+        return slot, f'pick_slot{slot}'
+    return slot, f'pick_{tool}'
 
 # 센서 판단 기준 (2026-11-27 측정: 빈손 닫힘 47.5, 드라이버 쥠 50.5, 흔들림 ±0.01)
 GRASP_MIN = 48.2        # 꽉 쥐기 실측: 빈손 47.5, 드라이버 48.8~50.5. 집은 뒤 그리퍼 위치가 이보다 작으면 빈손
@@ -34,9 +44,11 @@ class Cancelled(Exception):
 
 
 class FetchMission:
-    def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None):
+    def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None, pick=None, slot=None):
         self.io = io
         self.tool = tool
+        self.pick = pick or f'pick_{tool}'      # 집기 경로 (칸 기준 pick_slot<N>, pick_path)
+        self.slot = slot
         self.name = TOOL_NAMES.get(tool, tool)
         self.take_timeout = take_timeout
         self.grasp_min = grasp_min
@@ -110,7 +122,7 @@ class FetchMission:
             self.ev('⚠️', '손 카메라(아래)가 안 켜져 가져와줘를 시작하지 않음')
             io.say('아래 카메라가 안 켜져서 손을 볼 수 없어요. 카메라 연결을 확인해 주세요.')
             return self.fail()
-        if not io.has_path(f'pick_{self.tool}') or not io.has_path('release'):
+        if not io.has_path(self.pick) or not io.has_path('release'):
             io.say(f'아직 {self.name} 가져오는 동작을 배우지 않았어요.')
             return self.fail()
 
@@ -122,16 +134,16 @@ class FetchMission:
 
         # 1. 집기
         self.state('PICK')
-        self.ev('🦾', f'{self.name} 집으러 감')
+        self.ev('🦾', f'{self.name} 집으러 감' + (f' ({self.slot}번 칸)' if self.slot else ''))
         io.say(f'네, {self.name} 가져다 드릴게요.')
         for attempt in range(self.pick_retry + 1):
-            if not self.arm(f'pick_{self.tool}', after='holding'):
+            if not self.arm(self.pick, after='holding'):
                 io.say(f'{self.name}를 집다가 문제가 생겼어요.')
                 return self.fail()
             if self.grasped():
                 break
             # 빈손: 집기 경로를 거꾸로 돌려 home 으로 (그리퍼가 칸 위에서 열리므로 안전)
-            self.arm(f'pick_{self.tool}', after='idle', reverse=True)
+            self.arm(self.pick, after='idle', reverse=True)
             if attempt < self.pick_retry:
                 io.say('잘 못 잡은 것 같아요. 다시 집어 볼게요.')
         else:
@@ -225,7 +237,7 @@ class FetchMission:
             return self.fail()
         if self.gave != 'pose':
             self.turn_back()
-        if not self.arm(f'pick_{self.tool}', after='idle', reverse=True):
+        if not self.arm(self.pick, after='idle', reverse=True):
             self.io.say('넣다가 문제가 생겼어요.')
             return self.fail()
         if self.gave == 'pose':
@@ -491,9 +503,9 @@ class FetchMission:
         return 'FAILED'
 
 
-def recover(io, tool, gave, yaw=0.0):
-    """STOPPED 뒤 "됐어": 공구를 제자리에 넣는다. yaw = 멈출 때까지 몸을 돌린 양 (되돌림)."""
-    m = FetchMission(io, tool)
+def recover(io, tool, gave, yaw=0.0, pick=None):
+    """STOPPED 뒤 "됐어": 공구를 제자리(가져온 칸)에 넣는다. yaw = 멈출 때까지 몸을 돌린 양 (되돌림)."""
+    m = FetchMission(io, tool, pick=pick)
     m.gave, m.hand_yaw = gave, yaw
     try:
         return m.put_back()
