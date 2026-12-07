@@ -88,7 +88,7 @@ flowchart LR
 | `/mission/state` | String (TRANSIENT_LOCAL) | mission_node → | 임무 상태 (4장) | 🟢 |
 | `/cmd_vel_mission` | Twist | mission_node → twist_mux | 바퀴 명령 (우선순위 80) | 🟢 |
 | `/handover/record` | String | mission_node, calibration → handover_recorder | 녹화 `"start fetch-driver"` / `"stop"` | 🔴 |
-| `/handover/debug` | String (JSON) | mission_node → handover_recorder | 고른 손·필터 값 (녹화에 같이 저장) | 🔴 |
+| `/handover/debug` | String (JSON) | (지금 보내는 노드 없음) → handover_recorder | 예전 손 따라가기 값. 12-07 단순화 뒤 임무는 안 보냄, 녹화기는 받을 준비만 | 🔴 |
 
 ### 2-5. 바퀴 안전 (`mobile_robot_safety`) — 숫자는 `config/twist_mux.yaml`
 | 이름 | 타입 | 보냄 → 받음 | 뜻 | 등급 |

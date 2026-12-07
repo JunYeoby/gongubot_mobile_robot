@@ -21,18 +21,18 @@
                        예전엔 '목표와의 차이'가 커지는 걸 봤는데, 당기면 처짐이 펴져 오히려 작아져서 못 잡았음
   grip_delta (1.0)     또는 그리퍼가 이만큼 벌어지면 당김 (꽉 쥔 공구를 빼면 집게가 밀려 벌어짐)
   pull_hold (0.25)     그 상태가 이 시간 넘게 이어져야 당김으로 봄 [s]
-  hand_give (false)    손 따라 건네기 (/person/wrists + ~/give_grid.json + give_grid 경로 필요). 안 되면 고정 give
+  hand_give (false)    손 건네기 (/person/wrists + ~/give_grid.json + give_grid 경로 필요). 안 되면 고정 give
   hand_hfov (70.0)     카메라 가로 화각 [°]
   hand_deadband (4.0)  손이 이 각도 안이면 몸을 안 돌림 [°]
   hand_max_turn (20.0) 손 쪽으로 최대 이만큼만 돎 [°]
   hand_turn_sign (1.0) 도는 방향이 반대로 나오면 -1
-  hand_look_sec (3.0)  손을 찾는 시간 [s]
-  track_sec (8.0)      따라가는 최대 시간 [s]
-  freeze_sec (0.6) / freeze_tol (12)  손이 이 시간 동안 이 픽셀 안에 있으면 고정
-  track_deadband_px (12)  손 높이가 이만큼 안 바뀌면 목표 그대로
-  resume_px (50) / resume_sec (0.8)  서서 기다리다 다시 맞추는 조건: 손이 이만큼 다른 높이로 옮겨 이 시간 머묾.
-                       잡고 있으면(관절 전류가 바뀜) 다시 따라가지 않음 → 잡는 동작으로 팔이 움직이지 않게
-  euro_min_cutoff (0.5) / euro_beta (0.01)  손 높이 One Euro 필터 (낮출수록 가만있을 때 매끄럽게 / 높일수록 움직일 때 빨리)
+  hand_look_sec (6.0)  "손을 내밀어 주세요" 뒤 내민 손을 보는 시간 [s]. 못 보면 기본 높이로 내밂 (한 번만 봄)
+  hand_react_sec (1.5) 말한 뒤 보기 시작까지 [s]
+  hand_dir_tol (20)    '그 사람' 방향 허용 [°] / hand_search_offsets ([30,-30]) 앞에 사람이 없을 때 둘러보는 각도
+  hand_grace_sec (2.0) 손을 찾아 가만있기를 기다리던 중이면 이만큼 더 봄 [s]
+  hand_peek_sec (1.0)  둘러볼 때 멈춰서 보는 시간 [s] (손 카메라가 느려도 한두 장은 보게)
+  min_give_dist (0.6)  팔 뻗기 직전 라이다로 잰 사람 거리가 이 이상일 때만 뻗음 [m]. 못 재면 안 뻗음
+  내민 뒤에는 팔을 움직이지 않는다 (2026-12-07 단순화, docs/ENGINEERING_LOG.md D22)
 """
 import json
 import math
@@ -57,7 +57,6 @@ from mobile_robot_common.diag import diag_logger
 from .fetch_mission import FetchMission, recover
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
-ACTIVE_STATES = ('CHECK', 'PICK', 'TURN', 'GIVE', 'WAIT_TAKE', 'RELEASE', 'TURN_BACK', 'PUT_BACK')
 
 
 ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # mobile_robot_safety.mux_core 와 같게
@@ -109,17 +108,12 @@ class MissionNode(Node):
         if p('hand_give', False).value:
             self.hand_cfg = {'hfov': p('hand_hfov', 70.0).value, 'deadband': p('hand_deadband', 4.0).value,
                              'max_turn': p('hand_max_turn', 20.0).value, 'turn_sign': p('hand_turn_sign', 1.0).value,
-                             'look_sec': p('hand_look_sec', 3.0).value,
-                             'track_sec': p('track_sec', 8.0).value,
-                             'freeze_sec': p('freeze_sec', 0.6).value, 'freeze_tol': p('freeze_tol', 12.0).value,
-                             'deadband_px': p('track_deadband_px', 12.0).value,
-                             'resume_px': p('resume_px', 50.0).value, 'resume_sec': p('resume_sec', 0.8).value,
-                             'euro_min_cutoff': p('euro_min_cutoff', 0.5).value, 'euro_beta': p('euro_beta', 0.01).value,
-                             # 다시 찾기 (12-02): 처음 본 뒤 더 기다림, 찾기 횟수, 그 사람 방향 허용, 둘러보기, 팔 뻗기 전 최소 거리
-                             'grace_sec': p('hand_grace_sec', 2.0).value, 'find_tries': p('hand_find_tries', 3).value,
+                             'look_sec': p('hand_look_sec', 6.0).value,
+                             # 그 사람 방향 허용, 둘러보기, 팔 뻗기 전 최소 거리
+                             'grace_sec': p('hand_grace_sec', 2.0).value,
                              'dir_tol': p('hand_dir_tol', 20.0).value,
                              'search_offsets': list(p('hand_search_offsets', [30.0, -30.0]).value),
-                             'settle_sec': p('hand_settle_sec', 0.3).value, 'peek_sec': p('hand_peek_sec', 0.6).value,
+                             'settle_sec': p('hand_settle_sec', 0.3).value, 'peek_sec': p('hand_peek_sec', 1.0).value,
                              'react_sec': p('hand_react_sec', 1.5).value,
                              'min_give_dist': p('min_give_dist', 0.6).value}
         self.wrists, self.wrists_t = None, 0.0
@@ -151,14 +145,13 @@ class MissionNode(Node):
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
         self.create_subscription(String, '/front/person/wrists', self.on_front, 10)
-        self.pub_dbg = self.create_publisher(String, '/handover/debug', 10)
         self.pub_rec = self.create_publisher(String, '/handover/record', 10)
 
         self.cur = 'IDLE'
         self.worker = None
         self.cancel = threading.Event()
         self.confirm = threading.Event()
-        self.last_tool, self.last_gave = None, False
+        self.last_tool, self.last_gave, self.last_yaw = None, False, 0.0
         self.yaw = None
         self.set_state('IDLE')
         self.get_logger().info('mission_node 시작: /mission/request 대기')
@@ -233,9 +226,6 @@ class MissionNode(Node):
         return False
 
     # 녹화 (handover_recorder 노드가 받음)
-    def debug(self, d):
-        self.pub_dbg.publish(String(data=json.dumps(d)))
-
     def record(self, cmd):
         self.pub_rec.publish(String(data=cmd))
 
@@ -271,9 +261,6 @@ class MissionNode(Node):
         r = send(cmd, port=self.port, **kw)
         return bool(r.get('ok')), r.get('msg', '')
 
-    def arm_status(self):
-        return send('status', port=self.port)
-
     def arm_pose(self):
         return self.arm_sense().get('q')
 
@@ -284,27 +271,29 @@ class MissionNode(Node):
         r = send('sense', port=self.port)
         return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp', 'cur') if k in r}   # cur 빠뜨렸던 버그 (2026-12-01)
 
-    def wait_take(self, timeout, leave=None):
+    def wait_take(self, timeout, remind=None):
         """사람이 공구를 당기거나 "됐어" 할 때까지. 'pull' / 'confirm' / 'timeout' / 'cancel' / 'hot' / 'slip'.
         hot : 그리퍼 모터가 hot_temp 이상 → 더 쥐지 말고 되돌려 넣기
         slip: 당기지 않았는데 그리퍼가 grasp_min 아래로 닫힘 = 공구가 빠짐
         당김 = 내민 직후 자세(기준)에서 팔 관절이 pull_delta 이상 움직이고 관절 전류도 cur_delta 이상 바뀜 (어느 방향이든),
                또는 그리퍼가 grip_delta 이상 벌어짐, pull_hold 초 동안. 1초마다 로그."""
         self.confirm.clear()
-        t_end = time.time() + timeout
+        t0 = time.time()
+        t_end = t0 + timeout
+        reminded = remind is None
         q0, gbase, n_base, over_since, slip_since = None, 0.0, 0, None, None
-        quiet = False                               # 기준을 잡았고 아무도 안 잡고 있음 (전류가 거의 안 바뀜)
         t_start = None
         c0 = None                                   # 기준 전류 (진단 기록용)
         peak, gpeak, t_log = 0.0, 0.0, 0.0
         while time.time() < t_end:
             if self.cancel.is_set():
                 return 'cancel'
+            if not reminded and time.time() - t0 >= remind[0]:     # 한 번 다시 안내 (기준은 그대로 유지)
+                reminded = True
+                remind[1]()
             if self.confirm.wait(0.05):
                 self.get_logger().info(f'"됐어" 받음. 그때까지 최대 움직임 {peak:.2f}, 그리퍼 +{gpeak:.2f}')
                 return 'confirm'
-            if leave and quiet and leave():              # 손이 옮겨 감 / 늦게 온 손 → 따라가기 (팔이 밀리는 중이면 안 함)
-                return 'resume'
             if not self.use_pull:
                 continue
             s = self.arm_sense()
@@ -329,8 +318,6 @@ class MissionNode(Node):
             cur = s.get('cur') or {}
             dc = {m: cur[m] - c0[m] for m in cur if c0 and m in c0 and m != 'gripper'}
             d_cur = max((abs(v) for v in dc.values()), default=None)   # None = 전류를 못 읽음 → 위치만
-            # 잡고 있나: 전류가 있으면 전류로 (멈춘 뒤 남는 위치 흔들림 0.2 에 안 속게), 없으면 위치로
-            quiet = (d_cur < 0.5 * self.cur_delta) if d_cur is not None else (d_arm < 0.5 * self.pull_delta)
             d_grip = g - gbase
             peak, gpeak = max(peak, d_arm), max(gpeak, d_grip)
             if time.time() - t_log > 1.0:
@@ -563,8 +550,8 @@ class MissionNode(Node):
             if self.cur == 'WAIT_TAKE':
                 self.confirm.set()
             elif self.cur == 'STOPPED' and not self.busy():
-                tool, gave = self.last_tool, self.last_gave
-                self.start(lambda: recover(self, tool, gave))
+                tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
+                self.start(lambda: recover(self, tool, gave, yaw))
             return
 
         if cmd == 'fetch':
@@ -581,7 +568,7 @@ class MissionNode(Node):
 
             def run():
                 result = m.run()
-                self.last_gave = m.gave
+                self.last_gave, self.last_yaw = m.gave, m.hand_yaw
                 return result
             self.start(run)
             return
@@ -603,14 +590,14 @@ class MissionNode(Node):
                 while self.busy():
                     time.sleep(0.1)
                 if self.cur == 'STOPPED':
-                    tool, gave = self.last_tool, self.last_gave
-                    self.start(lambda: recover(self, tool, gave))
+                    tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
+                    self.start(lambda: recover(self, tool, gave, yaw))
             threading.Thread(target=after, daemon=True).start()
             return
         if self.cur == 'STOPPED':
             self.say('공구를 제자리에 넣고 돌아갈게요.')
-            tool, gave = self.last_tool, self.last_gave
-            self.start(lambda: recover(self, tool, gave))
+            tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
+            self.start(lambda: recover(self, tool, gave, yaw))
             return
         r = send('home', port=self.port)
         if r.get('ok'):

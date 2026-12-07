@@ -74,11 +74,12 @@ stateDiagram-v2
     PICK --> PICK : 빈손이면 다시 집기
     PICK --> FAILED : 계속 빈손
     PICK --> FIND_HAND : 쥠
-    FIND_HAND --> FIT_DIST : 손 찾음
-    FIND_HAND --> PUT_BACK : 3번 못 찾음 · 너무 가까움
-    FIT_DIST --> GIVE : 몸 돌리기 · 거리 맞추기
-    GIVE --> WAIT_TAKE : 손 높이로 내밂
-    WAIT_TAKE --> RELEASE : 당김 감지 · "됐어"
+    FIND_HAND --> PUT_BACK : 사람 없음 (둘러봐도) · 너무 가까움
+    FIND_HAND --> FIT_DIST : 조금 멂 (한 번 다가감)
+    FIND_HAND --> GIVE : 손 높이 (못 보면 기본 높이)
+    FIT_DIST --> GIVE : 몸 한 번 돌리기
+    GIVE --> WAIT_TAKE : 한 번 내밂 → "여기 있어요"
+    WAIT_TAKE --> RELEASE : 당김 감지 · "됐어" (팔은 안 움직임)
     WAIT_TAKE --> PUT_BACK : 30초 안 가져감 · 그리퍼 뜨거움
     RELEASE --> TURN_BACK : 놓기 → 물러나기 → home
     TURN_BACK --> DONE : 돈 만큼 되돌기
@@ -89,6 +90,7 @@ stateDiagram-v2
 ```
 
 - 실패하면 **FAILED**(집기 전) 또는 **PUT_BACK**(집은 뒤: 공구를 제자리에) → 팔을 아무 데나 뻗지 않는다.
+- **건넬 자리는 한 번만 정한다** (12-07 단순화): 내민 뒤 손이 움직여도 팔은 그대로. 사람이 잡으려고 뻗는 손에 팔이 반응하면 느리고 끼일 수 있어서다. 업계(도요타 HSR·Fetch·PR2·Hello Robot)도 같은 방식 — 마지막 10~20 cm 는 사람이 맞춘다.
 - 코드: `mobile_robot_mission/fetch_mission.py` (`self.state('…')` 가 이 그림의 상자)
 
 ---
@@ -283,6 +285,7 @@ flowchart LR
 ```
 
 **우리 코드**: `handover.py` `HandFilter`, `OneEuro`, `JumpGate`(한 장에 60px 넘게 튀면 3장 연속일 때만 믿음)
+- 12-07 단순화 뒤 임무는 **HandFilter → 매핑**만 쓴다 (손을 한 번 보고 내밂). `JumpGate`·`OneEuro` 는 따라가기용이었고 지금은 보정 도구(give_setup)만 One Euro 를 씀.
 
 ---
 
@@ -439,32 +442,29 @@ sequenceDiagram
 
 ## 15. 사람·손 다시 찾기 (상태 흐름)
 
-**한 줄**: 놓치면 **잠깐 기다림 → 마지막 방향 → 둘러보기 → 횟수 제한 → 포기**. Nav2 따라가기 서버(opennav_following)와 같은 표준 흐름.
+**한 줄**: 사람이 **있나**만 확인하고(없으면 마지막 방향 → 좌우 한 번 → 포기), 손은 **한 번** 본다. Nav2 따라가기 서버(opennav_following)의 "마지막 방향 → 둘러보기 → 횟수 제한" 흐름을 한 바퀴만 쓴다.
 
 ```mermaid
 flowchart TB
-    START(["공구 집음"]) --> LOOK["손 찾기 3초<br/>(손을 처음 보면 2초 더)"]
-    LOOK -->|"찾음 · 그 사람 방향 ±20°"| CLOSE{"라이다: 0.6 m 보다 가까움?"}
-    CLOSE -->|"아니오"| GIVE(["몸 돌리기 → 거리 맞추기 → 내밂"])
-    CLOSE -->|"예 · 한 번 부탁해도 가까움"| PUT
-    LOOK -->|"못 찾음"| WHY{"왜?"}
-    WHY -->|"손 카메라 영상 없음"| PUT(["공구 제자리에 넣고 home"])
-    WHY -->|"몸이 화면 위로 잘림"| SAY1["'한 걸음만 뒤로'"]
-    WHY -->|"사람은 보이는데 손 안 내밂"| SAY2["'그리퍼 쪽으로 손을'"]
-    WHY -->|"안 보임"| SCAN["그 방향 → +30° → −30°<br/>돌고 · 멈추고 · 0.6초 보기"]
-    SAY1 --> NEXT{"3번 했나?"}
-    SAY2 --> NEXT
-    SCAN --> NEXT
-    NEXT -->|"아니오"| LOOK
-    NEXT -->|"예"| PUT
+    START(["공구 집음"]) --> HERE{"사람 있나?<br/>손 카메라(그 방향 ±20°)<br/>또는 앞 카메라(정면)"}
+    HERE -->|"없음"| SCAN["그 방향 → +30° → −30°<br/>돌고 · 멈추고 · 0.6초 보기"]
+    SCAN -->|"못 찾음"| PUT(["공구 제자리에 넣고 home"])
+    SCAN -->|"찾음"| ASK
+    HERE -->|"있음"| ASK["'손을 내밀어 주세요'<br/>최대 6초 한 번 봄"]
+    ASK -->|"내민 손"| HV["그 손 높이"]
+    ASK -->|"못 봄"| DV["기본 높이<br/>(보정 가운데)"]
+    HV --> CLOSE{"뻗기 직전 라이다:<br/>0.6 m 보다 가까움 · 못 잼?"}
+    DV --> CLOSE
+    CLOSE -->|"예 · 한 번 부탁해도"| PUT
+    CLOSE -->|"아니오"| GIVE(["몸 한 번 → 한 번 내밂 → 기다림"])
     classDef safe fill:#fdecec,stroke:#d9534f
     class PUT safe
 ```
 
 - **그 사람 방향(±20°) 안의 손에만** 건넴 → 옆 사람 손에 안 줌.
-- 손을 처음 본 뒤 2초 더 기다림 (12-02: 고른 채 안정 전에 시간이 끝남).
+- "한 걸음 뒤로" 같은 이유별 안내는 없앴다: 건넬 거리(1.04 m)에선 아래 카메라에 어깨가 원래 잘려서 잘못 울렸다 (12-07).
 
-**우리 코드**: `mobile_robot_mission/fetch_mission.py` `find_hand()`, `why_no_hand()`, `search_person()`, `room_to_give()`
+**우리 코드**: `mobile_robot_mission/fetch_mission.py` `present()`, `person_here()`, `search_person()`, `room_to_give()`
 
 ---
 

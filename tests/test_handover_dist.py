@@ -125,22 +125,26 @@ def test_a_bit_far_drives_then_rechecks_and_arm_only_after():
     assert 'arm' in io.order[:i] and io.order[i + 1] == 'arm'
 
 
-def test_too_far_asks_person_then_drives():
-    io = DistIO([1.6, 0.9, 0.70])
+def test_too_far_no_prompt_no_drive_still_gives():
+    """12-07 단순화: 많이 멀면 '가까이 와 주세요' 없이 그대로 내밂 (사람이 와서 잡음). 바퀴는 0.4 m 안일 때만."""
+    io = DistIO([1.6, 1.6])
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert any('가까이' in s for s in io.said) and io.drives == [0.70]
+    assert io.drives == [] and not any('가까이' in s for s in io.said)
+    assert io.runs[-1] == ('release', 2, None)
 
 
-def test_too_close_asks_to_step_back_never_reverses():
+def test_too_close_asks_once_then_puts_back_never_reverses():
     io = DistIO([0.4, 0.4, 0.4])
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert io.drives == [] and any('뒤로' in s for s in io.said)
+    assert io.drives == [] and sum('뒤로' in s for s in io.said) == 1
+    assert io.runs[-1][0] == 'pick_driver-rev'
 
 
-def test_no_distance_measured_still_gives():
+def test_no_distance_measured_does_not_extend():
+    """팔 뻗기 직전 사람 거리를 못 재면 뻗지 않는다 (0.6 m 검사를 건너뛰지 않게)."""
     io = DistIO([])
     assert FetchMission(io, 'driver', hand=HAND).run() == 'DONE'
-    assert io.drives == []
+    assert io.drives == [] and io.runs[-1][0] == 'pick_driver-rev'
 
 
 def test_follow_not_stopped_refuses_before_moving_anything():

@@ -1,8 +1,8 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: 2026-12-02 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: 2026-12-07 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 
-새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~20번) 순서로 읽고 시작한다. 원리 공부는 `docs/PRINCIPLES.md`.
+새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~22번) 순서로 읽고 시작한다. 원리 공부는 `docs/PRINCIPLES.md`.
 
 ---
 
@@ -23,7 +23,7 @@
 | 음성 ("핑키야, …") | 됨 |
 | 받쳐줘 / 됐어 (트레이) | 됨 (웨이포인트 재생) |
 | 이리 와 | 건넴 거리 D(1.04 m)에서 멈춤. **실기 재확인 필요** (방금까지 노드가 기본으로 안 켜졌었음 → 고침) |
-| 드라이버 가져와줘 | 집기 → 손 찾기 → 몸 돌리기 → 거리 맞추기(가면서 방향도) → 손 높이로 내밂 → 당김 감지(위치+전류) → 놓기 → 되돌기. 실기 4회 성공 |
+| 드라이버 가져와 | 12-07 `main`(카메라 두 대) 실기 7번: 성공 5, 제자리에 넣기 2, 평균 55초. → **`feat/simple-fetch`**(D22): 사람 확인 → 손 한 번 보기(못 보면 기본 높이) → 거리·몸 한 번 → 한 번 내밂 → 팔 안 움직이고 당김 대기. **실기 미확인** |
 | 멈춰 / 제자리로 가 | 됨 |
 | 스패너 경로 | 아직 안 찍음 |
 | ○○로 가 (지도) | 아직 없음 |
@@ -40,7 +40,7 @@ robot                        # 전부 켜짐 (팔·음성·카메라·이리 와
 cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
 python -m colcon build --packages-up-to mobile_robot && source install/setup.bash
 # 테스트 (저장소 맨 위, ROS·팔 없이)
-python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스트 + Jazzy 빌드)
+python3 -m pytest -q tests        # 134개 (GitHub 에 올리면 CI 가 테스트 + Jazzy 빌드)
 ```
 - 숫자 기록(당김 대기·온도·인식 속도): `~/robot_logs/YYYYMMDD/*.log`, 노드 로그: `~/.ros/log/latest`
 - 녹화: `~/handover_logs/<시각>-<작업>/` (video.mp4, frames.csv, wrists.csv)
@@ -84,7 +84,9 @@ python3 -m pytest -q tests        # 114개 (GitHub 에 올리면 CI 가 테스�
 4. **모방학습** → 결과 내기 (계획: `docs/IL_PLAN.md`, 그리퍼는 열기/쥐기 두 값, 정책은 pick 구간만)
 
 ## 4. 남은 문제·관찰
-- 손이 화면 맨 위(v=10~30)에 걸리면 위치가 부정확 → '다시 맞춤'이 바로 뜰 수 있음. 반복되면 가장자리 손 무시.
+- 손이 화면 맨 위(v=10~30)에 걸리면 높이가 부정확 (12-07 부터 다시 맞춤은 없음 → 사람이 맞춤).
+- 당김 여유: 12-07 가장 약한 당김이 전류 29 (기준 25). 잘못 놓거나 못 놓으면 `cur_delta` 재측정(`pull_probe`).
+- 손 카메라 인식이 1.7~7장/s 로 느려지는 경고 (노트북 부하). 손 한 번 보기는 3장/s 까지 시험으로 확인.
 - 보정은 서는 거리에 민감: 멀면 숙이고(1.08 m), 가까우면 손이 화면 밖. 어깨 기준 높이로 저장하는 방식이 근본 해결 후보(교차 검증 필요).
 - Lenovo 카메라 시야각 미측정(70° 가정), 스패너 경로 미교시, 지도·Nav2 없음, 팀 통합(`/robot/status`) 없음.
 - 구조 메모: 임무 요청·손목 좌표·사건이 JSON 글자 토픽(23곳) → 나중에 타입 메시지 + 가져와줘 Action.
