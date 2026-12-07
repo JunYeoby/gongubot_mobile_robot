@@ -93,6 +93,8 @@ def test_arm_move_plan_matches_tray_teach_timing_and_refuses_far_start():
     assert [t for _, t in plan] == [0.6, 2.6, 3.2]              # 0.6 최소, 40 단위 / 20 = 2 s, 1 단위 천천히 → 0.6 최소
     assert am.check([0.0] * 5, plan) == ''
     assert '멂' in am.check([0.5, 0, 0, 0, 0], plan)             # 지금 자세가 첫 점에서 0.5 rad(≈29°) 떨어짐
-    assert '경계' in am.check([3.1, 0, 0, 0, 0], am.timeline([3.1] + [0.0] * 4, [([3.12, 0, 0, 0, 0], False)]))
+    assert '경계' in am.check([0, 3.1, 0, 0, 0], am.timeline([0.0, 3.1, 0, 0, 0], [([0, 3.12, 0, 0, 0], False)]))
+    assert am.check([3.1, 0, 0, 0, 0], am.timeline([3.1] + [0.0] * 4, [([3.12, 0, 0, 0, 0], False)])) == ''   # pan 은 정면까지 (D26)
+    assert '경계' in am.check([3.2, 0, 0, 0, 0], am.timeline([3.2] + [0.0] * 4, [([3.26, 0, 0, 0, 0], False)]))
     assert am.timeline([0.0] * 5, pts, speed=5.0)[-1][1] == plan[-1][1]     # 1.0 넘게 빠르게는 안 됨
     assert [p[0] for p in am.path_points(seq, 'p', reverse=True)][0] == pts[-1][0]

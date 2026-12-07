@@ -412,7 +412,7 @@ class ArmNode(Node):
             path = path[max(0, int(req.get('start', 1)) - 1):]
         bad = core.check_limits(path)
         if bad:
-            return None, '경계(±98.5) 밖 자세: ' + ', '.join(bad)
+            return None, '경계(pan ±103, 나머지 ±98.5) 밖 자세: ' + ', '.join(bad)
         return (path, 'moving_run', after), ''
 
     # ---------- 서비스·액션 ----------
