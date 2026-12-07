@@ -1,0 +1,32 @@
+# 팔 ros2_control 컨트롤러. 켤 때는 joint_state_broadcaster 만 (읽기만), arm/gripper 는 launch 에서 motion:=true 일 때만.
+/**:
+  controller_manager:
+    ros__parameters:
+      update_rate: 100  # Hz
+      joint_state_broadcaster:
+        type: joint_state_broadcaster/JointStateBroadcaster
+      arm_controller:
+        type: joint_trajectory_controller/JointTrajectoryController
+      gripper_controller:
+        type: position_controllers/GripperActionController
+
+/**:
+  arm_controller:
+    ros__parameters:
+      joints: [joint1, joint2, joint3, joint4, joint5]
+      command_interfaces: [position]
+      state_interfaces: [position, velocity]
+      allow_partial_joints_goal: true
+      constraints:                       # 따라가는 오차가 크면 멈춤 (부딪힘·막힘). 3단계 실기에서 다시 맞춤
+        stopped_velocity_tolerance: 0.05
+        goal_time: 1.0
+        joint1: {trajectory: 0.35, goal: 0.05}
+        joint2: {trajectory: 0.35, goal: 0.05}
+        joint3: {trajectory: 0.35, goal: 0.05}
+        joint4: {trajectory: 0.35, goal: 0.05}
+        joint5: {trajectory: 0.35, goal: 0.05}
+
+/**:
+  gripper_controller:
+    ros__parameters:
+      joint: gripper_joint_1

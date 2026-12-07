@@ -39,3 +39,19 @@ jobs:
             ros2 pkg executables $p
           done
           ros2 pkg executables twist_mux
+      - name: 팔 ros2_control URDF (xacro → check_urdf, 로보티즈 팔 모양 패키지와 함께)
+        shell: bash
+        run: |
+          apt-get install -y -qq ros-jazzy-xacro liburdfdom-tools git > /dev/null
+          git clone -q --depth 1 -b jazzy https://github.com/ROBOTIS-GIT/open_manipulator.git /tmp/om
+          mkdir -p /tmp/omws/src && cp -r /tmp/om/open_manipulator_description /tmp/omws/src/
+          source /opt/ros/jazzy/setup.bash
+          (cd /tmp/omws && colcon build --packages-select open_manipulator_description > /dev/null)
+          source /tmp/omws/install/setup.bash && source install/setup.bash
+          X=install/mobile_robot_arm_control/share/mobile_robot_arm_control/urdf/mobile_robot_arm.urdf.xacro
+          for mock in true false; do for tq in false true; do
+            xacro $X use_mock_hardware:=$mock torque:=$tq > /tmp/arm.urdf
+            check_urdf /tmp/arm.urdf | head -2
+          done; done
+          xacro $X torque:=false | grep -c '<param name="Torque Enable">0</param>' | grep -qx 6
+          xacro $X torque:=true  | grep -c '<param name="Torque Enable">1</param>' | grep -qx 6
