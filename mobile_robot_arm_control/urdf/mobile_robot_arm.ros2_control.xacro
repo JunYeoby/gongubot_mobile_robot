@@ -11,7 +11,7 @@
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
   <!-- 모터 하나. effort_item: 당김 감지용 (XL430 = Present Load, XL330 = Present Current)
        profile_velocity 131 × 0.229 = 30 rpm (tray_teach PROFILE_RPM 과 같음). 그리퍼는 0 (제한 없음, 지금과 같음) -->
-  <xacro:macro name="dxl_joint_gpio" params="name id torque effort_item profile_velocity:=131">
+  <xacro:macro name="dxl_joint_gpio" params="name id torque effort_item profile_velocity:=131 temperature:=false">
     <gpio name="${name}">
       <param name="type">dxl</param>
       <param name="ID">${id}</param>
@@ -21,6 +21,7 @@
       <state_interface name="Present Position"/>
       <state_interface name="Present Velocity"/>
       <state_interface name="${effort_item}"/>
+      <xacro:if value="${temperature}"><state_interface name="Present Temperature"/></xacro:if>
     </gpio>
   </xacro:macro>
 
@@ -74,7 +75,7 @@
         <xacro:dxl_joint_gpio name="dxl13" id="13" torque="${torque}" effort_item="Present Load"/>
         <xacro:dxl_joint_gpio name="dxl14" id="14" torque="${torque}" effort_item="Present Current"/>
         <xacro:dxl_joint_gpio name="dxl15" id="15" torque="${torque}" effort_item="Present Current"/>
-        <xacro:dxl_joint_gpio name="dxl16" id="16" torque="${torque}" effort_item="Present Current" profile_velocity="0"/>
+        <xacro:dxl_joint_gpio name="dxl16" id="16" torque="${torque}" effort_item="Present Current" profile_velocity="0" temperature="true"/>  <!-- 그리퍼 온도: 오래 쥐면 데워짐 (hot_temp) -->
       </xacro:unless>
     </ros2_control>
   </xacro:macro>

@@ -312,6 +312,17 @@ flowchart TB
      - 켤 때 이미 힘이 들어간 경우는 고치지 않음: 드라이버가 켤 때 내부 주소 설정을 위해 힘을 끄는 곳이 여럿이라 범위가 큼 → 시작을 거절(팔은 버팀)하고, 사람이 받친 채 힘을 빼는 절차로.
      - `arm_torque off`: /joint_states 가 home(tray_seq 첫 점) ±10 단위 안일 때만 힘 OFF.
 
+24. **팔 기능을 ROS 표준 구조로 옮김 (ros2_control 4단계)** (2026-12-07, `feat/ros2-control`, 실기 전)
+   - 2·3단계 실기 통과: 힘 켤 때 튀지 않음, Ctrl+C 해도 힘 유지(패치), `arm_torque off` 는 home 에서만, `arm_move` 로 pan·손목 조금 움직이기·pick 경로 가기/돌아오기 (끝에서 3° 덜 가서 '도착 실패' → 도착 허용 0.05 → 0.12 rad).
+   - 처음엔 "소켓 약속은 그대로 두고 서버만 바꾸기"(지름길)를 제안했으나, 사용자가 원래 계획(WHY_ROS2_CONTROL 4장: 표준 인터페이스)을 짚어 그대로 감.
+   - 구조 (업계·로보티즈와 같은 층):
+     - 밑: ros2_control 표준만. 경로 컨트롤러 하나에 관절 5개 + 그리퍼 = 로보티즈 `omx_f_follower_ai`(모방학습용) 구성과 같음. 상태는 `/joint_states`·`/dynamic_joint_states`(모터 전류·부하·그리퍼 온도).
+     - 가운데: `arm_node` = 예전 arm_server 규칙을 ROS 안에서 (ROS 없는 계산은 `arm_core`, 테스트). 쥐기/열기 점에서 멈추고 1초, 스르르 열기, 경계 거부, 찍어 둔 범위 밖 거부, 부딪힘은 컨트롤러의 경로 오차 한계(0.35 rad ≈ 예전 12 단위)로 멈춤, home 이면 힘 OFF.
+     - 위: 이름은 그대로 (`/arm/state`, `/arm/support·done·stop`) + 임무용 `/arm/run` 액션(타입 메시지 `ArmRun`·`ArmWaypoint`). `fetch_mission.py` 는 그대로, `mission_node` 의 팔 함수만 액션·표준 토픽으로 (`arm_ros.py`).
+   - 당김 기준이 그대로 맞는 이유: LeRobot 이 'Present_Current' 로 읽던 값과 XL430 'Present Load' 가 같은 주소(126)의 원시값.
+   - 전환 스위치: `robot arm_backend:=ros2_control` (기본은 아직 `lerobot`). 보정 도구(give_setup·give_sweep·pull_probe·reach_measure)는 아직 소켓(LeRobot) 쪽.
+   - 이번에 빠진 것: 기다리는 동안 그리퍼 전류 낮추기(350 mA). 드라이버에서 값을 바꾸는 서비스는 힘을 빼 버려서 안 씀 → 다음에 'Goal Current' 를 명령 통로로.
+
 **남은 문제 (2026-11-30 실기, 6번 이전)**: 동작은 부드럽게 되지만, **손을 올려도 그리퍼가 손과 같은 높이로 오지 않는다.** 화면 비율끼리는 맞췄는데, 그리퍼가 화면 가운데에 있지 않고 카메라가 위에서 비스듬히 보기 때문에 "손이 화면 y=300 일 때 그리퍼가 실제로 거기 있는지"는 아무도 맞추지 않았다. → 다음: 범위(기울기)는 지금처럼 두고, **그리퍼 위치에 손을 한두 번 대서 위치(오프셋)만 맞추기.** 점이 적고 범위가 넓어 30px 노이즈의 영향이 작다.
 
 ### D13. 모방학습(IL) 계획: 그리퍼는 따로 다룬다

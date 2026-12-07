@@ -25,6 +25,7 @@ setup(
             'arm_bridge = mobile_robot_arm.arm_bridge:main',
             'arm_torque = mobile_robot_arm.arm_torque:main',
             'arm_move = mobile_robot_arm.arm_move:main',
+            'arm_node = mobile_robot_arm.arm_node:main',
         ],
     },
 )

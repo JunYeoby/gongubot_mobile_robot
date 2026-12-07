@@ -48,6 +48,8 @@ colcon build --packages-up-to mobile_robot_arm_control && source install/setup.b
 | 2 home 에서 힘만 | `torque:=true` | ON (home) |
 | 3 천천히 움직이기 | `torque:=true motion:=true` | ON |
 
+4단계 (팔 기능 전체, 실기 전): `robot arm_backend:=ros2_control` → 이 실행 파일(힘 ON·경로 컨트롤러) + `arm_node`(예전 arm_server 규칙) 가 같이 켜짐. 임무·음성은 그대로.
+
 3단계 움직이기 (다른 터미널): `ros2 run mobile_robot_arm arm_move nudge joint1 0.15` → `arm_move path pick_driver` (공구는 빼 두고).
 속도·모양은 지금 팔 서버와 같음(점마다 멈췄다 출발, 20 단위/s, 천천히 5), 모터 자체 속도 상한 30 rpm(RAM, `Profile Velocity`), 시작점이 18° 넘게 멀면 거부, Ctrl+C = 그 자리에 멈춤.
 

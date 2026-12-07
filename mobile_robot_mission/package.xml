@@ -15,6 +15,8 @@
   <exec_depend>std_srvs</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
   <exec_depend>mobile_robot_arm</exec_depend>
+  <exec_depend>mobile_robot_interfaces</exec_depend>
+  <exec_depend>control_msgs</exec_depend>
   <exec_depend>mobile_robot_common</exec_depend>
 
   <export>

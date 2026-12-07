@@ -97,6 +97,9 @@ class MissionNode(Node):
         p = self.declare_parameter
         self.take_timeout = p('take_timeout', 30.0).value
         self.port = int(p('arm_port', 5577).value)
+        # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
+        self.arm_backend = p('arm_backend', 'lerobot').value
+        self.ros_arm = None
         self.grasp_min = p('grasp_min', 48.2).value
         self.use_pull = p('use_pull', True).value
         self.pull_delta = p('pull_delta', 0.6).value
@@ -153,6 +156,9 @@ class MissionNode(Node):
         self.confirm = threading.Event()
         self.last_tool, self.last_gave, self.last_yaw = None, False, 0.0
         self.yaw = None
+        if self.arm_backend == 'ros2_control':
+            from .arm_ros import RosArm
+            self.ros_arm = RosArm(self)
         self.set_state('IDLE')
         self.get_logger().info('mission_node 시작: /mission/request 대기')
 
@@ -177,7 +183,14 @@ class MissionNode(Node):
                                                       ensure_ascii=False)))
 
     def arm_state(self):
+        if self.ros_arm:
+            return self.ros_arm.state()
         return send('status', port=self.port)['state']
+
+    def arm_stop(self):
+        if self.ros_arm:
+            return self.ros_arm.stop()
+        return send('stop', port=self.port)
 
     def has_path(self, name):
         try:
@@ -187,10 +200,14 @@ class MissionNode(Node):
             return False
 
     def arm_run(self, seq, after, reverse=False, **extra):
+        if self.ros_arm:
+            return self.ros_arm.run(seq, after, reverse, **extra)
         r = send('run', port=self.port, seq=seq, after=after, reverse=reverse, **extra)
         return r['ok'], r['msg']
 
     def arm_wait(self):
+        if self.ros_arm:
+            return self.ros_arm.wait(self.cancel.is_set)
         time.sleep(0.3)                               # 서버가 moving_run 으로 바뀔 시간
         sent_stop = False
         while True:
@@ -268,6 +285,8 @@ class MissionNode(Node):
         return self.cancel.is_set()
 
     def arm_sense(self):
+        if self.ros_arm:
+            return self.ros_arm.sense()
         r = send('sense', port=self.port)
         return {k: r[k] for k in ('grip_pos', 'arm_dev', 'q', 'grip_temp', 'cur') if k in r}   # cur 빠뜨렸던 버그 (2026-12-01)
 
@@ -522,7 +541,7 @@ class MissionNode(Node):
             except Exception as e:                     # 코드 문제로 임무가 죽어도 팔은 멈춘 채 들고 있고, 정리할 길을 남긴다
                 self.get_logger().error(f'임무 중 오류: {e!r}\n{traceback.format_exc()}')
                 self.event('❌', f'임무 중 오류: {e!r} → "됐어"로 공구를 제자리에')
-                send('stop', port=self.port)
+                self.arm_stop()
                 self.say('문제가 생겨서 멈췄어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
                 self.set_state('STOPPED')
                 return
@@ -543,7 +562,7 @@ class MissionNode(Node):
         if cmd == 'cancel':
             if self.busy():
                 self.cancel.set()
-                send('stop', port=self.port)
+                self.arm_stop()
             return
 
         if cmd == 'confirm':
@@ -584,7 +603,7 @@ class MissionNode(Node):
         if self.busy():                                # 가져와줘 하는 중 → 멈추고 → 정리
             self.say('하던 걸 멈추고 공구를 제자리에 넣을게요.')
             self.cancel.set()
-            send('stop', port=self.port)
+            self.arm_stop()
 
             def after():
                 while self.busy():
@@ -599,7 +618,7 @@ class MissionNode(Node):
             tool, gave, yaw = self.last_tool, self.last_gave, self.last_yaw
             self.start(lambda: recover(self, tool, gave, yaw))
             return
-        r = send('home', port=self.port)
+        r = self.ros_arm.call('home') if self.ros_arm else send('home', port=self.port)
         if r.get('ok'):
             self.say('이미 제자리에 있어요.' if r.get('msg') == 'already' else '제자리로 돌아갈게요.')
         else:
