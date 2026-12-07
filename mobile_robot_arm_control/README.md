@@ -40,6 +40,13 @@ rosdep install --from-paths src/dynamixel_hardware_interface src/open_manipulato
 colcon build --packages-up-to mobile_robot_arm_control && source install/setup.bash
 ```
 
+### 패치가 바뀌었을 때 (예: 12-07 힘 상태 버그 수정)
+```bash
+cd ~/robotis_src/dynamixel_hardware_interface && git checkout -- . && git apply ~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm_control/patches/dhi-torque-off-on-stop.patch
+cd ~/vicpinky_ws && colcon build --packages-up-to mobile_robot_arm_control mobile_robot_bringup && source install/setup.bash
+```
+이름공간: 팔 ros2_control 은 `/omx` 아래 (`/omx/joint_states`, `ros2 control list_controllers -c /omx/controller_manager`).
+
 ## 단계
 | 단계 | 명령 | 팔 힘 |
 |---|---|---|
