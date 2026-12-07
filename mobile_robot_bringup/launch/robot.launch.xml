@@ -22,8 +22,8 @@
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
-  <!-- 팔 연결: lerobot(예전 소켓, 기본) / ros2_control(새, 실기 확인 중 D24) -->
-  <arg name="arm_backend" default="lerobot"/>
+  <!-- 팔 연결: ros2_control(기본, 12-07 실기 통과 D25) / lerobot(예전 소켓: 보정 도구 give_setup·give_sweep·pull_probe·reach_measure 쓸 때) -->
+  <arg name="arm_backend" default="ros2_control"/>
   <!-- 조정값(당김·잡았나·기다리는 시간·카메라 위치)은 config/mobile_robot.yaml. 빌드 없이 시험: params_file:=$HOME/my.yaml -->
   <arg name="params_file" default="$(find-pkg-share mobile_robot_bringup)/config/mobile_robot.yaml"/>
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.

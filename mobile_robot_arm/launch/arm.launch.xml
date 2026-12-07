@@ -4,7 +4,7 @@
                   arm_server 는 python -I 로 실행: ROS 가 잡아 둔 PYTHONPATH(파이썬 3.12)가 3.10 venv 에 섞이지 않게
      ros2_control (새)  arm_control (로보티즈 드라이버 + 우리 설정, 힘 켜고 경로 컨트롤러까지) + arm_node -->
 <launch>
-  <arg name="backend" default="lerobot"/>
+  <arg name="backend" default="ros2_control"/>
   <arg name="output" default="screen"/>
   <!-- 팔 서버는 따로: robot 명령은 화면으로 받아 안전에 관한 줄(힘 OFF/유지, 거부, 부딪힘)만 남김 -->
   <arg name="server_output" default="$(var output)"/>

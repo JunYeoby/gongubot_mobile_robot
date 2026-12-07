@@ -98,7 +98,7 @@ class MissionNode(Node):
         self.take_timeout = p('take_timeout', 30.0).value
         self.port = int(p('arm_port', 5577).value)
         # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
-        self.arm_backend = p('arm_backend', 'lerobot').value
+        self.arm_backend = p('arm_backend', 'ros2_control').value
         self.ros_arm = None
         self.grasp_min = p('grasp_min', 48.2).value
         self.use_pull = p('use_pull', True).value
