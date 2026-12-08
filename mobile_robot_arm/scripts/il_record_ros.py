@@ -331,7 +331,6 @@ def main():
                 arm.go(home, c.GRIP_OPEN)
                 arm.torque_off_at_home(d)
         finally:
-            cams.close()
             arm.close()
         return
     try:
