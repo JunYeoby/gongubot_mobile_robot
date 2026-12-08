@@ -185,10 +185,31 @@ class Arm:
         t = time.time() + 3
         while not all(f.done() for f in futs) and time.time() < t:
             time.sleep(0.02)
-        ok = all(f.done() and f.result().accepted for f in futs)
-        time.sleep(dt + 0.3)
-        if not ok:
+        if not all(f.done() and f.result().accepted for f in futs):
             raise SystemExit('팔로워 컨트롤러가 움직임을 거절함')
+        res = [f.result().get_result_async() for f in futs]
+        t = time.time() + dt + 3
+        while not all(r.done() for r in res) and time.time() < t:
+            time.sleep(0.02)
+        # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸)
+        now = self.follower()
+        off = max(abs(q[m] - now[m]) for m in c.ARM)
+        if off > 0.12:
+            raise SystemExit(f'팔이 목표에 못 감 (차이 {c.units(off):.0f}단위). 힘이 꺼졌거나 걸린 것 같습니다.')
+
+    def torque_on(self):
+        """지금 자리에서 힘 켜기 (먼저 지금 자세를 목표로 → 켜는 순간 튀지 않게)."""
+        from std_srvs.srv import SetBool
+        cur = self.follower()
+        self.stream(cur, cur['gripper_joint_1'], dt=0.2)
+        time.sleep(0.4)
+        if not self.cli_torque.wait_for_service(timeout_sec=3.0):
+            raise SystemExit('힘 켜기 서비스가 없음 → 터미널 A 확인')
+        fut = self.cli_torque.call_async(SetBool.Request(data=True))
+        t = time.time() + 3
+        while not fut.done() and time.time() < t:
+            time.sleep(0.05)
+        time.sleep(0.5)
 
     def torque_off_at_home(self, d):
         from std_srvs.srv import SetBool
@@ -298,6 +319,7 @@ def main():
     if a.go_home:
         try:
             arm.ready(leader=False)                  # 리더가 없어도 home 으로는 갈 수 있게
+            arm.torque_on()
             say('  공구를 쥐고 있으면 먼저 손으로 받아 주세요.  [Enter]')
             if keys.wait() != 'q':
                 arm.go(c.up_from(arm.follower(), p3, p4), c.GRIP_OPEN)
@@ -314,6 +336,7 @@ def main():
         f = arm.follower()
         if not core.at_home({LR[n]: rad_to_lerobot(LR[n], v) for n, v in f.items() if n in LR}, d):
             raise SystemExit('팔로워가 home 이 아닙니다. home 에 둔 뒤 터미널 A 부터 다시 켜세요.')
+        arm.torque_on()                              # 지난번 끝에 home 에서 힘을 뺐으면 다시 켬 (home 이라 안전)
 
         say('\n  리더 그리퍼를 활짝 연 채로 Enter')
         if keys.wait() == 'q':
