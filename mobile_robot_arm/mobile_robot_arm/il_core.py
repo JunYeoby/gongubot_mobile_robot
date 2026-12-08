@@ -11,12 +11,13 @@ ARM = NAMES[:5]
 DOWN = ('joint2', 'joint3', 'joint4')            # 들기·팔꿈치·손목 = 내려가기/올라오기
 U = math.pi / 100                                # LeRobot 1단위 [rad] (≈1.8°)
 
-FPS = 15
+FPS = 15                     # 녹화(저장) 속도
+SUB = 3                      # 따라가기는 녹화의 3배(45 Hz)로 → 덜 굼뜨게 (12-08)
 MATCH_TOL = 4 * U            # 리더-팔로워 관절 차이가 전부 이 안이면 시작
 JUMP = 12 * U                # 리더가 한 프레임에 이보다 많이 움직이면 = 놓침 → 멈춤
 STEP = 6 * U                 # 팔로워에 보내는 값은 직전보다 프레임당 이만큼까지만
 DEEP = 1.4                   # 찍어 둔 3→4 내려가기의 이 배보다 깊으면 멈춤 (트레이 바닥 보호)
-GRIP_OPEN = lerobot_to_rad('gripper', 54.0)   # 녹화 스크립트 --open 으로 조정
+GRIP_OPEN = lerobot_to_rad('gripper', 56.0)   # 칸 위에서 딱 맞음 (12-08), --open 으로 조정
 GRIP_FIRM = lerobot_to_rad('gripper', 10.0)
 
 
@@ -41,9 +42,9 @@ def up_from(q, p3, p4):
     return out
 
 
-def follow_step(sent, target):
-    """보낼 다음 팔 자세: 목표 쪽으로 관절마다 STEP 까지만."""
-    return {m: sent[m] + max(-STEP, min(STEP, target[m] - sent[m])) for m in ARM}
+def follow_step(sent, target, step=STEP):
+    """보낼 다음 팔 자세: 목표 쪽으로 관절마다 step 까지만."""
+    return {m: sent[m] + max(-step, min(step, target[m] - sent[m])) for m in ARM}
 
 
 def jumped(prev, cur):

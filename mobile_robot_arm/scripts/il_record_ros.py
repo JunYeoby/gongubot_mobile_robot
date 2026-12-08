@@ -169,7 +169,7 @@ class Arm:
         cur = self.follower()
         self.stream(cur, cur['gripper_joint_1'] if grip is None else grip, dt=0.3)
 
-    def go(self, q, grip, vel=SLOW):
+    def go(self, q, grip, vel=SLOW, tol=0.12):
         """혼자 움직임: 지금 자세 → q (팔), 그리퍼 → grip. 끝날 때까지 기다림."""
         from control_msgs.action import FollowJointTrajectory
         cur = self.follower()
@@ -195,7 +195,7 @@ class Arm:
         # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸)
         now = self.follower()
         off = max(abs(q[m] - now[m]) for m in c.ARM)
-        if off > 0.12:
+        if off > tol:
             raise SystemExit(f'팔이 목표에 못 감 (차이 {c.units(off):.0f}단위). 힘이 꺼졌거나 걸린 것 같습니다.')
 
     def torque_on(self):
@@ -297,7 +297,7 @@ def main():
     ap.add_argument('--test', action='store_true')
     ap.add_argument('--go-home', action='store_true', help='멈춘 자리에서 위로 빼고 칸 위 → home → 힘 빼기 (공구는 먼저 손으로 받기)')
     ap.add_argument('--root', default=os.path.expanduser('~/il_data'))
-    ap.add_argument('--open', type=float, default=54.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게, 58 = 예전)')
+    ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게)')
     a = ap.parse_args()
     c.GRIP_OPEN = lerobot_to_rad('gripper', a.open)
 
@@ -406,15 +406,18 @@ def main():
             t0, latched, q_grasp, why = time.time(), None, None, ''
             sent = dict(p3)
             prev = arm.leader()
+            tick = 0
             while True:
                 if time.time() - t0 > EP_MAX:
                     why = '시간 초과'
                     break
                 tic = time.time()
+                rec = tick % c.SUB == 0                         # 3번에 1번만 저장 (15 fps)
+                tick += 1
                 try:
                     lq = arm.leader()
                     fq = arm.follower()
-                    frames = cams.read()
+                    frames = cams.read() if rec else None
                 except Exception as e:
                     why = f'읽기 실패 ({e})'
                     break
@@ -428,10 +431,10 @@ def main():
                 if latched is None and grip.closed(lq['gripper_joint_1']):
                     latched, gripping, q_grasp = time.time(), True, dict(fq)
                     say('     쥠 ✊ (1초 뒤 끝)')
-                sent = c.follow_step(sent, lq)
+                sent = c.follow_step(sent, lq, c.STEP / c.SUB)   # 속도 제한은 그대로 (초당 같은 양)
                 g = c.GRIP_FIRM if latched else c.GRIP_OPEN
-                arm.stream(sent, g)
-                if ds is not None:
+                arm.stream(sent, g, dt=0.08)
+                if ds is not None and rec:
                     frame = {'observation.state': np.array([fq[n] for n in c.NAMES], np.float32),
                              'action': np.array([sent[m] for m in c.ARM] + [g], np.float32), 'task': task}
                     for kk, img in frames.items():
@@ -442,7 +445,7 @@ def main():
                     break
                 if latched and time.time() - latched > AFTER_GRIP:
                     break
-                time.sleep(max(0.0, 1.0 / c.FPS - (time.time() - tic)))
+                time.sleep(max(0.0, 1.0 / (c.FPS * c.SUB) - (time.time() - tic)))
             arm.hold_here(c.GRIP_FIRM if gripping else c.GRIP_OPEN)
             if latched is None and not why:
                 why = '안 쥠'
@@ -468,8 +471,8 @@ def main():
                 say('  ↩️ 같은 방법으로 다시')
 
             if gripping and q_grasp is not None:
-                arm.go(q_grasp, c.GRIP_FIRM)
-                arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW)          # 그 자리에서 열기
+                arm.go(q_grasp, c.GRIP_FIRM, tol=0.3)           # 공구가 바닥에 닿아 조금 덜 갈 수 있음
+                arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW, tol=0.3)  # 그 자리에서 열기
                 gripping = False
                 arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_OPEN)
             else:

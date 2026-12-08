@@ -8,7 +8,7 @@ def test_units_and_grip_values():
     assert abs(c.U * 100 - math.pi) < 1e-12
     assert c.GRIP_FIRM < c.GRIP_OPEN                         # 꽉 = 더 닫힘
     q = c.to_rad({'shoulder_pan': 0.0, 'gripper': 58.0})
-    assert abs(q['joint1'] - 0.0) < 0.01 and abs(q['gripper_joint_1'] - c.GRIP_OPEN) < 1e-9
+    assert abs(q['joint1'] - 0.0) < 0.01 and abs(q['gripper_joint_1'] - c.to_rad({'gripper': 58.0})['gripper_joint_1']) < 1e-9
 
 
 def test_depth_and_up_from_go_back_only_as_far_as_went_down():
@@ -37,3 +37,10 @@ def test_grip_threshold_both_directions():
     g = c.Grip(0.0, 1.0)                                     # 반전된 리더 그리퍼
     assert g.closed(0.8) and not g.closed(0.5)
     assert not c.Grip(0.5, 0.55).ok
+
+
+def test_follow_step_limit():
+    a = {m: 0.0 for m in c.ARM}
+    b = {m: 1.0 for m in c.ARM}
+    s = c.follow_step(a, b, c.STEP / c.SUB)
+    assert all(abs(s[m] - c.STEP / c.SUB) < 1e-12 for m in c.ARM)
