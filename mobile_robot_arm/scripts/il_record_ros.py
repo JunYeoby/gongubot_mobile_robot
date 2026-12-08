@@ -115,14 +115,14 @@ class Arm:
     def _on_l(self, m):
         self.l, self.l_t = dict(zip(m.name, m.position)), time.time()
 
-    def ready(self, timeout=10.0):
+    def ready(self, timeout=10.0, leader=True):
         t = time.time() + timeout
         while time.time() < t:
-            if all(n in self.f for n in c.NAMES) and all(n in self.l for n in c.NAMES):
+            if all(n in self.f for n in c.NAMES) and (not leader or all(n in self.l for n in c.NAMES)):
                 break
             time.sleep(0.1)
-        miss = [w for w, d in (('팔로워(/omx/joint_states)', self.f), ('리더(/leader/joint_states)', self.l))
-                if not all(n in d for n in c.NAMES)]
+        need = [('팔로워(/omx/joint_states)', self.f)] + ([('리더(/leader/joint_states)', self.l)] if leader else [])
+        miss = [w for w, d in need if not all(n in d for n in c.NAMES)]
         if miss:
             raise SystemExit('관절 값이 안 옴: ' + ', '.join(miss) + ' → 터미널 A 의 il_hw.launch.py 확인')
         if not self.ac_arm.wait_for_server(timeout_sec=5.0) or not self.ac_grip.wait_for_server(timeout_sec=5.0):
@@ -133,7 +133,10 @@ class Arm:
             raise RuntimeError('팔로워 관절 값이 끊김')
         return dict(self.f)
 
-    def leader(self):
+    def leader(self, wait=1.0):
+        t = time.time() + wait                       # 잠깐 끊긴 건 기다려 줌
+        while time.time() - self.l_t > 0.5 and time.time() < t:
+            time.sleep(0.02)
         if time.time() - self.l_t > 0.5:
             raise RuntimeError('리더 관절 값이 끊김')
         return dict(self.l)
@@ -285,7 +288,7 @@ def main():
     ds, gripping, saved = None, False, 0
     if a.go_home:
         try:
-            arm.ready()
+            arm.ready(leader=False)                  # 리더가 없어도 home 으로는 갈 수 있게
             say('  공구를 쥐고 있으면 먼저 손으로 받아 주세요.  [Enter]')
             if keys.wait() != 'q':
                 arm.go(c.up_from(arm.follower(), p3, p4), c.GRIP_OPEN)
@@ -337,7 +340,14 @@ def main():
             say('  ② 리더 팔을 칸 위 자세로 맞추세요 (그리퍼는 연 채로, 숫자가 줄어드는 쪽으로)')
             ok_since, last, quit_now = None, 0.0, False
             while True:
-                lq = arm.leader()
+                try:
+                    lq = arm.leader()
+                except RuntimeError:
+                    print('\r\033[K     리더 값이 안 옴 → 터미널 A 의 리더 쪽 확인 (기다리는 중, q = 그만)', end='', flush=True)
+                    if keys.get() == 'q':
+                        quit_now = True
+                        break
+                    continue
                 diff = {m: p3[m] - lq[m] for m in c.ARM}
                 closed = grip.closed(lq['gripper_joint_1'])
                 if time.time() - last > 0.2:
@@ -435,8 +445,8 @@ def main():
         arm.go(home, c.GRIP_OPEN)
         arm.torque_off_at_home(d)
         say('  이제 터미널 A 를 Ctrl+C 로 끄면 됩니다.')
-    except (KeyboardInterrupt, Quit):
-        say('\n  멈춤. 팔은 그 자리에서 힘 유지 → home 으로: 같은 명령에 --go-home')
+    except (KeyboardInterrupt, Quit, RuntimeError) as e:
+        say(f'\n  멈춤{f" ({e})" if isinstance(e, RuntimeError) else ""}. 팔은 그 자리에서 힘 유지 → home 으로: 같은 명령에 --go-home')
         try:
             arm.hold_here(c.GRIP_FIRM if gripping else None)
         except Exception:
