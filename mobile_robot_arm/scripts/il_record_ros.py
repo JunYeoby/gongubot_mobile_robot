@@ -314,8 +314,8 @@ def main():
     say(f'  모방학습 녹화 (ROS): {a.slot}번 칸 ({TOOL_KO.get(a.slot, tool)}) {"[시험: 저장 안 함]" if a.test else ""}')
     say(LINE)
     keys = Keys()
-    cams = Cameras()
-    for k, p in cams.paths.items():
+    cams = None if a.go_home else Cameras()          # home 으로 갈 때는 카메라 필요 없음
+    for k, p in (cams.paths.items() if cams else []):
         say(f'  카메라 {k:5s}: {p}')
     arm = Arm()
     ds, gripping, saved = None, False, 0
@@ -496,7 +496,8 @@ def main():
                 ds.finalize()
         except Exception as e:
             say(f'  (데이터 정리 중 문제: {e})')
-        cams.close()
+        if cams:
+            cams.close()
         arm.close()
 
 
