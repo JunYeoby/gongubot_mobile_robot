@@ -192,13 +192,20 @@ class Arm:
         t = time.time() + dt + 3
         while not all(r.done() for r in res) and time.time() < t:
             time.sleep(0.02)
-        # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸)
-        now = self.follower()
-        # 무게 때문에 몇 단위 처지는 건 정상 → 8단위(0.25 rad) 넘게 못 갔을 때만 멈춤
-        worst = max(c.ARM, key=lambda m: abs(q[m] - now[m]))
-        off = abs(q[worst] - now[worst])
-        if off > tol:
-            raise SystemExit(f'팔이 목표에 못 감 ({worst} 차이 {c.units(off):.0f}단위). 힘이 꺼졌거나 걸린 것 같습니다.')
+        # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸).
+        # 관절 값은 조금 늦게 들어오고 팔도 끝에서 살짝 더 움직이므로, 최대 2초 동안 다시 보며 기다림.
+        codes = [r.result().result.error_code for r in res if r.done()]
+        t_end, t_done = time.time() + 2.0, time.time()
+        while True:
+            now = self.follower()
+            worst = max(c.ARM, key=lambda m: abs(q[m] - now[m]))
+            off = abs(q[worst] - now[worst])
+            if (off <= tol and self.f_t > t_done) or time.time() > t_end:
+                break
+            time.sleep(0.05)
+        if off > tol:                                # 무게로 몇 단위 처지는 건 정상 → 8단위 넘을 때만
+            raise SystemExit(f'팔이 목표에 못 감 ({worst} 목표 {c.units(q[worst]):.0f} / 지금 {c.units(now[worst]):.0f}단위, '
+                             f'컨트롤러 결과 {codes}). 힘이 꺼졌거나 걸린 것 같습니다.')
 
     def torque_on(self):
         """지금 자리에서 힘 켜기 (먼저 지금 자세를 목표로 → 켜는 순간 튀지 않게)."""
