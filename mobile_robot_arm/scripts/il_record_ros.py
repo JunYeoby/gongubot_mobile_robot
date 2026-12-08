@@ -415,6 +415,9 @@ def main():
             say('\n  ③ ● 녹화 중 — 내려가서 손잡이를 쥐고 살짝 드세요 (r = 다시)')
             t0, latched, q_grasp, why = time.time(), None, None, ''
             sent = dict(p3)
+            # 클러치 (D34): 맞춘 순간의 리더 자세를 기준으로 '움직인 만큼만' 팔로워에 더함.
+            # 사람이 맞춘 오차(최대 4단위)가 팔로워로 튀지 않음 → 매번 정확히 칸 위(p3)에서 부드럽게 시작 = 실행 때와 같은 시작.
+            l0 = arm.leader()
             prev = arm.leader()
             tick = 0
             while True:
@@ -435,13 +438,14 @@ def main():
                     why = '리더가 갑자기 움직임 (놓쳤나요?) → 멈춤'
                     break
                 prev = lq
-                if c.depth(lq, p3, p4) > c.DEEP:
+                tq = c.clutch(p3, l0, lq)                       # 팔로워가 갈 자세
+                if c.depth(tq, p3, p4) > c.DEEP:
                     why = '너무 깊이 내려감 (트레이 바닥 보호) → 멈춤'
                     break
                 if latched is None and grip.closed(lq['gripper_joint_1']):
                     latched, gripping, q_grasp = time.time(), True, dict(fq)
                     say('     쥠 ✊ (1초 뒤 끝)')
-                sent = c.follow_step(sent, lq, c.STEP / c.SUB)   # 속도 제한은 그대로 (초당 같은 양)
+                sent = c.follow_step(sent, tq, c.STEP / c.SUB)   # 속도 제한은 그대로 (초당 같은 양)
                 g = c.GRIP_FIRM if latched else c.GRIP_OPEN
                 arm.stream(sent, g, dt=0.01)   # 컨트롤러 한 주기(100 Hz): 바로 그 값으로 (D32)
                 if ds is not None and rec:

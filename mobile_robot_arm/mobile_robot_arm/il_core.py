@@ -42,6 +42,11 @@ def up_from(q, p3, p4):
     return out
 
 
+def clutch(base, l0, lq):
+    """팔로워 목표 = 시작 자세 + (리더가 l0 에서 움직인 만큼). 팔 관절만 (그리퍼는 따로)."""
+    return {m: base[m] + lq[m] - l0[m] for m in ARM}
+
+
 def follow_step(sent, target, step=STEP):
     """보낼 다음 팔 자세: 목표 쪽으로 관절마다 step 까지만."""
     return {m: sent[m] + max(-step, min(step, target[m] - sent[m])) for m in ARM}
