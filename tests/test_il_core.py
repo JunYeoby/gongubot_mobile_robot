@@ -52,3 +52,10 @@ def test_clutch_no_jump():
     assert all(abs(c.clutch(p3, l0, l0)[m] - 0.5) < 1e-12 for m in c.ARM)   # 시작 = 정확히 p3
     lq = {m: l0[m] + 0.1 for m in c.ARM}
     assert all(abs(c.clutch(p3, l0, lq)[m] - 0.6) < 1e-12 for m in c.ARM)
+
+
+def test_clutch_blend():
+    p3 = {m: 0.5 for m in c.ARM}
+    l0 = {m: 0.5 + 3 * c.U for m in c.ARM}
+    assert all(abs(c.clutch(p3, l0, l0, c.blend_k(0))[m] - 0.5) < 1e-12 for m in c.ARM)      # 시작 = p3
+    assert all(abs(c.clutch(p3, l0, l0, c.blend_k(c.BLEND))[m] - l0[m]) < 1e-12 for m in c.ARM)  # 뒤 = 리더 그대로

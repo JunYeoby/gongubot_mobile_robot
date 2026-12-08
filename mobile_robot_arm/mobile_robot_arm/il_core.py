@@ -42,9 +42,17 @@ def up_from(q, p3, p4):
     return out
 
 
-def clutch(base, l0, lq):
-    """팔로워 목표 = 시작 자세 + (리더가 l0 에서 움직인 만큼). 팔 관절만 (그리퍼는 따로)."""
-    return {m: base[m] + lq[m] - l0[m] for m in ARM}
+BLEND = 1.5                  # 클러치 오차를 이 시간[s] 동안 0 으로 줄임 (D35)
+
+
+def clutch(base, l0, lq, k=1.0):
+    """팔로워 목표 = 리더 - k·(시작 순간 리더와 base 의 차이). 팔 관절만.
+    k=1: 시작 순간 정확히 base (튀지 않음). k 를 1→0 으로 천천히 줄이면 리더와 1:1 로 돌아옴 (끝까지 내려갈 수 있음)."""
+    return {m: lq[m] - k * (l0[m] - base[m]) for m in ARM}
+
+
+def blend_k(t):
+    return max(0.0, 1.0 - t / BLEND)
 
 
 def follow_step(sent, target, step=STEP):
