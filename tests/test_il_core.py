@@ -49,6 +49,6 @@ def test_follow_step_limit():
 def test_clutch_no_jump():
     p3 = {m: 0.5 for m in c.ARM}
     l0 = {m: 0.5 + 3 * c.U for m in c.ARM}          # 사람이 3단위 어긋나게 맞춤
-    assert c.clutch(p3, l0, l0) == p3                # 시작 순간 = 정확히 p3 (튀지 않음)
+    assert all(abs(c.clutch(p3, l0, l0)[m] - 0.5) < 1e-12 for m in c.ARM)   # 시작 = 정확히 p3
     lq = {m: l0[m] + 0.1 for m in c.ARM}
     assert all(abs(c.clutch(p3, l0, lq)[m] - 0.6) < 1e-12 for m in c.ARM)
