@@ -419,3 +419,9 @@ flowchart TB
   ③ 우리 쪽 속도 제한 STEP 6단위/프레임(≈ 27 rpm) ④ 명령 15 Hz·0.13 s 보간.
 - 해결: arm_control.launch teleop:=true (il_hw 에서 켬) → 속도 상한 0 + 팔꿈치 게인 LeRobot 값 (모두 RAM, EEPROM 안 씀).
   따라가기 45 Hz·0.05 s, STEP 12단위/프레임. 혼자 움직임(go)은 JTC 가 0.35 rad/s 로 계획하므로 그대로 안전.
+
+## D32 (12-08) 따라가기가 여전히 굼뜸 → 진짜 원인: JTC 가 '지금 실제 위치'부터 보간
+- JTC(open_loop_control=false)는 새 점을 받을 때마다 **측정된 현재 위치 → 새 점**을 time_from_start 동안 보간.
+  점이 그 시간보다 자주 오면(45 Hz, 0.05~0.13 s) 매번 일부만 가다 다시 '현재 위치'부터 시작 → 저역 통과처럼 늘 뒤처짐.
+- 해결: 따라가기 점은 time_from_start = 0.01 s (컨트롤러 한 주기) → 거의 바로 목표값 = LeRobot 처럼 Goal Position 직접.
+  한 번에 가는 양은 우리 STEP(틱당 4단위) 이 제한 → 안전은 그대로.

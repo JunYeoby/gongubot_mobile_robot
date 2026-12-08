@@ -437,7 +437,7 @@ def main():
                     say('     쥠 ✊ (1초 뒤 끝)')
                 sent = c.follow_step(sent, lq, c.STEP / c.SUB)   # 속도 제한은 그대로 (초당 같은 양)
                 g = c.GRIP_FIRM if latched else c.GRIP_OPEN
-                arm.stream(sent, g, dt=0.05)
+                arm.stream(sent, g, dt=0.01)   # 컨트롤러 한 주기(100 Hz): 바로 그 값으로 (D32)
                 if ds is not None and rec:
                     frame = {'observation.state': np.array([fq[n] for n in c.NAMES], np.float32),
                              'action': np.array([sent[m] for m in c.ARM] + [g], np.float32), 'task': task}
