@@ -28,6 +28,7 @@ from il_common import CAMS, Cameras  # noqa: E402
 
 from mobile_robot_arm import arm_core as core  # noqa: E402
 from mobile_robot_arm import il_core as c  # noqa: E402
+from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
 from mobile_robot_arm import topics  # noqa: E402
 from mobile_robot_arm.joint_units import JOINTS, rad_to_lerobot  # noqa: E402
 
@@ -296,7 +297,9 @@ def main():
     ap.add_argument('--test', action='store_true')
     ap.add_argument('--go-home', action='store_true', help='멈춘 자리에서 위로 빼고 칸 위 → home → 힘 빼기 (공구는 먼저 손으로 받기)')
     ap.add_argument('--root', default=os.path.expanduser('~/il_data'))
+    ap.add_argument('--open', type=float, default=54.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게, 58 = 예전)')
     a = ap.parse_args()
+    c.GRIP_OPEN = lerobot_to_rad('gripper', a.open)
 
     d = core.load()
     name = f'pick_slot{a.slot}'
