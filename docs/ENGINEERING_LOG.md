@@ -413,3 +413,9 @@ flowchart TB
 - 스패너 경로 찍기, 호출어 오인식("민기야") 보강
 - 지도 기반 이동("A구역으로 가"), 팀 통합(`/robot/status`)
 - 모방학습 데이터 수집 (D13)
+
+## D31 (12-08) 녹화 따라가기가 굼뜸 → LeRobot 과 같은 모터 설정
+- 원인: ① ros2_control 이 팔 모터에 Profile Velocity 131(30 rpm 상한)을 넣음 ② 팔꿈치 게인이 기본값 (LeRobot 은 P1500·I0·D600)
+  ③ 우리 쪽 속도 제한 STEP 6단위/프레임(≈ 27 rpm) ④ 명령 15 Hz·0.13 s 보간.
+- 해결: arm_control.launch teleop:=true (il_hw 에서 켬) → 속도 상한 0 + 팔꿈치 게인 LeRobot 값 (모두 RAM, EEPROM 안 씀).
+  따라가기 45 Hz·0.05 s, STEP 12단위/프레임. 혼자 움직임(go)은 JTC 가 0.35 rad/s 로 계획하므로 그대로 안전.

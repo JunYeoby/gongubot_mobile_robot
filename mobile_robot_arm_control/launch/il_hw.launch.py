@@ -28,7 +28,7 @@ def generate_launch_description():
     return LaunchDescription(args + [
         IncludeLaunchDescription(PathJoinSubstitution([pkg, 'launch', 'arm_control.launch.py']), launch_arguments={
             'port': LaunchConfiguration('follower_port'), 'mock': LaunchConfiguration('mock'),
-            'torque': 'true', 'motion': 'true', 'output': 'log'}.items()),
+            'torque': 'true', 'motion': 'true', 'teleop': 'true', 'output': 'log'}.items()),
         GroupAction([
             PushRosNamespace('leader'),
             Node(package='controller_manager', executable='ros2_control_node', output='log',
