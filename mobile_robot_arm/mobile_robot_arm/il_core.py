@@ -17,7 +17,7 @@ JUMP = 12 * U                # 리더가 한 프레임에 이보다 많이 움�
 STEP = 6 * U                 # 팔로워에 보내는 값은 직전보다 프레임당 이만큼까지만
 DEEP = 1.4                   # 찍어 둔 3→4 내려가기의 이 배보다 깊으면 멈춤 (트레이 바닥 보호)
 GRIP_OPEN = lerobot_to_rad('gripper', 58.0)
-GRIP_FIRM = lerobot_to_rad('gripper', 10.0)
+GRIP_FIRM = lerobot_to_rad('gripper', 7.0)
 
 
 def to_rad(q):

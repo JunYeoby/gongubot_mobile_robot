@@ -244,12 +244,12 @@ def make_dataset(root, repo, fps):
         feats[f'observation.images.{k}'] = {'dtype': 'video', 'shape': (480, 640, 3),
                                             'names': ['height', 'width', 'channels']}
     if os.path.exists(os.path.join(root, 'meta', 'tasks.parquet')):
-        ds = LeRobotDataset(repo, root=root)
+        ds = LeRobotDataset(repo, root=root, vcodec='h264')
         ds.start_image_writer(num_processes=0, num_threads=4 * len(CAMS))
     else:
         shutil.rmtree(root, ignore_errors=True)
         ds = LeRobotDataset.create(repo, fps, root=root, robot_type='omx_f_ros2_control', features=feats,
-                                   use_videos=True, image_writer_threads=4 * len(CAMS))
+                                   use_videos=True, image_writer_threads=4 * len(CAMS), vcodec='h264')
     try:
         ds.meta.metadata_buffer_size = 1
     except Exception:
@@ -278,7 +278,7 @@ def discard(ds):
 def save(ds):
     old = signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
-        ds.save_episode()
+        ds.save_episode(parallel_encoding=False)   # 별도 프로세스(fork)는 ROS 스레드와 섞여 멈춤
     finally:
         signal.signal(signal.SIGINT, old)
 
