@@ -169,7 +169,7 @@ class Arm:
         cur = self.follower()
         self.stream(cur, cur['gripper_joint_1'] if grip is None else grip, dt=0.3)
 
-    def go(self, q, grip, vel=SLOW, tol=0.12):
+    def go(self, q, grip, vel=SLOW, tol=0.25):
         """혼자 움직임: 지금 자세 → q (팔), 그리퍼 → grip. 끝날 때까지 기다림."""
         from control_msgs.action import FollowJointTrajectory
         cur = self.follower()
@@ -194,9 +194,11 @@ class Arm:
             time.sleep(0.02)
         # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸)
         now = self.follower()
-        off = max(abs(q[m] - now[m]) for m in c.ARM)
+        # 무게 때문에 몇 단위 처지는 건 정상 → 8단위(0.25 rad) 넘게 못 갔을 때만 멈춤
+        worst = max(c.ARM, key=lambda m: abs(q[m] - now[m]))
+        off = abs(q[worst] - now[worst])
         if off > tol:
-            raise SystemExit(f'팔이 목표에 못 감 (차이 {c.units(off):.0f}단위). 힘이 꺼졌거나 걸린 것 같습니다.')
+            raise SystemExit(f'팔이 목표에 못 감 ({worst} 차이 {c.units(off):.0f}단위). 힘이 꺼졌거나 걸린 것 같습니다.')
 
     def torque_on(self):
         """지금 자리에서 힘 켜기 (먼저 지금 자세를 목표로 → 켜는 순간 튀지 않게)."""
@@ -470,8 +472,8 @@ def main():
                 say('  ↩️ 같은 방법으로 다시')
 
             if gripping and q_grasp is not None:
-                arm.go(q_grasp, c.GRIP_FIRM, tol=0.3)           # 공구가 바닥에 닿아 조금 덜 갈 수 있음
-                arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW, tol=0.3)  # 그 자리에서 열기
+                arm.go(q_grasp, c.GRIP_FIRM, tol=0.35)          # 공구가 바닥에 닿아 조금 덜 갈 수 있음
+                arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW, tol=0.35)  # 그 자리에서 열기
                 gripping = False
                 arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_OPEN)
             else:
