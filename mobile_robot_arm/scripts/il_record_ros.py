@@ -98,14 +98,18 @@ class Arm:
         self.rclpy = rclpy
         self.node = rclpy.create_node('il_record_ros')
         self.f, self.f_t, self.l, self.l_t = {}, 0.0, {}, 0.0
-        self.node.create_subscription(JointState, topics.JOINT_STATES, self._on_f, 10)
-        self.node.create_subscription(JointState, topics.LEADER_JOINT_STATES, self._on_l, 10)
+        from rclpy.callback_groups import MutuallyExclusiveCallbackGroup, ReentrantCallbackGroup
+        # 관절 값은 '가장 최근 것' 하나만 (줄 서서 밀리지 않게), 받는 일은 액션 응답과 따로 (서로 막지 않게)
+        self.g_f, self.g_l, self.g_act = (MutuallyExclusiveCallbackGroup(), MutuallyExclusiveCallbackGroup(),
+                                          ReentrantCallbackGroup())
+        self.node.create_subscription(JointState, topics.JOINT_STATES, self._on_f, 1, callback_group=self.g_f)
+        self.node.create_subscription(JointState, topics.LEADER_JOINT_STATES, self._on_l, 1, callback_group=self.g_l)
         self.pub_arm = self.node.create_publisher(JointTrajectory, topics.ARM_JT, 10)
         self.pub_grip = self.node.create_publisher(JointTrajectory, topics.GRIPPER_JT, 10)
-        self.ac_arm = ActionClient(self.node, FollowJointTrajectory, topics.ARM_FJT)
-        self.ac_grip = ActionClient(self.node, FollowJointTrajectory, topics.GRIPPER_FJT)
-        self.cli_torque = self.node.create_client(SetBool, topics.TORQUE_SRV)
-        self.ex = MultiThreadedExecutor()
+        self.ac_arm = ActionClient(self.node, FollowJointTrajectory, topics.ARM_FJT, callback_group=self.g_act)
+        self.ac_grip = ActionClient(self.node, FollowJointTrajectory, topics.GRIPPER_FJT, callback_group=self.g_act)
+        self.cli_torque = self.node.create_client(SetBool, topics.TORQUE_SRV, callback_group=self.g_act)
+        self.ex = MultiThreadedExecutor(num_threads=4)
         self.ex.add_node(self.node)
         threading.Thread(target=self.ex.spin, daemon=True).start()
 
@@ -130,7 +134,7 @@ class Arm:
 
     def follower(self):
         if time.time() - self.f_t > 0.5:
-            raise RuntimeError('팔로워 관절 값이 끊김')
+            raise RuntimeError(f'팔로워 관절 값이 끊김 ({time.time() - self.f_t:.1f}초째)')
         return dict(self.f)
 
     def leader(self, wait=1.0):
@@ -138,7 +142,7 @@ class Arm:
         while time.time() - self.l_t > 0.5 and time.time() < t:
             time.sleep(0.02)
         if time.time() - self.l_t > 0.5:
-            raise RuntimeError('리더 관절 값이 끊김')
+            raise RuntimeError(f'리더 관절 값이 끊김 ({time.time() - self.l_t:.1f}초째)')
         return dict(self.l)
 
     def _jt(self, names, pos, dt):
@@ -168,16 +172,16 @@ class Arm:
         if d > math.pi * 1.2:
             raise SystemExit('이동 거부 (한 바퀴 돌 위험)')
         dt = max(0.8, d / vel)
-        ok = True
+        futs = []
         for ac, names, pos in ((self.ac_arm, c.ARM, [q[m] for m in c.ARM]),
                                (self.ac_grip, ['gripper_joint_1'], [grip])):
             g = FollowJointTrajectory.Goal()
             g.trajectory = self._jt(names, pos, dt)
-            fut = ac.send_goal_async(g)
-            t = time.time() + 3
-            while not fut.done() and time.time() < t:
-                time.sleep(0.02)
-            ok = ok and fut.done() and fut.result().accepted
+            futs.append(ac.send_goal_async(g))                # 팔·그리퍼 동시에
+        t = time.time() + 3
+        while not all(f.done() for f in futs) and time.time() < t:
+            time.sleep(0.02)
+        ok = all(f.done() and f.result().accepted for f in futs)
         time.sleep(dt + 0.3)
         if not ok:
             raise SystemExit('팔로워 컨트롤러가 움직임을 거절함')
