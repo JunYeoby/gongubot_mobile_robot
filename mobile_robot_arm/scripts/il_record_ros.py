@@ -90,7 +90,7 @@ class Arm:
         import rclpy
         from control_msgs.action import FollowJointTrajectory
         from rclpy.action import ActionClient
-        from rclpy.executors import MultiThreadedExecutor
+        from rclpy.executors import SingleThreadedExecutor
         from sensor_msgs.msg import JointState
         from std_srvs.srv import SetBool
         from trajectory_msgs.msg import JointTrajectory
@@ -109,7 +109,7 @@ class Arm:
         self.ac_arm = ActionClient(self.node, FollowJointTrajectory, topics.ARM_FJT, callback_group=self.g_act)
         self.ac_grip = ActionClient(self.node, FollowJointTrajectory, topics.GRIPPER_FJT, callback_group=self.g_act)
         self.cli_torque = self.node.create_client(SetBool, topics.TORQUE_SRV, callback_group=self.g_act)
-        self.ex = MultiThreadedExecutor(num_threads=4)
+        self.ex = SingleThreadedExecutor()             # 파이썬 다중 스레드 실행기는 느려 100Hz 를 놓침 (12-08 실기)
         self.ex.add_node(self.node)
         threading.Thread(target=self.ex.spin, daemon=True).start()
 
@@ -132,7 +132,10 @@ class Arm:
         if not self.ac_arm.wait_for_server(timeout_sec=5.0) or not self.ac_grip.wait_for_server(timeout_sec=5.0):
             raise SystemExit('팔로워 컨트롤러가 없음 → 터미널 A 확인')
 
-    def follower(self):
+    def follower(self, wait=1.5):
+        t = time.time() + wait                       # 잠깐 끊긴 건 기다려 줌 (팔은 그 자리에서 힘 유지 중)
+        while time.time() - self.f_t > 0.5 and time.time() < t:
+            time.sleep(0.02)
         if time.time() - self.f_t > 0.5:
             raise RuntimeError(f'팔로워 관절 값이 끊김 ({time.time() - self.f_t:.1f}초째)')
         return dict(self.f)
