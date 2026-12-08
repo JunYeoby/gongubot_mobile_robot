@@ -49,7 +49,9 @@ class Cameras:
         while time.time() < t_end and len(self.last) < len(self.caps):
             time.sleep(0.05)
         if len(self.last) < len(self.caps):
-            raise SystemExit('카메라 영상이 안 옴')
+            bad = [f'{k}({self.paths[k]})' for k in self.caps if k not in self.last]
+            self.close()                                 # 스레드 정리 후 종료 (안 하면 core dump)
+            raise SystemExit(f'카메라 영상이 안 옴: {bad} → fuser -v /dev/video* 로 잡고 있는 프로그램 확인, 없으면 USB 뽑았다 꽂기')
 
     def _loop(self, k):
         while self.run:
