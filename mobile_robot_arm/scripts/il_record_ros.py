@@ -326,8 +326,11 @@ def main():
             arm.ready(leader=False)                  # 리더가 없어도 home 으로는 갈 수 있게
             arm.torque_on()
             say('  공구를 쥐고 있으면 먼저 손으로 받아 주세요.  [Enter]')
+            keys.clear()                             # 전에 눌린 Enter 가 남아 바로 넘어가지 않게
             if keys.wait() != 'q':
-                arm.go(c.up_from(arm.follower(), p3, p4), c.GRIP_OPEN)
+                here = arm.follower()
+                arm.go(here, c.GRIP_OPEN, tol=0.35)  # 먼저 그 자리에서 그리퍼만 열기
+                arm.go(c.up_from(here, p3, p4), c.GRIP_OPEN)
                 arm.go(p3, c.GRIP_OPEN)
                 arm.go(p2, c.GRIP_OPEN)
                 arm.go(home, c.GRIP_OPEN)
