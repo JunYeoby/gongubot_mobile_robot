@@ -365,9 +365,8 @@ def main():
             say(f'  저장 위치: {a.root}/grasp_ros  (전체 {ds.num_episodes}개, 공구 4개 모두 여기에)')
         ep = 0
 
-        say('\n  팔이 칸 위로 갑니다...')
-        arm.go(p2, c.GRIP_OPEN)
-        arm.go(p3, c.GRIP_OPEN)
+        # 공구를 놓는 동안은 팔을 home 에서 쉬게 함: 칸 위로 뻗은 채 오래 버티면 어깨(joint2)가 과부하로 꺼짐 (12-08 두 번)
+        parked = True
         while saved < a.episodes:
             say(f'\n{LINE}\n  {tool_ko} {a.slot}번 칸  {saved + 1} / {a.episodes}   놓는 방법: {VARIATIONS[ep % len(VARIATIONS)]}\n{LINE}')
             say(f'  ① {tool_ko}를 {a.slot}번 칸에 위 방법대로 놓고 Enter   (s = 건너뛰기, q = 그만)')
@@ -378,6 +377,10 @@ def main():
             if k == 's':
                 ep += 1
                 continue
+            say('     팔이 칸 위로 갑니다...')
+            arm.go(p2, c.GRIP_OPEN)
+            arm.go(p3, c.GRIP_OPEN)
+            parked = False
 
             say('  ② 리더 팔을 칸 위 자세로 맞추세요 (그리퍼는 연 채로, 숫자가 줄어드는 쪽으로)')
             ok_since, last, quit_now = None, 0.0, False
@@ -485,9 +488,13 @@ def main():
             else:
                 arm.go(c.up_from(arm.follower(), p3, p4), c.GRIP_OPEN)
             arm.go(p3, c.GRIP_OPEN)
+            arm.go(p2, c.GRIP_OPEN)
+            arm.go(home, c.GRIP_OPEN)                    # 쉬기 (어깨 부하 0)
+            parked = True
         say(f'\n  끝: 저장 {saved}개. 팔이 home 으로 갑니다...')
-        arm.go(p2, c.GRIP_OPEN)
-        arm.go(home, c.GRIP_OPEN)
+        if not parked:
+            arm.go(p2, c.GRIP_OPEN)
+            arm.go(home, c.GRIP_OPEN)
         arm.torque_off_at_home(d)
         say('  이제 터미널 A 를 Ctrl+C 로 끄면 됩니다.')
     except (KeyboardInterrupt, Quit, RuntimeError) as e:
