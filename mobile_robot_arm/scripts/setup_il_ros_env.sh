@@ -12,8 +12,11 @@ python3 -m venv --system-site-packages "$V"
 source "$V/bin/activate"
 pip install --upgrade pip
 pip install -e ~/il_ws/src/lerobot
+# 시스템 pandas·scipy 는 numpy 1.x 용으로 만들어져 numpy 2 와 함께 못 씀 → venv 안에 numpy 2 용으로 따로 (12-08)
+pip install "pandas>=2.2.3" "scipy>=1.13"
 python - <<'PY'
-import numpy, rclpy, torch, lerobot, cv2
+import numpy, rclpy, torch, lerobot, cv2, pandas, datasets
+from lerobot.datasets.lerobot_dataset import LeRobotDataset
 print('numpy', numpy.__version__, '| torch', torch.__version__, '| cuda', torch.cuda.is_available(),
       '| lerobot', getattr(lerobot, '__version__', '?'), '| cv2', cv2.__version__)
 PY
