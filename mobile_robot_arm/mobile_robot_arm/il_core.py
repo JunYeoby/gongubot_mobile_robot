@@ -1,0 +1,70 @@
+"""모방학습(잡기 구간) 공용 계산: 녹화·실행이 같은 규칙을 쓰게 (D29·D30). ROS·LeRobot 없음 (테스트 가능).
+
+단위는 ROS 그대로 (rad, 관절 이름 joint1~5·gripper_joint_1). 저장 경로(~/tray_seq.json, LeRobot 단위)는 to_rad 로 바꿔 씀.
+"""
+import math
+
+from mobile_robot_arm.joint_units import JOINTS, lerobot_to_rad
+
+NAMES = ['joint1', 'joint2', 'joint3', 'joint4', 'joint5', 'gripper_joint_1']
+ARM = NAMES[:5]
+DOWN = ('joint2', 'joint3', 'joint4')            # 들기·팔꿈치·손목 = 내려가기/올라오기
+U = math.pi / 100                                # LeRobot 1단위 [rad] (≈1.8°)
+
+FPS = 15
+MATCH_TOL = 4 * U            # 리더-팔로워 관절 차이가 전부 이 안이면 시작
+JUMP = 12 * U                # 리더가 한 프레임에 이보다 많이 움직이면 = 놓침 → 멈춤
+STEP = 6 * U                 # 팔로워에 보내는 값은 직전보다 프레임당 이만큼까지만
+DEEP = 1.4                   # 찍어 둔 3→4 내려가기의 이 배보다 깊으면 멈춤 (트레이 바닥 보호)
+GRIP_OPEN = lerobot_to_rad('gripper', 58.0)
+GRIP_FIRM = lerobot_to_rad('gripper', 10.0)
+
+
+def to_rad(q):
+    """{LeRobot 이름: 값} → {ROS 이름: rad}."""
+    return {JOINTS[m]: lerobot_to_rad(m, v) for m, v in q.items() if m in JOINTS}
+
+
+def depth(q, p3, p4):
+    """찍어 둔 3→4(내려가기) 방향으로 얼마나 내려갔나 (0 = 칸 위, 1 = 4번 높이)."""
+    v = {m: p4[m] - p3[m] for m in DOWN}
+    vv = sum(x * x for x in v.values()) or 1e-9
+    return sum((q[m] - p3[m]) * v[m] for m in DOWN) / vv
+
+
+def up_from(q, p3, p4):
+    """q 에서 위로 빼기: 내려간 만큼만 3→4 의 반대로 되돌림 (좌우·회전은 그대로)."""
+    f = max(0.0, depth(q, p3, p4))
+    out = dict(q)
+    for m in DOWN:
+        out[m] = q[m] - f * (p4[m] - p3[m])
+    return out
+
+
+def follow_step(sent, target):
+    """보낼 다음 팔 자세: 목표 쪽으로 관절마다 STEP 까지만."""
+    return {m: sent[m] + max(-STEP, min(STEP, target[m] - sent[m])) for m in ARM}
+
+
+def jumped(prev, cur):
+    return max(abs(cur[m] - prev[m]) for m in ARM) > JUMP
+
+
+def matched(diff):
+    return all(abs(diff[m]) < MATCH_TOL for m in ARM)
+
+
+class Grip:
+    """리더 그리퍼 열림·닫힘 값으로 문턱을 정함. 닫힌 쪽 35% 를 넘게 쥐면 '쥠'."""
+    def __init__(self, g_open, g_closed):
+        self.close_at = g_closed + (g_open - g_closed) * 0.35
+        self.sign = 1 if g_open > g_closed else -1
+        self.ok = abs(g_open - g_closed) > 0.1
+
+    def closed(self, g):
+        return self.sign * (g - self.close_at) < 0
+
+
+def units(rad):
+    """화면 표시용: rad → LeRobot 단위 (1 ≈ 1.8°)."""
+    return rad / U

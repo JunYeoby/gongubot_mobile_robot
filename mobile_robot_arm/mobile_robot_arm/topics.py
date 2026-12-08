@@ -11,3 +11,7 @@ ARM_FJT = f'{NS}/arm_controller/follow_joint_trajectory'
 GRIPPER_FJT = f'{NS}/gripper_controller/follow_joint_trajectory'
 TORQUE_SRV = f'{NS}/dynamixel_hardware_interface/set_dxl_torque'
 DXL_STATE = f'{NS}/dynamixel_hardware_interface/dxl_state'
+# 컨트롤러 토픽 입력 (JTC 가 받는 궤적, 로보티즈 리더→팔로워 방식): 모방학습 녹화·실행 (D30)
+ARM_JT = f'{NS}/arm_controller/joint_trajectory'
+GRIPPER_JT = f'{NS}/gripper_controller/joint_trajectory'
+LEADER_JOINT_STATES = '/leader/joint_states'
