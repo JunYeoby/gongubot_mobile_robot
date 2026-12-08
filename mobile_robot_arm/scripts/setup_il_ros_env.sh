@@ -2,7 +2,8 @@
 # 모방학습 ROS 방식 환경 (D30): ROS Jazzy(파이썬 3.12) + LeRobot 을 한 venv 에. il venv(3.10) 를 대신함.
 #   [노트북, 빈 터미널, venv 없이]  bash ~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm/scripts/setup_il_ros_env.sh
 # - --system-site-packages: rclpy·메시지 등 ROS 패키지를 그대로 씀
-# - numpy<2, opencv-headless<4.11: ROS Jazzy(시스템 numpy 1.26)와 안 부딪히게 고정
+# - numpy 는 venv 안에서만 2.x (LeRobot 의 rerun-sdk 가 numpy>=2 를 요구). rclpy·메시지는 numpy 를 안 써서 괜찮음.
+#   (numpy 1.x 로 묶은 ROS 확장(cv_bridge 등)은 이 venv 에서 쓰지 않음. 시스템·mobile_robot venv 는 그대로 1.26)
 # - LeRobot 은 이미 받아 둔 소스(~/il_ws/src/lerobot, v0.4.4)를 그대로 설치
 set -e
 V=~/venvs/il_ros
@@ -10,7 +11,7 @@ source /opt/ros/jazzy/setup.bash
 python3 -m venv --system-site-packages "$V"
 source "$V/bin/activate"
 pip install --upgrade pip
-pip install -e ~/il_ws/src/lerobot "numpy<2" "opencv-python-headless<4.11"
+pip install -e ~/il_ws/src/lerobot
 python - <<'PY'
 import numpy, rclpy, torch, lerobot, cv2
 print('numpy', numpy.__version__, '| torch', torch.__version__, '| cuda', torch.cuda.is_available(),
