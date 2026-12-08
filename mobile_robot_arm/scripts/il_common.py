@@ -70,5 +70,7 @@ class Cameras:
 
     def close(self):
         self.run = False
+        for t in self.th:                                # 읽는 스레드가 끝난 뒤에 닫기 (동시에 닫으면 core dump)
+            t.join(timeout=1.0)
         for cap in self.caps.values():
             cap.release()

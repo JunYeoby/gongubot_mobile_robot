@@ -111,7 +111,8 @@ class Arm:
         self.cli_torque = self.node.create_client(SetBool, topics.TORQUE_SRV, callback_group=self.g_act)
         self.ex = SingleThreadedExecutor()             # 파이썬 다중 스레드 실행기는 느려 100Hz 를 놓침 (12-08 실기)
         self.ex.add_node(self.node)
-        threading.Thread(target=self.ex.spin, daemon=True).start()
+        self.th = threading.Thread(target=self.ex.spin, daemon=True)
+        self.th.start()
 
     def _on_f(self, m):
         self.f, self.f_t = dict(zip(m.name, m.position)), time.time()
@@ -204,7 +205,8 @@ class Arm:
 
     def close(self):
         try:
-            self.ex.shutdown()
+            self.ex.shutdown(timeout_sec=1.0)
+            self.th.join(timeout=2.0)                    # 실행기가 멈춘 뒤에 정리 (안 그러면 끝날 때 core dump)
             self.node.destroy_node()
             self.rclpy.shutdown()
         except Exception:
