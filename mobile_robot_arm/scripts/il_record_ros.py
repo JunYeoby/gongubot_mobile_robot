@@ -39,8 +39,8 @@ VARIATIONS = [
     '앞뒤 뒤집기 (손잡이가 반대쪽)',
     '칸 안에서 조금 밀어 놓기 (앞/뒤/옆 중 하나)',
 ]
-TOOL = {1: 'driver', 2: 'wrench'}
-TOOL_KO = {1: '드라이버', 2: '스패너'}
+# 오픈암이 건네는 공구 4개 (12-08). 정책 하나가 4개 모두를 잡음 — 어떤 공구인지는 카메라에 보이고, task 글로도 남김
+TOOLS = {'hammer': '망치', 'driver': '드라이버', 'cutter': '커터칼', 'axe': '도끼'}
 AFTER_GRIP = 1.0
 EP_MAX = 25.0
 SLOW = 0.35            # 혼자 움직일 때 [rad/s]
@@ -294,13 +294,16 @@ def bar(diff):
 def main():
     import numpy as np
     ap = argparse.ArgumentParser()
+    ap.add_argument('--tool', choices=list(TOOLS), help='이번에 찍을 공구 (--go-home 이면 필요 없음)')
     ap.add_argument('--slot', type=int, default=2)
-    ap.add_argument('-n', '--episodes', type=int, default=50)
+    ap.add_argument('-n', '--episodes', type=int, default=15, help='이번 실행에서 찍을 개수')
     ap.add_argument('--test', action='store_true')
     ap.add_argument('--go-home', action='store_true', help='멈춘 자리에서 위로 빼고 칸 위 → home → 힘 빼기 (공구는 먼저 손으로 받기)')
     ap.add_argument('--root', default=os.path.expanduser('~/il_data'))
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게)')
     a = ap.parse_args()
+    if not a.go_home and not a.tool:
+        sys.exit('--tool 을 주세요: ' + ' / '.join(f'{k}({v})' for k, v in TOOLS.items()))
     c.GRIP_OPEN = lerobot_to_rad('gripper', a.open)
 
     d = core.load()
@@ -309,11 +312,12 @@ def main():
         sys.exit(f'{name} 경로가 없거나 짧습니다')
     pts = [c.to_rad(w['q']) for w in d[name]]
     home, p2, p3, p4 = pts[0], pts[1], pts[2], pts[3]
-    tool = TOOL.get(a.slot, f'slot{a.slot}')
-    task = f'grasp the {tool} in slot {a.slot}'
+    tool = a.tool or 'tool'
+    tool_ko = TOOLS.get(tool, '공구')
+    task = f'grasp the {tool}'
 
     say(LINE)
-    say(f'  모방학습 녹화 (ROS): {a.slot}번 칸 ({TOOL_KO.get(a.slot, tool)}) {"[시험: 저장 안 함]" if a.test else ""}')
+    say(f'  모방학습 녹화 (ROS): {a.slot}번 칸 ({tool_ko}) {"[시험: 저장 안 함]" if a.test else ""}')
     say(LINE)
     keys = Keys()
     cams = None if a.go_home else Cameras()          # home 으로 갈 때는 카메라 필요 없음
@@ -357,17 +361,16 @@ def main():
             raise SystemExit('리더 그리퍼 열림·닫힘이 거의 같습니다. 다시 실행하세요.')
 
         if not a.test:
-            ds = make_dataset(os.path.join(a.root, f'slot{a.slot}_grasp_ros'), f'local/gongubot_slot{a.slot}_grasp_ros', c.FPS)
-            saved = ds.num_episodes
-            say(f'  저장 위치: {a.root}/slot{a.slot}_grasp_ros  (지금 {saved}개)')
+            ds = make_dataset(os.path.join(a.root, 'grasp_ros'), 'local/gongubot_grasp_ros', c.FPS)
+            say(f'  저장 위치: {a.root}/grasp_ros  (전체 {ds.num_episodes}개, 공구 4개 모두 여기에)')
         ep = 0
 
         say('\n  팔이 칸 위로 갑니다...')
         arm.go(p2, c.GRIP_OPEN)
         arm.go(p3, c.GRIP_OPEN)
         while saved < a.episodes:
-            say(f'\n{LINE}\n  {saved + 1} / {a.episodes}   놓는 방법: {VARIATIONS[ep % len(VARIATIONS)]}\n{LINE}')
-            say(f'  ① {TOOL_KO.get(a.slot, "공구")}를 {a.slot}번 칸에 위 방법대로 놓고 Enter   (s = 건너뛰기, q = 그만)')
+            say(f'\n{LINE}\n  {tool_ko} {a.slot}번 칸  {saved + 1} / {a.episodes}   놓는 방법: {VARIATIONS[ep % len(VARIATIONS)]}\n{LINE}')
+            say(f'  ① {tool_ko}를 {a.slot}번 칸에 위 방법대로 놓고 Enter   (s = 건너뛰기, q = 그만)')
             keys.clear()
             k = keys.wait()
             if k == 'q':
