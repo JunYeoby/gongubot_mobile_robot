@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ACT 학습 (노트북, il_ros venv). 잡기 데이터 ~/il_data/grasp_ros → ~/il_outputs/<이름>
+# ACT 학습 (5090 서버 ~/venv/il 또는 노트북 il_ros venv). 잡기 데이터 ~/il_data/grasp_ros → ~/il_outputs/<이름>
 #   시험(1~2분):  bash il_train.sh smoke
 #   본 학습:      bash il_train.sh            (터미널을 닫아도 계속, 노트북 절전 막음)
 #   진행 보기:    tail -f ~/il_outputs/train.log
@@ -30,7 +30,11 @@ if [ "$MODE" = smoke ]; then
   echo "시험 학습 OK → 본 학습: bash $0"
 else
   NAME=act_grasp_$(date +%m%d_%H%M)
-  nohup systemd-inhibit --what=sleep:idle:handle-lid-switch --why="ACT 학습" \
+  INH=()                                         # 노트북이면 절전 막기 (서버처럼 권한이 없으면 그냥 실행)
+  if systemd-inhibit --what=sleep:idle --why=test true 2>/dev/null; then
+    INH=(systemd-inhibit --what=sleep:idle:handle-lid-switch --why="ACT 학습")
+  fi
+  nohup "${INH[@]}" \
     lerobot-train "${ARGS[@]}" --steps=80000 --save_freq=10000 --log_freq=200 \
     --output_dir="$OUT/$NAME" --job_name="$NAME" > "$OUT/train.log" 2>&1 &
   echo "학습 시작: $OUT/$NAME  (진행: tail -f $OUT/train.log)"
