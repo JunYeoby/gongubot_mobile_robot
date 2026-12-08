@@ -300,6 +300,8 @@ def main():
     ap.add_argument('--test', action='store_true')
     ap.add_argument('--go-home', action='store_true', help='멈춘 자리에서 위로 빼고 칸 위 → home → 힘 빼기 (공구는 먼저 손으로 받기)')
     ap.add_argument('--root', default=os.path.expanduser('~/il_data'))
+    ap.add_argument('--no-rest', dest='rest', action='store_false',
+                    help='녹화 사이에 p2 로 안 올라가고 칸 위에서 계속 버팀 (빠르지만 어깨 과부하 위험)')
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게)')
     a = ap.parse_args()
     if not a.go_home and not a.tool:
@@ -366,6 +368,8 @@ def main():
         ep = 0
 
         # 공구를 놓는 동안은 팔을 home 에서 쉬게 함: 칸 위로 뻗은 채 오래 버티면 어깨(joint2)가 과부하로 꺼짐 (12-08 두 번)
+        say('\n  팔이 칸 위로 갑니다...')
+        arm.go(p2, c.GRIP_OPEN)
         parked = True
         while saved < a.episodes:
             say(f'\n{LINE}\n  {tool_ko} {a.slot}번 칸  {saved + 1} / {a.episodes}   놓는 방법: {VARIATIONS[ep % len(VARIATIONS)]}\n{LINE}')
@@ -377,9 +381,8 @@ def main():
             if k == 's':
                 ep += 1
                 continue
-            say('     팔이 칸 위로 갑니다...')
-            arm.go(p2, c.GRIP_OPEN)
-            arm.go(p3, c.GRIP_OPEN)
+            if parked:
+                arm.go(p3, c.GRIP_OPEN)
             parked = False
 
             say('  ② 리더 팔을 칸 위 자세로 맞추세요 (그리퍼는 연 채로, 숫자가 줄어드는 쪽으로)')
@@ -492,13 +495,12 @@ def main():
             else:
                 arm.go(c.up_from(arm.follower(), p3, p4), c.GRIP_OPEN)
             arm.go(p3, c.GRIP_OPEN)
-            arm.go(p2, c.GRIP_OPEN)
-            arm.go(home, c.GRIP_OPEN)                    # 쉬기 (어깨 부하 0)
-            parked = True
+            if a.rest:
+                arm.go(p2, c.GRIP_OPEN)                  # 공구 놓는 동안 한 칸 위(p2)에서 쉬기 (몇 초, home 까지는 안 감)
+                parked = True
         say(f'\n  끝: 저장 {saved}개. 팔이 home 으로 갑니다...')
-        if not parked:
-            arm.go(p2, c.GRIP_OPEN)
-            arm.go(home, c.GRIP_OPEN)
+        arm.go(p2, c.GRIP_OPEN)
+        arm.go(home, c.GRIP_OPEN)
         arm.torque_off_at_home(d)
         say('  이제 터미널 A 를 Ctrl+C 로 끄면 됩니다.')
     except (KeyboardInterrupt, Quit, RuntimeError) as e:
