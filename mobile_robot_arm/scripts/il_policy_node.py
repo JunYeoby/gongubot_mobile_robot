@@ -68,12 +68,12 @@ class PolicyServer:
         from rclpy.qos import DurabilityPolicy, QoSProfile
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
         self.pub_cam = self.node.create_publisher(Bool, '/policy/camera_on', latched)
-        self.cams_open()                                     # 켤 때 한 번: 모델 미리 돌리기용
+        self.cams_open('켤 때 모델 미리 돌리기')
         for slot, path in models.items():
             say('📦', f'{slot}번 칸 모델 읽는 중: {path}')
             self.models[slot] = load_policy(path, device) + (path,)
             self.warm(slot)
-        self.cams_close()
+        self.cams_close('미리 돌리기 끝')
         # 기록용 전류는 계속 받지 않고 기록하는 순간에만 한 번 (12-09 실기: 초당 수백 번 오는 토픽을 계속 풀면 추론이 1/7 로 느려짐)
         self.rec_node = rclpy.create_node('il_policy_rec')  # 실행기에 안 넣음: wait_for_message 로 한 장만
         cb = ReentrantCallbackGroup()
@@ -101,7 +101,7 @@ class PolicyServer:
         self.stop_lock = bool(m.data)
 
     # ---------- 카메라 넘겨주기 (D41) ----------
-    def cams_open(self):
+    def cams_open(self, why=''):
         """손 카메라에 놓으라고 알리고 → 잠깐 뒤 위·손목 카메라 열기. 이미 열려 있으면 그대로."""
         with self.cam_lock:
             if self.cams is not None:
@@ -114,25 +114,27 @@ class PolicyServer:
                 say('❌', f'위·손목 카메라 열기 실패: {e}')
                 self.pub_cam.publish(self.Bool(data=False))
                 return False
-            say('📷', '위·손목 카메라 켬 (손 카메라는 놓음)')
+            say('📷', f'위·손목 카메라 켬 (손 카메라는 놓음) ← {why}')
             return True
 
-    def cams_close(self):
+    def cams_close(self, why=''):
         with self.cam_lock:
             if self.cams is None:
                 return
             self.cams.close()
             self.cams = None
             self.pub_cam.publish(self.Bool(data=False))      # 손 카메라 다시 열어도 됨
-            say('📷', '위·손목 카메라 끔 (손 카메라에 넘김)')
+            say('📷', f'위·손목 카메라 끔 (손 카메라에 넘김) ← {why}')
 
     def on_mission(self, m):
         """집기(PICK) 시작 → 미리 켬 (팔이 칸 위로 가는 몇 초 동안 노출이 자리 잡게). PICK 이 끝나면 끔."""
         prev, self.mission = self.mission, m.data
+        if prev != m.data:
+            say('🔄', f'미션 상태 {prev or "-"} → {m.data}')
         if m.data == 'PICK' and prev != 'PICK':
-            threading.Thread(target=self.cams_open, daemon=True).start()
+            threading.Thread(target=self.cams_open, args=(f'미션 {prev}→PICK',), daemon=True).start()
         elif m.data != 'PICK' and prev == 'PICK' and not self.busy:
-            threading.Thread(target=self.cams_close, daemon=True).start()
+            threading.Thread(target=self.cams_close, args=(f'미션 PICK→{m.data}',), daemon=True).start()
 
     def create_arm_state_sub(self, cb):
         from std_msgs.msg import String
@@ -208,7 +210,7 @@ class PolicyServer:
         if name == 'place' and slot not in self.q_grasp:
             return done('error', '이번에 쥔 자세를 모름 (정책 노드가 다시 켜졌음)')
         if name == 'grasp':                                  # 카메라 준비는 팔을 빌리기 전에 (기다리는 동안 팔은 arm_node 가 붙잡고 있음)
-            if not self.cams_open():
+            if not self.cams_open('잡기 목표'):
                 return done('error', '위·손목 카메라를 못 켬 → 움직이지 않음')
             if not G.wait_stable(self.cams.read):
                 return done('error', '카메라 화면이 안정되지 않음 (노출) → 움직이지 않음')
@@ -264,7 +266,7 @@ class PolicyServer:
                 if reason in ('ok', 'stopped_holding'):
                     self.q_grasp[slot] = q
                 if reason == 'ok':
-                    threading.Thread(target=self.cams_close, daemon=True).start()   # 다 잡음 → 손 카메라에 바로 넘김 (들고 가는 동안 열림)
+                    threading.Thread(target=self.cams_close, args=('잡기 끝',), daemon=True).start()   # 다 잡음 → 손 카메라에 바로 넘김 (들고 가는 동안 열림)
                 return done(reason, msg)
             if name == 'place':
                 feedback('place', 0.0, 0)
@@ -288,7 +290,7 @@ class PolicyServer:
             self.lend(False)
             self.busy = False
             if self.mission != 'PICK':                       # 도는 사이 집기가 끝났으면 카메라도 넘겨줌
-                threading.Thread(target=self.cams_close, daemon=True).start()
+                threading.Thread(target=self.cams_close, args=(f'목표 끝, 미션 {self.mission}',), daemon=True).start()
 
     def snapshot(self, currents=True):
         """기록 한 장: 관절 자세(rad)·그리퍼(LeRobot 단위)·모터 전류(원시값, arm_sense 와 같은 뜻). 못 읽으면 빈 칸."""
@@ -339,7 +341,7 @@ class PolicyServer:
             if self.busy:
                 self.hold_safe()
             try:
-                self.cams_close()
+                self.cams_close('끄는 중')
             except Exception:
                 pass
             self.arm.close()
