@@ -71,9 +71,18 @@ def test_grasp_ok_lifts_with_firm_grip():
     assert c.depth(arm.gos[-1][0], P3, P4) < 1e-6
 
 
-def test_empty_gripper_opens_and_returns_to_p3():
-    arm = Arm(grip_u=47.5)                                  # 빈손 닫힘
+def test_thin_grip_is_not_called_empty_by_default():
+    """12-09 실기: 고리를 잡으면 47.4 (빈손 47.5 와 같음) → 위치로 빈손 판단 안 함, 쥔 채 들어 올림."""
+    arm = Arm(grip_u=47.4)
     reason, q, _ = run(arm, policy(P3, close_after=2))
+    assert reason == 'ok' and q is not None and arm.gos[-1][1] == c.GRIP_FIRM
+
+
+def test_empty_check_when_turned_on_opens_and_returns_to_p3():
+    arm = Arm(grip_u=47.5)
+    clk = Clock()
+    reason, q, _ = G.grasp(arm, Cams(), policy(P3, close_after=2), P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep,
+                           check_empty=True)
     assert reason == 'empty' and q is None
     assert arm.gos[-1] == (P3, c.GRIP_OPEN)
 

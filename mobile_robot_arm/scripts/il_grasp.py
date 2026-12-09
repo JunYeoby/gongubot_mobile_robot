@@ -7,7 +7,8 @@
   stop  : () → 멈출 이유 문자열 또는 '' (사람의 "멈춰" / 액션 취소)
 
 il_run_ros.py 와 다른 점 (이유)
-  - 끝을 사람이 Enter 로 확인하지 않음 → 그리퍼 위치로 '빈손'을 판단 (D8 의 grasp_min, 미션과 같은 기준)
+  - 끝을 사람이 Enter 로 확인하지 않음. 그리퍼 위치로 '빈손'을 판단하지 않음 (check_empty 기본 끔):
+    12-09 실기 — 오픈암 공구는 얇은 곳(고리)을 잡아 쥐어도 47.3~47.4 = 빈손(47.5)과 구분이 안 됨 → 쥐고도 '빈손'으로 열었음
   - "멈춰"/취소: 그 자리에서 힘 유지만 (열거나 움직이지 않음, 팔 전체 규칙 '어디서 멈춰도 힘 유지'와 같게)
   - 그 밖의 안전 멈춤(너무 깊음·너무 멂·시간 초과): il_run_ros 와 같게 그 자리 유지 → 열기 → 위로 → 칸 위(p3)
 """
@@ -49,7 +50,7 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
-          now=time.time, sleep=time.sleep):
+          now=time.time, sleep=time.sleep, check_empty=False):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
@@ -102,12 +103,12 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         arm.hold_here(c.GRIP_FIRM if holding else None)
         return ('stopped_holding' if holding else 'stopped'), q_grasp, '멈춤: 그 자리에서 힘 유지'
     if why:
-        retreat(arm, p3, p4, holding)
+        retreat(arm, p3, p4, holding, stop)                     # 움직이는 동안에도 stop 을 봄 (= 정책 노드가 살아 있다는 신호도 계속)
         return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
                            'timeout': f'{run_max:.0f}초 안에 못 잡음'}[why]
     here = arm.follower()
-    if not has_tool(here['gripper_joint_1'], grasp_min):        # 꽉 닫혔는데 막힌 게 없음 = 빈손
-        retreat(arm, p3, p4, holding=False)
+    if check_empty and not has_tool(here['gripper_joint_1'], grasp_min):   # 공구마다 쥔 값이 달라 기본은 안 봄 (위 설명)
+        retreat(arm, p3, p4, holding=False, stop=stop)
         return 'empty', None, f'빈손 (그리퍼 {rad_to_lerobot("gripper", here["gripper_joint_1"]):.1f})'
     if feedback:
         feedback('lift', now() - t0, tick)

@@ -28,6 +28,7 @@ from mobile_robot_arm import arm_core as core  # noqa: E402
 from mobile_robot_arm import il_core as c  # noqa: E402
 from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
 
+ALIVE_SEC = 1.0         # 제어 루프·팔 움직임이 이 안에 멈춤 검사를 했으면 '살아 있음' (GPU 가 바빠 추론이 늦을 때 여유, arm_node 는 2초)
 P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 정책을 돌리지 않음 (다른 칸·경로 번호 착오 방지)
 
 
@@ -116,7 +117,7 @@ class PolicyServer:
     def alive_loop(self, flag):
         """제어 루프가 살아 있을 때만 (0.5초 안에 멈춤 검사를 했을 때만) 보냄. 루프가 멈추면 arm_node 가 2초 뒤 거둠."""
         while flag.is_set():
-            if time.time() - self.loop_t < 0.5:
+            if time.time() - self.loop_t < ALIVE_SEC:
                 self.pub_alive.publish(self.Bool(data=True))
             time.sleep(0.2)
 
@@ -169,12 +170,6 @@ class PolicyServer:
                 return '팔을 거둬 감'                         # arm_node 가 돌려받았으면 더 보내지 않음
             return ''
 
-        def holding_now():
-            try:
-                return G.has_tool(self.arm.follower()['gripper_joint_1'])
-            except Exception:
-                return True                                  # 모르면 쥔 것으로 (열지 않는 쪽)
-
         try:
             pts = R.slot_path(core.load(), slot)             # 칸 경로를 다시 찍었을 수 있음 → 목표마다 읽음
             p3, p4 = pts[2], pts[3]
@@ -196,7 +191,7 @@ class PolicyServer:
                 self.q_grasp.pop(slot, None)
                 return done('ok', '제자리에 넣고 칸 위')
             feedback('retreat', 0.0, 0)                      # 멈춘 뒤 정리 (빈손일 때만 미션이 부름): 그 자리 → 열기 → 칸 위
-            G.retreat(self.arm, p3, p4, holding=holding_now(), stop=stop)
+            G.retreat(self.arm, p3, p4, holding=True, stop=stop)
             self.q_grasp.pop(slot, None)
             return done('ok', '열고 칸 위로')
         except SystemExit as e:                              # Arm.go 가 '못 감'·'거절'·경로 없음을 SystemExit 로 알림
@@ -204,8 +199,8 @@ class PolicyServer:
             return done('error', str(e) or repr(e))
         except Exception as e:                               # 멈춤(Stopped) 또는 예상 밖 오류(카메라·CUDA …): 그 자리에서 힘 유지
             self.hold_safe()
-            if type(e).__name__ == 'Stopped':
-                return done('stopped_holding' if holding_now() else 'stopped', '멈춤: 그 자리에서 힘 유지')
+            if type(e).__name__ == 'Stopped':                # 내려놓기 중이면 쥔 것으로 (열지 않는 쪽), 정리 중이면 이미 여는 중
+                return done('stopped_holding' if name == 'place' else 'stopped', '멈춤: 그 자리에서 힘 유지')
             return done('error', f'정책 노드 오류: {e!r}')
         finally:
             alive.clear()

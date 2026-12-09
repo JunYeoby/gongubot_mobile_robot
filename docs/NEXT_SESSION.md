@@ -67,7 +67,7 @@ python3 mobile_robot_arm/scripts/il_drop_tool.py --tool cutter                  
   - **위 카메라(HCAM01N) 가끔 멈춤/Corrupt JPEG** → USB 뽑았다 다른 포트(본체 직결). 비정상 종료 뒤에 잘 생김.
   - launch 시 `Torque is enabled, cannot proceed` = 힘이 남은 채 재시작 (안전장치) → 12V 뺐다 꽂기.
 
-## 1-1. 실기 확인표: 미션 + 모방학습 (D40, `feat/il-mission`) — 2번 칸 + `grasp_v1_good`
+## 1-1. 실기 확인표: 미션 + 모방학습 (D40, `feat/il-mission`) — 2번 칸 + `~/il_models/act_grasp/060000` (문서의 `grasp_v1_good` 백업은 아직 안 만듦)
 안전: 팔은 home 에서 시작. 첫 시도 땐 손을 12V 전원 가까이. 이상하면 "멈춰" (팔은 그 자리 유지). 정책 노드 Ctrl+C 도 됨 (2초 뒤 arm_node 가 거둠, 힘 유지).
 1. **[노트북] 빈 터미널 — 받기·빌드** (robot 끈 상태)
    ```bash
@@ -89,7 +89,7 @@ python3 mobile_robot_arm/scripts/il_drop_tool.py --tool cutter                  
    ```bash
    source ~/venvs/il_ros/bin/activate && source ~/vicpinky_ws/install/setup.bash
    cd ~/vicpinky_ws/src/vicpinky_voice && export PYTHONPATH=$PWD/mobile_robot_arm:$PYTHONPATH
-   python3 mobile_robot_arm/scripts/il_policy_node.py --slot2 ~/il_models/grasp_v1_good
+   python3 mobile_robot_arm/scripts/il_policy_node.py --slot2 ~/il_models/act_grasp/060000
    ```
 6. 망치를 2번 칸에 놓고 **"핑키야, 망치 가져와"** → 칸 위 → 정책 잡기(터미널 2 에 `[grasp 2번 칸 hammer] ok`) → 6·7번 → 건네기
 7. **당김 감지 다시 확인 (teleop 설정이라 꼭)**: 내밀었을 때 손으로 당겨 놓는지, 안 당겼는데 놓지는 않는지. 이상하면 `pull_probe` 로 `cur_delta` 다시 잼.
