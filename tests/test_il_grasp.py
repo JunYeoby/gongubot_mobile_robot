@@ -146,3 +146,26 @@ def test_marks_are_recorded_without_changing_motion_even_if_they_fail():
     reason, _, _ = G.grasp(arm, Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4,
                            lambda: '', now=clk.now, sleep=clk.sleep, mark=mark)
     assert reason == 'ok' and seen == ['start', 'grip', 'held', 'lifted']
+
+
+def test_wait_stable_waits_for_exposure_to_settle_and_gives_up_otherwise():
+    import numpy as np
+    clk = Clock()
+
+    def settling():                                         # 켠 직후 1.5초 동안 밝아지다가 멈춤
+        b = min(120.0, 40.0 + 60.0 * clk.t)
+        return {'top': np.full((48, 64), b), 'wrist': np.full((48, 64), 90.0)}
+    assert G.wait_stable(settling, now=clk.now, sleep=clk.sleep)
+    assert clk.t >= 1.5                                     # 밝기가 멈춘 뒤에야 True
+
+    clk2 = Clock()
+
+    def flicker():
+        return {'top': np.full((48, 64), 100.0 + 30 * (int(clk2.t * 10) % 2)), 'wrist': np.full((48, 64), 90.0)}
+    assert not G.wait_stable(flicker, now=clk2.now, sleep=clk2.sleep)
+
+    clk3 = Clock()
+
+    def broken():
+        raise RuntimeError('카메라 끊김')
+    assert not G.wait_stable(broken, now=clk3.now, sleep=clk3.sleep)

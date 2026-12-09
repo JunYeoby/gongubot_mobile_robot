@@ -140,6 +140,8 @@ class Camera:
         self.reconnect_sec = reconnect_sec
         self.buf = LatestFrame()
         self.running = True
+        self.paused = False                           # pause(): 장치를 놓아 USB 대역폭을 비움 (D41)
+        self.cap_lock = threading.Lock()
         self.cap, self.dev = self._open(resolve(dev, name, serial, wait))
         self.thread = threading.Thread(target=self._loop, daemon=True)
         self.thread.start()
@@ -180,6 +182,12 @@ class Camera:
         raise RuntimeError('카메라를 못 엶: ' + '; '.join(why))
 
     def _reconnect(self):
+        with self.cap_lock:
+            if self.paused:
+                return False
+            return self._reconnect_locked()
+
+    def _reconnect_locked(self):
         try:
             self.cap.release()
             self.cap, self.dev = self._open(resolve(**self.want, wait=0.0))
@@ -189,17 +197,46 @@ class Camera:
             self.log(f'카메라 다시 연결 실패: {e}')
             return False
 
+    def pause(self):
+        """영상을 끊고 장치를 놓음 = USB 대역폭이 풀림 (열어만 두면 대역폭이 잡힌 채). 다른 카메라가 쓸 단계에 (D41)."""
+        with self.cap_lock:
+            if self.paused:
+                return
+            self.paused = True
+            self.cap.release()
+        self.log(f'카메라 놓음 (USB 비움): {self.dev}')
+
+    def resume(self):
+        """다시 엶 (켜진 뒤 노출이 자리 잡는 데 1~2초). 실패하면 False (다음에 다시)."""
+        with self.cap_lock:
+            if not self.paused:
+                return True
+            try:
+                self.cap, self.dev = self._open(resolve(**self.want, wait=1.0))
+            except RuntimeError as e:
+                self.log(f'카메라 다시 열기 실패: {e}')
+                return False
+            self.paused = False
+        self.log(f'카메라 다시 엶: {self.dev}')
+        return True
+
     def _loop(self):
         fails, t_fail = 0, None
         while self.running:
-            ok, frame = self.cap.read()
+            if self.paused:
+                time.sleep(0.05)
+                continue
+            with self.cap_lock:
+                if self.paused:
+                    continue
+                ok, frame = self.cap.read()
             stamp = time.time()                     # 찍힌 시각 (인식 끝난 시각이 아니라)
             if not ok:
                 fails += 1
                 t_fail = t_fail or stamp
                 if fails % 30 == 1:
                     self.log(f'카메라 {self.dev} 읽기 실패 ({fails}번)')
-                if stamp - t_fail > self.reconnect_sec and self._reconnect():
+                if stamp - t_fail > self.reconnect_sec and not self.paused and self._reconnect():
                     fails, t_fail = 0, None
                     continue
                 if stamp - t_fail > self.reconnect_sec:

@@ -127,6 +127,8 @@
       <param name="model" value="yolo11n-pose.pt"/>
       <param name="diag_name" value="perception"/>
       <param name="active_topic" value="/mission/state"/>
+      <!-- 집는 동안 정책 노드가 위·손목 카메라를 쓰면 손 카메라는 장치를 놓음 (USB 허브 하나에 영상 2대까지, D41) -->
+      <param name="release_topic" value="/policy/camera_on"/>
       <remap from="/person/target" to="/hand_cam/person/target"/>
       <remap from="/person/select" to="/hand_cam/person/select"/>
       <remap from="/person/reset" to="/hand_cam/person/reset"/>

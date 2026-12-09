@@ -12,6 +12,9 @@
 - "멈춰"(/robot/stop_lock) 또는 액션 취소 → 그 자리에서 힘 유지.
 - 기록 (판단은 안 함, '잡았나' 기준을 정하려고 12-09): 잡을 때마다 ~/robot_logs/<날짜>/il_grasp.jsonl 에 한 줄
   = 칸 위·쥐기 시작·쥐고 1초 뒤·들어 올린 뒤의 그리퍼 위치·모터 전류(부하)·관절 자세. 빈손 시험은 칸을 비워 두고 돌리면 됨.
+- 카메라 넘겨주기 (D41, USB 허브 하나에 영상 2대까지): 위·손목 카메라는 미션이 집는 동안(/mission/state = PICK)만 켬.
+  켜기 전에 /policy/camera_on=true → 손 카메라(robot)가 장치를 놓음. 잡기가 끝나거나 PICK 이 끝나면 끄고 false → 손 카메라 다시 엶.
+  켠 뒤 노출이 자리 잡을 때까지(밝기가 0.5초 동안 거의 안 변함) 기다렸다가 정책 시작. 안 되면 팔을 움직이지 않고 error.
 - 팔·카메라·속도 제한은 녹화·시험(il_record_ros, il_run_ros)과 같은 코드. robot 은 arm_teleop:=true 로 켜야 녹화 때와 같은 모터 설정.
 """
 import argparse
@@ -48,15 +51,20 @@ class PolicyServer:
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
         self.arm.ready(leader=False)
-        self.cams = Cameras()
-        self.d = core.load()
+        self.cams, self.cam_lock = None, threading.Lock()
         self.models, self.q_grasp, self.busy = {}, {}, False
+        self.cam_on = None                                   # 카메라를 켜 둔 이유 표시 (켤 때 publish 하려고 노드보다 먼저 준비)
+
+        self.node = rclpy.create_node('il_policy')
+        from rclpy.qos import DurabilityPolicy, QoSProfile
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        self.pub_cam = self.node.create_publisher(Bool, '/policy/camera_on', latched)
+        self.cams_open()                                     # 켤 때 한 번: 모델 미리 돌리기용
         for slot, path in models.items():
             print(f'  {slot}번 칸 모델 읽는 중: {path}', flush=True)
             self.models[slot] = load_policy(path, device) + (path,)
             self.warm(slot)
-
-        self.node = rclpy.create_node('il_policy')
+        self.cams_close()
         from mobile_robot_arm.arm_sense import JointReader
         self.sense = JointReader(self.node)              # 전류·부하 (arm_node·미션과 같은 읽기, 기록용)
         cb = ReentrantCallbackGroup()
@@ -65,9 +73,11 @@ class PolicyServer:
         self.stop_lock = False
         self.arm_state, self.loop_t = '', 0.0
         self.create_arm_state_sub(cb)
-        from rclpy.qos import DurabilityPolicy, QoSProfile
-        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)   # command_node 가 latched 로 냄 → 켤 때 지금 값
+        # command_node·mission_node 가 latched 로 냄 → 켤 때 지금 값
         self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, latched, callback_group=cb)
+        from std_msgs.msg import String
+        self.mission = ''
+        self.node.create_subscription(String, '/mission/state', self.on_mission, latched, callback_group=cb)
         ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
                      goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
                      callback_group=cb)
@@ -77,6 +87,40 @@ class PolicyServer:
 
     def on_stop(self, m):
         self.stop_lock = bool(m.data)
+
+    # ---------- 카메라 넘겨주기 (D41) ----------
+    def cams_open(self):
+        """손 카메라에 놓으라고 알리고 → 잠깐 뒤 위·손목 카메라 열기. 이미 열려 있으면 그대로."""
+        with self.cam_lock:
+            if self.cams is not None:
+                return True
+            self.pub_cam.publish(self.Bool(data=True))
+            time.sleep(0.5)                                  # 손 카메라가 장치를 놓을 시간
+            try:
+                self.cams = Cameras()
+            except (SystemExit, Exception) as e:
+                print(f'  카메라 열기 실패: {e}', flush=True)
+                self.pub_cam.publish(self.Bool(data=False))
+                return False
+            print('  위·손목 카메라 켬', flush=True)
+            return True
+
+    def cams_close(self):
+        with self.cam_lock:
+            if self.cams is None:
+                return
+            self.cams.close()
+            self.cams = None
+            self.pub_cam.publish(self.Bool(data=False))      # 손 카메라 다시 열어도 됨
+            print('  위·손목 카메라 끔 (손 카메라에 넘김)', flush=True)
+
+    def on_mission(self, m):
+        """집기(PICK) 시작 → 미리 켬 (팔이 칸 위로 가는 몇 초 동안 노출이 자리 잡게). PICK 이 끝나면 끔."""
+        prev, self.mission = self.mission, m.data
+        if m.data == 'PICK' and prev != 'PICK':
+            threading.Thread(target=self.cams_open, daemon=True).start()
+        elif m.data != 'PICK' and prev == 'PICK' and not self.busy:
+            threading.Thread(target=self.cams_close, daemon=True).start()
 
     def create_arm_state_sub(self, cb):
         from std_msgs.msg import String
@@ -150,6 +194,11 @@ class PolicyServer:
             return done('error', f'모르는 policy_name: {name}')
         if name == 'place' and slot not in self.q_grasp:
             return done('error', '이번에 쥔 자세를 모름 (정책 노드가 다시 켜졌음)')
+        if name == 'grasp':                                  # 카메라 준비는 팔을 빌리기 전에 (기다리는 동안 팔은 arm_node 가 붙잡고 있음)
+            if not self.cams_open():
+                return done('error', '위·손목 카메라를 못 켬 → 움직이지 않음')
+            if not G.wait_stable(self.cams.read):
+                return done('error', '카메라 화면이 안정되지 않음 (노출) → 움직이지 않음')
         ok, msg = self.lend(True)
         if not ok:
             return done('busy', f'팔을 빌리지 못함: {msg}')
@@ -198,6 +247,8 @@ class PolicyServer:
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
                     self.q_grasp[slot] = q
+                if reason == 'ok':
+                    threading.Thread(target=self.cams_close, daemon=True).start()   # 다 잡음 → 손 카메라에 바로 넘김 (들고 가는 동안 열림)
                 return done(reason, msg)
             if name == 'place':
                 feedback('place', 0.0, 0)
@@ -220,6 +271,8 @@ class PolicyServer:
             alive.clear()
             self.lend(False)
             self.busy = False
+            if self.mission != 'PICK':                       # 도는 사이 집기가 끝났으면 카메라도 넘겨줌
+                threading.Thread(target=self.cams_close, daemon=True).start()
 
     def save_record(self, rec):
         import json
@@ -243,7 +296,7 @@ class PolicyServer:
         try:
             self.ex.spin()
         finally:
-            self.cams.close()
+            self.cams_close()
             self.arm.close()
 
 

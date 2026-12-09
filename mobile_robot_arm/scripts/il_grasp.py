@@ -140,3 +140,22 @@ def place(arm, q_grasp, p3, p4, stop=None):
     _go(arm, q_grasp, c.GRIP_OPEN, stop, vel=SLOW, tol=0.35)
     _go(arm, c.up_from(q_grasp, p3, p4), c.GRIP_OPEN, stop)
     _go(arm, p3, c.GRIP_OPEN, stop)
+
+
+def wait_stable(read, now=time.time, sleep=time.sleep, min_sec=1.0, max_sec=4.0, spread=4.0, n=5):
+    """카메라를 막 켰을 때 노출이 자리 잡을 때까지 (D41). 정책은 안정된 화면으로 배움.
+    read() → {'top': 영상, 'wrist': 영상}. min_sec 이 지나고 최근 n 번(0.1초 간격) 밝기 평균의 폭이 카메라마다 spread 안이면 True.
+    max_sec 안에 안 되면 False (영상이 안 와도 False)."""
+    t0, hist = now(), []
+    while now() - t0 < max_sec:
+        try:
+            imgs = read()
+            hist.append({k: float(v[::8, ::8].mean()) for k, v in imgs.items()})
+        except Exception:
+            hist.clear()
+        hist = hist[-n:]
+        if now() - t0 >= min_sec and len(hist) == n:
+            if all(max(h[k] for h in hist) - min(h[k] for h in hist) <= spread for k in hist[0]):
+                return True
+        sleep(0.1)
+    return False
