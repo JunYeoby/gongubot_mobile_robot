@@ -61,7 +61,7 @@ def main():
               f'           {num(gp("held"))} {num(gp("lifted"))} |'
               f'          {num(cur("held"), "{:5}")} {num(cur("lifted"), "{:5}")}')
     ok = [r for r in rows if r.get('reason') == 'ok']
-    sgs = sorted(r['grip']['t'] - r['start']['t'] for r in ok if r.get('grip') and r.get('start'))
+    sgs = sorted(r['grip']['t'] - r['start']['t'] for r in ok if 't' in (r.get('grip') or {}) and 't' in (r.get('start') or {}))
     if sgs:
         print(f'\n성공 {len(ok)}/{len(rows)}번, start→grip 가장 짧음 {sgs[0]:.1f}s · 가운데 {sgs[len(sgs) // 2]:.1f}s · 가장 김 {sgs[-1]:.1f}s')
 
