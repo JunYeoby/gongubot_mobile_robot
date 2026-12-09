@@ -374,8 +374,8 @@ def main():
     ap.add_argument('--slot2', default='', help='2번 칸 모델 폴더')
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 그리퍼 연 값 (il_run_ros 와 같음)')
     ap.add_argument('--device', default='cuda')
-    ap.add_argument('--speed', type=float, default=1.0,
-                    help='정책 재생 배속 (1.0 = 녹화 속도 15 Hz, 0.5~1.5). 빠르게 하면 성공률이 떨어질 수 있어 시험으로 고름')
+    ap.add_argument('--speed', type=float, default=1.2,
+                    help='정책 재생 배속 (기본 1.2 = 12-09 실기로 고름, 1.0 = 녹화 속도 15 Hz, 0.5~1.5)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
     if not models:
