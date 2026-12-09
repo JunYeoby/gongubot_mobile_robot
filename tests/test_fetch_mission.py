@@ -373,11 +373,26 @@ def test_policy_grasp_goes_to_p3_then_policy_then_resumes_at_lift_point():
     assert io.policy_calls == [('grasp', 2)]
 
 
-def test_policy_empty_retries_once_then_coordinate_path_from_p3():
-    io = IOP([fail('empty'), fail('empty')])
+def test_policy_timeout_retries_once_then_coordinate_path_from_p3():
+    io = IOP([fail('timeout'), fail('timeout')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
     assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
     assert io.runs[:3] == [('pick_slot2', None, 3), ('pick_slot2', 3, 3), ('pick_slot2', 3, None)]   # 다시 할 땐 칸 위 한 점, 좌표도 3번부터
+
+
+def test_policy_empty_twice_says_slot_empty_and_goes_home_without_coordinate_grab():
+    """D46 (사용자 A): 손목 카메라가 두 번 다 빈 집게 → 칸이 빈 것. 좌표로 또 잡지 않음 (확인 없이 빈손을 가져갈 수 있음)."""
+    io = IOP([fail('empty'), fail('empty')])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
+    assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
+    assert io.runs == [('pick_slot2', None, 3), ('pick_slot2', 3, 3), ('pick_slot2-rev', 6, None)]   # 칸 위 → home
+    assert io.after == 'idle' and any('없는 것 같아요' in t for t in io.said)
+
+
+def test_policy_empty_then_ok_on_retry_continues():
+    io = IOP([fail('empty'), OK])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
+    assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
 
 
 def test_policy_too_deep_does_not_retry_or_fall_back_and_goes_home_from_p3():

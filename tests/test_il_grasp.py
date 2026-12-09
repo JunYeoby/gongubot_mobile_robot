@@ -111,6 +111,31 @@ def test_a_bit_too_deep_is_clipped_not_stopped():
     assert reason == 'ok' and st['clamped'] > 0 and max(seen) <= 1.4 + 1e-6 and abs(arm.q['joint1'] - 0.1) < 0.05
 
 
+def test_wrist_camera_empty_check_before_lift():
+    """D46: 쥔 뒤 들기 전에 손목 카메라로 빈손 확인. 빈손이면 열고 칸 위, 쥠이면 그대로 들어 올림, 카메라 오류면 판단 없이 들기."""
+    for empty, want in ((True, 'empty'), (False, 'ok')):
+        arm, clk, st = Arm(grip_u=47.4), Clock(), {}
+        reason, _, msg = G.grasp(arm, Cams(), policy(P3, close_after=2), P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep,
+                                 stats=st, empty_check=lambda: (empty, 0.99 if empty else 0.3))
+        assert reason == want and st['empty_score'] == (0.99 if empty else 0.3)
+        assert arm.gos[-1] == ((P3, c.GRIP_OPEN) if empty else arm.gos[-1]) and (empty or arm.gos[-1][1] == c.GRIP_FIRM)
+
+    def broken():
+        raise RuntimeError('카메라 끊김')
+    arm, clk, st = Arm(grip_u=47.4), Clock(), {}
+    assert G.grasp(arm, Cams(), policy(P3, close_after=2), P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep,
+                   stats=st, empty_check=broken)[0] == 'ok' and 'empty_err' in st
+
+
+def test_empty_score_same_picture_is_one_and_different_is_low():
+    import numpy as np
+    rng = np.random.default_rng(0)
+    ref = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    other = rng.integers(0, 255, (480, 640, 3), dtype=np.uint8)
+    assert G.empty_score(ref, ref) > 0.99 and G.empty_score((ref * 0.7).astype(np.uint8), ref) > 0.95   # 어두워져도 닮음
+    assert G.empty_score(other, ref) < G.EMPTY_SIM
+
+
 def test_too_far_and_timeout():
     arm = Arm()
     far = dict(P3, joint1=1.5)

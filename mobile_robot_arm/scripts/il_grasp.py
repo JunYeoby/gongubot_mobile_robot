@@ -33,6 +33,24 @@ MAX_STALLS = 3          # 한 번 잡는 동안 이만큼 넘게 멈추면 그�
 GRASP_MIN = 48.2        # 그리퍼(LeRobot 단위)가 이 이상 = 공구에 막혀 덜 닫힘 = 쥠 (빈손 47.5, 미션 grasp_min 과 같음)
 
 
+EMPTY_SIM = 0.8         # 손목 카메라 아래쪽(집게)이 빈손 기준 사진과 이만큼 넘게 닮으면 빈손 (D46: 빈손 0.99~1.00, 공구 −0.24~0.55, 12-09 13판)
+
+
+def empty_score(img, ref):
+    """손목 카메라(RGB) 아래쪽 45% = 집게가 보이는 자리를 빈손 기준 사진과 비교 (정규화 상관, 1 = 똑같음).
+    카메라가 집게에 붙어 있어 빈손이면 늘 같은 그림, 공구를 쥐면 바로 앞을 가림 (D46). 밝기가 바뀌어도 덜 흔들리게 평균·크기를 맞춤."""
+    import cv2
+    import numpy as np
+
+    def roi(x):
+        g = cv2.cvtColor(x, cv2.COLOR_RGB2GRAY)
+        h = g.shape[0]
+        r = cv2.resize(g[int(h * 0.55):, :], (80, 27), interpolation=cv2.INTER_AREA).astype(np.float32)
+        r -= r.mean()
+        return r / (float(np.linalg.norm(r)) + 1e-6)
+    return float((roi(img) * roi(ref)).sum())
+
+
 def has_tool(grip_rad, grasp_min=GRASP_MIN):
     return rad_to_lerobot('gripper', grip_rad) >= grasp_min
 
@@ -59,7 +77,7 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0,
-          reset=None, on_stall=None, watch=None):
+          reset=None, on_stall=None, watch=None, empty_check=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
@@ -206,6 +224,14 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     if check_empty and not has_tool(here['gripper_joint_1'], grasp_min):   # 공구마다 쥔 값이 달라 기본은 안 봄 (위 설명)
         retreat(arm, p3, p4, holding=False, stop=stop)
         return 'empty', None, f'빈손 (그리퍼 {rad_to_lerobot("gripper", here["gripper_joint_1"]):.1f})'
+    if empty_check:                                             # 들어 올리기 전에 손목 카메라로 (D46). 잘못 '빈손'이어도 칸 안에서 여는 것 = 제자리에 둠
+        try:
+            empty, st['empty_score'] = empty_check()
+        except Exception as e:                                  # 카메라를 못 읽음: 판단 없이 지금처럼 들어 올림
+            empty, st['empty_err'] = False, repr(e)
+        if empty:
+            retreat(arm, p3, p4, holding=False, stop=stop)
+            return 'empty', None, f'빈손 (손목 카메라에 빈 집게가 보임, 닮음 {st["empty_score"]:.2f})'
     if feedback:
         feedback('lift', now() - t0, tick)
     try:

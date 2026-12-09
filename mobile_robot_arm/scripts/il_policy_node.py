@@ -48,7 +48,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 
 class PolicyServer:
-    def __init__(self, models, device, grip_open, speed=1.0):
+    def __init__(self, models, device, grip_open, speed=1.0, empty_ref=''):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -59,6 +59,7 @@ class PolicyServer:
 
         c.GRIP_OPEN = grip_open
         self.speed = speed
+        self.empty_ref = self.load_ref(empty_ref)    # 손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
         self.arm.ready(leader=False)
@@ -125,6 +126,25 @@ class PolicyServer:
             self.gc_t0 = time.time()
         else:
             self.gc_log = [(t, d) for t, d in self.gc_log if time.time() - t < 5.0] + [(time.time(), time.time() - self.gc_t0)]
+
+    def load_ref(self, path):
+        path = os.path.expanduser(path or '')
+        if not path or not os.path.exists(path):
+            say('⚠️', f'빈손 기준 사진 없음 ({path or "-"}) → 손목 카메라 빈손 판단 안 함')
+            return None
+        import cv2
+        img = cv2.imread(path)
+        if img is None:
+            say('⚠️', f'빈손 기준 사진을 못 읽음: {path} → 빈손 판단 안 함')
+            return None
+        say('📷', f'빈손 기준 사진: {path} (닮음 {G.EMPTY_SIM} 이상 = 빈손)')
+        return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+    def empty_check(self):
+        """쥔 뒤(들기 전) 손목 카메라: (빈손인가, 닮음 점수)."""
+        score = G.empty_score(self.cams.read()['wrist'], self.empty_ref)
+        say('👀', f'손목 카메라 빈손 확인: 닮음 {score:.2f} → {"빈손" if score >= G.EMPTY_SIM else "쥠"}')
+        return score >= G.EMPTY_SIM, round(score, 3)
 
     def watch(self, on):
         """잡는 루프가 0.3초 넘게 안 돌면 그 순간 모든 스레드가 어디서 멈췄는지 파일로 (D44).
@@ -345,9 +365,24 @@ class PolicyServer:
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
                 self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
 
+                trace = {'stop': threading.Event(), 'q': []}
+
+                def sample():                                # 들어 올리는 동안 관절 자세 20 Hz ('팍' 튀는 원인, D46)
+                    t0 = time.time()
+                    while not trace['stop'].is_set() and time.time() - t0 < 6.0:
+                        try:
+                            q = self.arm.follower(wait=0.1)
+                            trace['q'].append([round(time.time() - t0, 3)] + [round(q[m], 4) for m in c.ARM])
+                        except Exception:
+                            pass
+                        time.sleep(0.05)
+
                 def mark(phase):
+                    if phase == 'held':
+                        threading.Thread(target=sample, daemon=True).start()
                     if phase == 'lifted':
                         time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
+                        trace['stop'].set()
                     rec[phase] = self.snapshot(currents=phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만 (안 기다림)
                     if phase in ('held', 'lifted'):
                         rec[phase]['img'] = self.save_imgs(rec['time'], phase)
@@ -355,9 +390,13 @@ class PolicyServer:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
                                              stats=rec['infer'], speed=self.speed,
-                                             reset=self.models[slot][0].reset, on_stall=on_stall, watch=self.watch)
+                                             reset=self.models[slot][0].reset, on_stall=on_stall, watch=self.watch,
+                                             empty_check=self.empty_check if self.empty_ref is not None else None)
                 finally:
                     self.watch(False)
+                    trace['stop'].set()
+                    if trace['q']:
+                        rec['lift_trace'] = {'joints': list(c.ARM), 'rows': trace['q']}
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
@@ -486,6 +525,8 @@ def main():
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--speed', type=float, default=1.2,
                     help='정책 재생 배속 (기본 1.2 = 12-09 실기로 고름, 1.0 = 녹화 속도 15 Hz, 0.5~1.5)')
+    ap.add_argument('--empty-ref', default='~/il_models/grasp_empty_wrist.jpg',
+                    help='손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
@@ -499,7 +540,7 @@ def main():
         import torch
         torch.set_num_threads(a.threads)
         cv2.setNumThreads(1)
-    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed).spin()
+    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref).spin()
 
 
 if __name__ == '__main__':

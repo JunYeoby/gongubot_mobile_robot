@@ -41,6 +41,26 @@ def jump(r, p6):
     return f'{names.get(m, m)} {math.degrees(p[m] - q[m]):+.0f}°'
 
 
+def lift(r):
+    """들어 올리는 동안 관절별 가장 빠른 속도 [°/s] (20 Hz 기록). 위 둘 = '팍' 튄 관절 후보."""
+    tr = r.get('lift_trace')
+    if not tr or len(tr.get('rows', [])) < 3:
+        return '기록 없음'
+    names = {'joint1': '좌우', 'joint2': '어깨', 'joint3': '팔꿈치', 'joint4': '손목', 'joint5': '회전'}
+    rows, js = tr['rows'], tr['joints']
+    best = {}
+    for a, b in zip(rows, rows[1:]):
+        dt = b[0] - a[0]
+        if dt <= 0:
+            continue
+        for k, j in enumerate(js):
+            v = math.degrees(abs(b[k + 1] - a[k + 1])) / dt
+            if v > best.get(j, (0, 0))[0]:
+                best[j] = (v, b[0])
+    top = sorted(best.items(), key=lambda kv: -kv[1][0])[:2]
+    return ', '.join(f'{names.get(j, j)} 최대 {v:.0f}°/s ({t:.1f}초)' for j, (v, t) in top)
+
+
 def num(v, f='{:5.1f}'):
     return f.format(v) if isinstance(v, (int, float)) else '    -'
 
@@ -84,6 +104,9 @@ def main():
               f'           {num(gp("held"))} {num(gp("lifted"))} |'
               f'          {num(cur("held"), "{:5}")} {num(cur("lifted"), "{:5}")} | '
               f'{num(inf.get("depth_stop", inf.get("depth_max")), "{:4.2f}")} | {jump(r, p6)}')
+        es = inf.get('empty_score')
+        if es is not None or r.get('lift_trace'):
+            print(f'    👀 손목 카메라 빈손 닮음 {es if es is not None else "-"} | 들기 {lift(r)}')
         for x in r.get('stalls', []):
             print(f'    ⏸️ {x.get("kind")} {x.get("sec", 0) * 1000:.0f}ms {x.get("detail", "")} | 음성 {"중" if x.get("voice_busy") else "-"} '
                   f'GC {x.get("gc_ms_2s")}ms 부하 {" ".join(x.get("loadavg", []))} | GPU {x.get("gpu", "?")} {x.get("gpu_apps", "")}')

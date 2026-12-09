@@ -269,6 +269,11 @@ class FetchMission:
                 return 'FAILED'
             if attempt < self.policy_retry:                              # 빈손·시간 초과: 칸 위(열림)에서 한 번 더
                 io.say('잘 못 잡은 것 같아요. 다시 잡아 볼게요.')
+        if r['reason'] == 'empty':                                       # 손목 카메라가 두 번 다 빈 집게를 봄 (D46): 칸이 비었을 가능성 큼
+            io.say(f'칸에 {self.name}가 없는 것 같아요. 확인해 주세요.')   # → 좌표로 또 잡으면 확인 없이 빈손을 가져감. 칸 위에서 home 으로
+            self.ev('📭', f'{self.slot}번 칸 비어 있음 ({r["message"]})')
+            self.home_from_p3()
+            return 'FAILED'
         self.ev('↪️', '정책으로 못 잡음 → 좌표로 집기')
         return 'coord'
 
