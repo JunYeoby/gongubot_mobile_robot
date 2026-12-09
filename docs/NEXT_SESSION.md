@@ -1,7 +1,7 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-09 10:50** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
-**작업 브랜치: `feat/il-ros`** (main 에 아직 안 합침 — 로봇에서 확인 끝, 합쳐도 됨)
+마지막 갱신: **2026-12-09 13:10** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+**작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
@@ -25,8 +25,8 @@
 |---|---|
 | 음성·받쳐줘/됐어·이리 와·가져와(좌표 방식)·멈춰 | 됨 (main) |
 | 팔 | ros2_control 기본 (D23~D26) |
-| **모방학습 잡기 (ACT)** | **2번 칸: 망치·드라이버·도끼 모두 잘 잡음 (D37)**. 1번 칸은 데이터 추가 후 **재학습 중** |
-| 미션에 모방학습 연결 | 아직 (→ 3-1) |
+| **모방학습 잡기 (ACT)** | **2번 칸: 망치·드라이버·도끼 모두 잘 잡음 (D37)**. **칸마다 따로 정책 (D39)**: 1번 칸 75개만 학습 중 |
+| 미션에 모방학습 연결 | **코드 완료 (D40, `feat/il-mission`), 실기 확인 대기** → 아래 '실기 확인표' |
 | 지도·Nav2·LLM | 아직 (→ 3-3) |
 
 ### 모방학습 현황 (feat/il-ros)
@@ -35,10 +35,11 @@
   예전 것: `grasp_ros_old`(클러치 전 30개, 안 씀).
 - 모델:
   - **`~/il_models/grasp_v1_good`** (노트북) = 첫 학습 6만 스텝, 2번 칸만 학습 → 2번 칸에서 완벽. 1번 칸에선 2번 칸으로 가려 함(안전장치가 멈춤).
-  - **재학습 중 (12-09 10:40 시작, 14:05쯤 끝)**: 서버 `gpu5090:~/il_outputs/act_grasp_1209_1040`, 150개, 6만 스텝, 1만마다 저장.
-    진행: `ssh gpu5090 "tail -3 ~/il_outputs/train.log"`
-    가져오기: `rsync -a --exclude training_state gpu5090:~/il_outputs/act_grasp_1209_1040/checkpoints/060000 ~/il_models/act_grasp2/`
-    → 두 칸 × 세 공구 × 놓임새 5가지 시험. 잘 되면 `grasp_v2_good` 으로 백업.
+  - 두 칸을 섞은 재학습 `act_grasp_1209_1042`(150개)는 **멈춤** (D39, 1만 스텝 저장본만 남음).
+  - **1번 칸 학습 중 (12-09 11:45 시작, 15:30~16시쯤 끝)**: 서버 `gpu5090:~/il_outputs/act_grasp_slot1_1209_1144`(이름은 `ls ~/il_outputs` 로 확인), 75~149번만, 6만 스텝, 1만마다 저장.
+    진행: `ssh gpu5090 "tail -3 ~/il_outputs/train.log"` (train.log 는 마지막 학습을 가리킴, 학습마다 `<이름>.log`)
+    가져오기: `rsync -a --exclude training_state gpu5090:~/il_outputs/<이름>/checkpoints/040000 ~/il_models/slot1_40k/` (4만부터 시험, 다음 6만)
+    → 1번 칸 × 세 공구 × 놓임새 5가지 시험 (`il_run_ros.py --slot 1`). 잘 되면 `grasp_slot1_good` 으로 백업.
 - 서버: `ssh gpu5090` (계정 team_b, 공용 — 팀원 OpenArm 학습과 GPU 공유), venv `~/venv/il` (LeRobot 0.4.4, torch cu128). 학습 스크립트 `~/il_train.sh` (저장소 `mobile_robot_arm/scripts/il_train.sh` 복사본). **여러 줄 붙여넣기 금지: ssh 접속 뒤 한 줄씩** (`source ~/venv/il/bin/activate` 먼저).
 
 ### 모방학습 실행 방법 (노트북)
@@ -65,6 +66,37 @@ python3 mobile_robot_arm/scripts/il_drop_tool.py --tool cutter                  
   - **어깨(joint2, ID12) 과부하 빨간불**: 칸 위로 뻗은 채 오래 버티면 생김 → 녹화 사이엔 p2 에서 쉼, 공구 높이 이상 누르지 않기. 복구 = 팔 받치고 터미널 A 끄기 → 12V 뺐다 꽂기(home 에 내려놓고) → 다시 launch.
   - **위 카메라(HCAM01N) 가끔 멈춤/Corrupt JPEG** → USB 뽑았다 다른 포트(본체 직결). 비정상 종료 뒤에 잘 생김.
   - launch 시 `Torque is enabled, cannot proceed` = 힘이 남은 채 재시작 (안전장치) → 12V 뺐다 꽂기.
+
+## 1-1. 실기 확인표: 미션 + 모방학습 (D40, `feat/il-mission`) — 2번 칸 + `grasp_v1_good`
+안전: 팔은 home 에서 시작. 첫 시도 땐 손을 12V 전원 가까이. 이상하면 "멈춰" (팔은 그 자리 유지). 정책 노드 Ctrl+C 도 됨 (2초 뒤 arm_node 가 거둠, 힘 유지).
+1. **[노트북] 빈 터미널 — 받기·빌드** (robot 끈 상태)
+   ```bash
+   cd ~/vicpinky_ws/src/vicpinky_voice && git fetch origin && git checkout feat/il-mission && git pull
+   cd ~/vicpinky_ws && source ~/venvs/mobile_robot/bin/activate
+   python -m colcon build --packages-up-to mobile_robot && source install/setup.bash
+   ```
+2. **같은 터미널 — 경로 점 확인** (팔 안 움직임): 두 칸 모두 점 7개, 쥐기 표시가 5번이어야 함 (6번 = 들어 올린 점, 7번 = 들고 있는 자세)
+   ```bash
+   python3 -c "import json,os;d=json.load(open(os.path.expanduser('~/tray_seq.json')));[print(k,len(d[k]),'쥐기',[i+1 for i,p in enumerate(d[k]) if p.get('grip')]) for k in ('pick_slot1','pick_slot2')]"
+   ```
+   다르면 멈추고 알려 주기 (`RESUME`·칸 위 번호가 경로에 맞아야 함).
+3. **[빅핑키]** `ros2 launch vicpinky_bringup bringup.launch.xml` (바퀴 없이 보려면 생략하고 4번에 `dry_run:=true`)
+4. **[노트북] 터미널 1 — robot** (적재표 `slots: ['driver','hammer']` = 망치는 2번 칸)
+   ```bash
+   robot arm_teleop:=true policy_slots:=2
+   ```
+5. **[노트북] 터미널 2 (빈 터미널) — 정책 노드** ("준비됨: 칸 [2]" 나올 때까지)
+   ```bash
+   source ~/venvs/il_ros/bin/activate && source ~/vicpinky_ws/install/setup.bash
+   cd ~/vicpinky_ws/src/vicpinky_voice && export PYTHONPATH=$PWD/mobile_robot_arm:$PYTHONPATH
+   python3 mobile_robot_arm/scripts/il_policy_node.py --slot2 ~/il_models/grasp_v1_good
+   ```
+6. 망치를 2번 칸에 놓고 **"핑키야, 망치 가져와"** → 칸 위 → 정책 잡기(터미널 2 에 `[grasp 2번 칸 hammer] ok`) → 6·7번 → 건네기
+7. **당김 감지 다시 확인 (teleop 설정이라 꼭)**: 내밀었을 때 손으로 당겨 놓는지, 안 당겼는데 놓지는 않는지. 이상하면 `pull_probe` 로 `cur_delta` 다시 잼.
+8. 안 가져가기(30초) → 쥐었던 자리로 **내려놓기** → 칸 위 → home
+9. 잡는 중 "멈춰" → 그 자리 유지 → "됐어" → 정리 (쥐었으면 내려놓기, 빈손이면 열고 칸 위) → home
+10. 정책 노드를 끄고(터미널 2 Ctrl+C, 팔은 home) "망치 가져와" → '정책 노드 없음 → 좌표로 집기'
+- 1번 칸 모델이 나오면: 정책 노드에 `--slot1 ~/il_models/slot1_40k`, robot 에 `policy_slots:=1,2`.
 
 ## 2. 실행 (모방학습 외)
 
