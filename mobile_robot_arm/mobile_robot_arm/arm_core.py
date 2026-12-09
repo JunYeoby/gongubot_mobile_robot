@@ -104,10 +104,13 @@ def wrap_risk(cur, target):
 
 
 def envelope(d, cur=None):
-    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ hard(관절). 없으면 None."""
+    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ hard(관절). 없으면 None.
+    칸 경로(pick_*)의 점도 넣음 (D55): 칸 위보다 조금 위·들고 있는 자세처럼 찍어 둔 칸 경로 근처를 계산해서 보낼 때.
+    여전히 '찍어 둔 자세들의 범위' 안만 (관절마다 가장 작은~가장 큰 값 ± 3)."""
     ref = [w['q'] for w in d.get('give_grid', [])] + [w['q'] for w in d.get('give', [])]
     if not ref:
         return None
+    ref += [w['q'] for n, pts in d.items() if n.startswith('pick_') and isinstance(pts, list) for w in pts if 'q' in w]
     if cur is not None:
         ref.append(cur)
     return {m: (max(-hard(m), min(q[m] for q in ref) - DIRECT_MARGIN),

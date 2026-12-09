@@ -169,3 +169,15 @@ def test_lend_rules_and_path_slice_for_policy():
     assert core.held('holding', 'run', core.GRIP_FIRM) and not core.held('idle', 'run', core.GRIP_FIRM)
     assert core.held('holding', 'policy', core.GRIP_FIRM)
     assert not core.held('holding', 'policy', core.GRIP_OPEN)       # 빈손으로 끝남 → 열린 채로 다시 집기
+
+
+def test_direct_path_allows_poses_near_taught_slot_paths():
+    """D55: 칸 위보다 조금 위처럼 찍어 둔 칸 경로 근처는 계산한 자세로 보낼 수 있음, 그 범위 밖은 여전히 거부."""
+    from mobile_robot_arm import arm_core as core
+    q = lambda lift: {'shoulder_pan': 0.0, 'shoulder_lift': lift, 'elbow_flex': 0.0, 'wrist_flex': 0.0, 'wrist_roll': 0.0, 'gripper': 50.0}
+    d = {'give': [{'q': q(40.0)}], 'pick_slot1': [{'q': q(10.0)}, {'q': q(0.0)}]}
+    cur = q(40.0)
+    near = {m: v for m, v in q(-2.7).items() if m != 'gripper'}
+    far = {m: v for m, v in q(-20.0).items() if m != 'gripper'}
+    assert core.direct_path(d, cur, [(near, None, True)], 50.0)[0] is not None      # 0 - 3 = -3 까지
+    assert core.direct_path(d, cur, [(far, None, True)], 50.0)[0] is None
