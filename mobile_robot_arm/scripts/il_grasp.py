@@ -22,6 +22,7 @@ FAR = 40 * c.U          # 칸 위(p3)에서 어느 관절이든 이만큼 넘게
 LATCH_N = 3             # 정책이 '닫기'를 이만큼 연달아 내면 쥠으로 고정
 AFTER_GRIP = 1.0        # 쥐고 이만큼 뒤 끝 (녹화와 같음)
 SLOW = 0.35             # 내려놓을 때 [rad/s] (il_record_ros.SLOW)
+LIFT_VEL = 0.6          # 쥔 채 위로 빼기 [rad/s] (12-09 사용자 결정: 0.35 는 느림. 내려놓기·정리는 SLOW 그대로)
 SLOW_INFER = 0.5        # 추론 한 번이 이보다 오래 걸리면 멈춤 (녹화는 15 Hz = 0.067초. GPU 를 다른 프로그램이 쓰면 느려짐, 12-09 실기)
 GRASP_MIN = 48.2        # 그리퍼(LeRobot 단위)가 이 이상 = 공구에 막혀 덜 닫힘 = 쥠 (빈손 47.5, 미션 grasp_min 과 같음)
 
@@ -51,9 +52,11 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
-          now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None):
+          now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
+    speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
+           정책은 녹화 속도로 배웠으므로 빠르게 하면 성공률이 떨어질 수 있음 → 시험으로 고름 (12-09).
     stats: 넘기면 추론 시간 기록 {'n', 'mean_ms', 'max_ms'} (느린지 확인용).
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
@@ -68,6 +71,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     note('start')
     mid = (c.GRIP_OPEN + c.GRIP_FIRM) / 2
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
+    speed = min(1.5, max(0.5, float(speed)))
+    period = 1.0 / (c.FPS * c.SUB * speed)                      # 한 틱 (기본 1/45 초)
     sent, t0, tick = dict(p3), now(), 0
     closes, latched, q_grasp = 0, None, None
     target, g = dict(p3), c.GRIP_OPEN
@@ -119,7 +124,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         arm.stream(sent, g, dt=0.01)
         if latched and now() - latched > AFTER_GRIP:
             break
-        sleep(max(0.0, 1.0 / (c.FPS * c.SUB) - (now() - tic)))
+        sleep(max(0.0, period - (now() - tic)))
 
     holding = latched is not None
     if why == 'stopped':
@@ -138,7 +143,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     if feedback:
         feedback('lift', now() - t0, tick)
     try:
-        _go(arm, c.up_from(here, p3, p4), c.GRIP_FIRM, stop)     # 쥔 채로 들어 올리기 ("멈춰"면 그 자리)
+        _go(arm, c.up_from(here, p3, p4), c.GRIP_FIRM, stop, vel=LIFT_VEL)   # 쥔 채로 들어 올리기 ("멈춰"면 그 자리)
     except Exception as e:
         if type(e).__name__ != 'Stopped':
             raise

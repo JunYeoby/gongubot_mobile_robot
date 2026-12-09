@@ -47,7 +47,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 
 class PolicyServer:
-    def __init__(self, models, device, grip_open):
+    def __init__(self, models, device, grip_open, speed=1.0):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -57,6 +57,7 @@ class PolicyServer:
         from mobile_robot_interfaces.action import RunPolicy
 
         c.GRIP_OPEN = grip_open
+        self.speed = speed
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
         self.arm.ready(leader=False)
@@ -100,7 +101,8 @@ class PolicyServer:
                      callback_group=cb)
         self.ex = MultiThreadedExecutor(num_threads=4)
         self.ex.add_node(self.node)
-        say('✅', f'정책 노드 준비됨: 칸 {sorted(self.models)} (미션이 부르면 잡음, 끄기: Ctrl+C)')
+        say('✅', f'정책 노드 준비됨: 칸 {sorted(self.models)}, 재생 {self.speed:.2f}배, 들기 {G.LIFT_VEL} rad/s '
+                  f'(미션이 부르면 잡음, 끄기: Ctrl+C)')
 
     def on_stop(self, m):
         self.stop_lock = bool(m.data)
@@ -257,7 +259,7 @@ class PolicyServer:
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
-                       'infer': {}, 't_goal': t_goal}
+                       'infer': {}, 't_goal': t_goal, 'speed': self.speed, 'lift_vel': G.LIFT_VEL}
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
 
                 def mark(phase):
@@ -267,7 +269,7 @@ class PolicyServer:
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
-                                             stats=rec['infer'])
+                                             stats=rec['infer'], speed=self.speed)
                 finally:
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)
@@ -372,6 +374,8 @@ def main():
     ap.add_argument('--slot2', default='', help='2번 칸 모델 폴더')
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 그리퍼 연 값 (il_run_ros 와 같음)')
     ap.add_argument('--device', default='cuda')
+    ap.add_argument('--speed', type=float, default=1.0,
+                    help='정책 재생 배속 (1.0 = 녹화 속도 15 Hz, 0.5~1.5). 빠르게 하면 성공률이 떨어질 수 있어 시험으로 고름')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
     if not models:
@@ -379,7 +383,7 @@ def main():
     for s, p in models.items():
         if not os.path.isdir(os.path.expanduser(p)):
             sys.exit(f'{s}번 칸 모델 폴더가 없음: {p}')
-    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open)).spin()
+    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed).spin()
 
 
 if __name__ == '__main__':

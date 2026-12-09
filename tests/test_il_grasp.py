@@ -10,7 +10,7 @@ P4 = {'joint1': 0.0, 'joint2': -0.3, 'joint3': 0.3, 'joint4': 0.6, 'joint5': 0.0
 class Arm:
     def __init__(self, grip_u=50.0):
         self.q = dict(P3, gripper_joint_1=c.GRIP_OPEN)
-        self.grip_u, self.streams, self.gos, self.holds = grip_u, 0, [], []
+        self.grip_u, self.streams, self.gos, self.holds, self.vels = grip_u, 0, [], [], []
 
     def follower(self):
         return dict(self.q)
@@ -27,6 +27,7 @@ class Arm:
         if stop is not None and stop():
             self.hold_here()
             raise G.Stopped()
+        self.vels.append(vel)
         self.gos.append((dict(q), grip))
         self.q.update({m: q[m] for m in c.ARM})
 
@@ -44,7 +45,7 @@ class Clock:
         return self.t
 
     def sleep(self, s):
-        self.t += max(s, 1.0 / 45)
+        self.t += max(s, 0.001)                             # 루프가 정한 만큼 (배속을 가리지 않게)
 
 
 def policy(target, close_after=0):
@@ -192,3 +193,17 @@ def test_lend_allowed_to_clean_up_after_takeback():
     from mobile_robot_arm import arm_core as core
     assert core.lend_refusal('stopped', False, 'policy') == ''        # 정책 중 거둬 감 → 정책 노드가 정리
     assert core.lend_refusal('stopped', False, 'run')                  # 좌표 경로에서 멈춘 것은 아님
+
+
+def test_lift_is_faster_and_speed_factor_shortens_the_policy_part():
+    """12-09 사용자 결정: 쥔 채 들기 0.6 rad/s, 재생 배속 옵션 (1.2배면 같은 행동 수를 더 짧게)."""
+    down = dict(P3, joint2=-0.35, joint3=0.35)
+    times = {}
+    for sp in (1.0, 1.2):
+        arm, clk = Arm(grip_u=50.0), Clock()
+        st = {}
+        reason, _, _ = G.grasp(arm, Cams(), policy(down, close_after=30), P3, P4, 1.4, lambda: '',
+                               now=clk.now, sleep=clk.sleep, stats=st, speed=sp)
+        assert reason == 'ok' and arm.vels[-1] == G.LIFT_VEL
+        times[sp] = clk.t
+    assert times[1.2] < times[1.0] * 0.95                  # 쥐기 전 구간이 짧아짐 (쥔 뒤 1초는 그대로)
