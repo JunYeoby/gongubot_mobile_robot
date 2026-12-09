@@ -610,3 +610,10 @@ flowchart TB
   7. `il_grasp_photos.py` (사진 한 장으로), `il_grasp_report.py` 에 깊이·멈춤 줄.
 - 4 (ros2_control 실시간): Jazzy 공식 문서대로 realtime 그룹 + limits.conf(rtprio 99, memlock). 사용자가 sudo 로. 확인 = FIFO 경고 사라짐,
   `ps -eLo pid,cls,rtprio,comm | grep -i ros2_control` 에 FF. 정책 노드(파이썬)엔 안 검 (D43). OpenRB-150 은 USB CDC 라 FTDI latency_timer 해당 없음.
+
+## D45 (12-09) 깊이 기준: 멈추지 말고 시연 최대 깊이까지만 (자르기)
+- il_check_depth: 리더 목표 가장 깊이 1번 칸 최대 1.73 (기준 1.8), **2번 칸 최대 1.39 (기준 1.4, 여유 0.01)** → 시연처럼 움직여도 too_deep (15:12 실기).
+  2번 칸은 리더 1.39 인데 실제 팔은 1.22 에서 멈춤 = 칸 바닥·공구에 닿은 것으로 보임 → 기준을 올리면 바닥을 더 누름.
+- 결정 (사용자 동의): 기준(R_DEEP)까지는 **잘라서 보냄**(내려가기 관절만 3→4 방향으로 되돌림, 좌우·회전 그대로) → 시연보다 깊이 안 감.
+  기준+0.3(2번 1.7, 1번 2.1) 넘게 가려 하면 정책이 이상한 것 → 지금처럼 멈춤. LeRobot 도 안전 범위 밖 목표는 범위 안으로 잘라 보냄.
+- 기록: 📝 줄에 가장 깊이·자른 횟수. il_run_ros(혼자 시험용)는 그대로 넘으면 멈춤.

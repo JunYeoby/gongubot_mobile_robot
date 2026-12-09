@@ -445,7 +445,8 @@ class PolicyServer:
                                                                  if 't_goal' in rec else ''))
             st = rec.get('infer', {})
             g = {k: round(rec[k]['grip_pos'], 1) for k in ('held', 'lifted') if rec.get(k, {}).get('grip_pos') is not None}
-            say('📝', f'기록: 추론 평균 {st.get("mean_ms", 0):.0f}ms·최대 {st.get("max_ms", 0):.0f}ms ({st.get("n", 0)}번), 그리퍼 {g or "-"}')
+            say('📝', f'기록: 추론 평균 {st.get("mean_ms", 0):.0f}ms·최대 {st.get("max_ms", 0):.0f}ms ({st.get("n", 0)}번), 그리퍼 {g or "-"}, '
+                      f'가장 깊이 {st.get("depth_max", 0):.2f}' + (f' (기준에서 자름 {st["clamped"]}번)' if st.get('clamped') else ''))
         except Exception as e:
             say('⚠️', f'기록 실패: {e!r}')
 

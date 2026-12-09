@@ -96,6 +96,21 @@ def test_too_deep_stops_before_sending_and_retreats():
     assert arm.gos[-1] == (P3, c.GRIP_OPEN)
 
 
+def test_a_bit_too_deep_is_clipped_not_stopped():
+    """D45: 기준(1.4)~기준+0.3 은 멈추지 않고 기준 깊이까지만 보냄. 좌우·회전은 그대로."""
+    arm, st = Arm(), {}
+    v = {m: P4[m] - P3[m] for m in P3}
+    want = {m: P3[m] + 1.6 * v[m] for m in P3}
+    want['joint1'] = 0.1
+    clk = Clock()
+    seen = []
+    orig = arm.stream
+    arm.stream = lambda q, g, dt: (seen.append(c.depth(q, P3, P4)), orig(q, g, dt))
+    reason, _, _ = G.grasp(arm, Cams(), policy(want, close_after=8), P3, P4, 1.4, lambda: '',
+                           now=clk.now, sleep=clk.sleep, stats=st)
+    assert reason == 'ok' and st['clamped'] > 0 and max(seen) <= 1.4 + 1e-6 and abs(arm.q['joint1'] - 0.1) < 0.05
+
+
 def test_too_far_and_timeout():
     arm = Arm()
     far = dict(P3, joint1=1.5)

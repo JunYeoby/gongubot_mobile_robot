@@ -26,6 +26,7 @@ LIFT_VEL = 0.6          # 쥔 채 위로 빼기 [rad/s] (12-09 사용자 결정:
 SLOW_INFER = 0.5        # 추론 한 번이 이보다 오래 걸리면 그 결과는 버림 (녹화는 15 Hz = 0.067초. 노트북이 잠깐 멈추면 느려짐, 12-09 실기)
 GRACE = 1.0             # 카메라 끊김·느린 추론을 이만큼까지 기다림: 그동안 새 명령 없음(팔은 마지막 목표에서 힘 유지) → 돌아오면
                         # 정책을 비우고(옛 동작 덩어리로 튀지 않게) 새 화면으로 이어 감. 넘으면 멈춤 (LeRobot 원격 추론의 1초 hold 와 같은 생각)
+DEEP_STOP = 0.3         # 깊이: 기준(deep)까지는 잘라서 보내고, 기준+이만큼 넘게 가려 하면 멈춤 (D45, 시연 최대가 기준과 거의 같음)
 MINOR_GAP = 0.2         # 카메라를 이보다 짧게 기다렸으면 정책은 그대로 (쌓인 동작 계속, 비우면 오히려 머뭇거림 — D44)
 LOG_INFER = 0.2         # 이보다 느린 추론은 기록만 (동작은 그대로, 멈춤 원인 찾기용 12-09)
 MAX_STALLS = 3          # 한 번 잡는 동안 이만큼 넘게 멈추면 그만 (계속 멈추는 상태에서 잡지 않음)
@@ -164,8 +165,13 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         # 안전 검사 (보낼 값 기준, il_run_ros 와 같은 순서)
         dep = c.depth(target, p3, p4)
         st['depth_max'] = max(st.get('depth_max', 0.0), dep)
-        if dep > deep:
+        if dep > deep + DEEP_STOP:                              # 시연과 동떨어지게 깊음 = 정책이 이상함 → 멈춤
             why, st['depth_stop'] = 'too_deep', round(dep, 3)
+        elif dep > deep:                                        # 시연 최대 근처: 멈추지 않고 기준 깊이까지만 (내려가기 방향으로만 되돌림)
+            target = dict(target)
+            for m in c.DOWN:
+                target[m] -= (dep - deep) * (p4[m] - p3[m])
+            st['clamped'] = st.get('clamped', 0) + 1
         elif max(abs(target[m] - p3[m]) for m in c.ARM) > FAR:
             why = 'too_far'
         elif now() - t0 > run_max:
@@ -192,7 +198,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         return ('stopped_holding' if holding else 'stopped'), q_grasp, f'멈춤({stop_src}): 그 자리에서 힘 유지'
     if why:
         retreat(arm, p3, p4, holding, stop)                     # 움직이는 동안에도 stop 을 봄 (= 정책 노드가 살아 있다는 신호도 계속)
-        return why, None, {'too_deep': f'너무 깊이 내려가려 함 ({st.get("depth_stop", 0):.2f} > 기준 {deep:.2f})', 'too_far': '칸 위에서 너무 멀리 가려 함',
+        return why, None, {'too_deep': f'너무 깊이 내려가려 함 ({st.get("depth_stop", 0):.2f} > 멈춤 기준 {deep + DEEP_STOP:.2f})', 'too_far': '칸 위에서 너무 멀리 가려 함',
                            'timeout': f'{run_max:.0f}초 안에 못 잡음',
                            'slow': f'계속 멈춤 (멈춤 {st["stalls"]}번, 가장 긴 추론 {slow_t * 1000:.0f}ms) → 기록의 원인 확인'}[why]
     here = arm.follower()
