@@ -279,6 +279,10 @@ class MissionNode(Node):
         """손 카메라가 영상을 보고 있나 (쉬는 중에도 초당 1장은 보냄). 정책이 위·손목 카메라를 쓰느라 일부러 놓은 동안(paused)은 아님 (D41)."""
         return time.time() - self.wrists_t < sec and not (self.wrists or {}).get('paused')
 
+    def hand_camera_paused(self, sec=2.0):
+        """손 카메라 노드는 살아 있는데 일부러 장치를 놓은 상태인가 (D41)."""
+        return time.time() - self.wrists_t < sec and bool((self.wrists or {}).get('paused'))
+
     def hand_frame(self):
         """최근 0.3초 안의 /person/wrists 한 프레임 (없으면 None). 카메라를 놓은 동안의 표시(paused)는 장면이 아님."""
         if (self.wrists or {}).get('paused'):

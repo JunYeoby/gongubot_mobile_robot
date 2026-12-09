@@ -135,6 +135,11 @@ class FetchMission:
             return self.fail()
         cam_ok = getattr(io, 'hand_camera_ok', None)
         if self.hand and cam_ok and not cam_ok():      # 손 카메라가 안 켜졌으면 집기 전에 멈춤 (12-02 실기)
+            paused = getattr(io, 'hand_camera_paused', None)
+            if paused and paused():                    # 고장이 아니라 일부러 놓음 (D41): 원인을 바로 알게
+                self.ev('⚠️', '손 카메라(아래)를 놓은 상태 (/policy/camera_on=true 를 보내는 프로그램이 켜져 있음) → 시작 안 함')
+                io.say('아래 카메라를 다른 카메라에 넘겨 둔 상태라 시작하지 않을게요.')
+                return self.fail()
             self.ev('⚠️', '손 카메라(아래)가 안 켜져 가져와줘를 시작하지 않음')
             io.say('아래 카메라가 안 켜져서 손을 볼 수 없어요. 카메라 연결을 확인해 주세요.')
             return self.fail()

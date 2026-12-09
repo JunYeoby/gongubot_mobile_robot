@@ -455,3 +455,12 @@ def test_hand_camera_paused_on_purpose_is_alive_but_not_ready():
     assert not n.hand_camera_ok() and n.hand_frame() is None
     n.wrists = {'people': [], 'w': 640}
     assert n.hand_camera_ok() and n.hand_frame() == n.wrists
+
+
+def test_check_says_camera_was_handed_over_not_broken():
+    class IOh(IO):
+        def hand_camera_ok(self): return False
+        def hand_camera_paused(self): return True
+    io = IOh()
+    assert FetchMission(io, 'driver', hand=HAND).run() == 'FAILED'
+    assert '넘겨' in io.said[-1] and io.runs == []
