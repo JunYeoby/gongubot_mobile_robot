@@ -1,9 +1,22 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-09 13:10** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-09 18:05** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-10 아침 바로 볼 것 (12-09 저녁 상태, D38~D55)
+- **된 것 (실기)**: 1·2번 칸 정책 잡기(1번 `~/il_models/act_grasp_slot1/060000` 블렌딩 0.01 기본, 2번 `~/il_models/act_grasp/060000`),
+  손목 카메라 빈손 판단(`~/il_models/grasp_empty_wrist.jpg`), 되돌려 넣기(쥐었던 자리 + 손목만 일자), 들기 부드럽게, 정책 시작 = 3번보다 0.1 위,
+  "이거 N번 칸에 넣어줘" 첫 성공(18:01, hand_give:=false 고정 give). 가져와줘는 사용자 판단 거의 100%.
+- **실행**: 터미널 1 `robot dry_run:=true arm_teleop:=true policy_slots:=1,2 hand_give:=false` /
+  터미널 2 `il_policy_node.py --slot1 ~/il_models/act_grasp_slot1/060000 --slot2 ~/il_models/act_grasp/060000` (il_ros venv, PYTHONPATH)
+- **남은 것 (순서)**:
+  1. 넣어줘: 칸에 두는 위치가 살짝 애매 (사용자, 12-10 확인). 받는 타이밍: 팔을 내민 뒤 카메라 켜기 2초 + 노출 기다리기 4초 →
+     공구를 먼저 넣어도 6초 뒤 "잡을게요" → 카메라를 팔이 움직이는 동안 미리 켜고(고정 give 일 때), receive 는 노출 기다림을 줄이기 (닮음은 밝기에 덜 민감).
+  2. 손 건네기(hand_give:=true)·거리 확인은 빅핑키 bringup 필요 (빅핑키 .bashrc 도메인 53, 바퀴 띄우거나 바닥에서 — dry_run 이어도 미션 회전은 바퀴가 돎).
+  3. 팀 경계 메시지 정식 타입(factory_msgs) 초안 → **C++ agent 전환** (12-10 사용자 계획). 비교 기준 = il_grasp.jsonl 기록·il_grasp_report.
+  4. 문서: `docs/PORTFOLIO.md`(요약), `docs/PRINCIPLES.md` 18~28장(원리·선택 이유·그림) — 작업마다 갱신.
 
 ---
 
