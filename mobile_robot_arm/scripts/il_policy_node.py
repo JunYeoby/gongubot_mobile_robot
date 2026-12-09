@@ -10,6 +10,8 @@
 - 도는 동안 팔은 이 노드만 움직임: arm_node 에서 /arm/lend 로 빌리고, 0.2초마다 /arm/lend_alive. 끝나면 돌려줌.
   이 노드가 죽으면 2초 뒤 arm_node 가 거둬 감 (팔은 마지막 목표에서 힘 유지).
 - "멈춰"(/robot/stop_lock) 또는 액션 취소 → 그 자리에서 힘 유지.
+- 기록 (판단은 안 함, '잡았나' 기준을 정하려고 12-09): 잡을 때마다 ~/robot_logs/<날짜>/il_grasp.jsonl 에 한 줄
+  = 칸 위·쥐기 시작·쥐고 1초 뒤·들어 올린 뒤의 그리퍼 위치·모터 전류(부하)·관절 자세. 빈손 시험은 칸을 비워 두고 돌리면 됨.
 - 팔·카메라·속도 제한은 녹화·시험(il_record_ros, il_run_ros)과 같은 코드. robot 은 arm_teleop:=true 로 켜야 녹화 때와 같은 모터 설정.
 """
 import argparse
@@ -55,6 +57,8 @@ class PolicyServer:
             self.warm(slot)
 
         self.node = rclpy.create_node('il_policy')
+        from mobile_robot_arm.arm_sense import JointReader
+        self.sense = JointReader(self.node)              # 전류·부하 (arm_node·미션과 같은 읽기, 기록용)
         cb = ReentrantCallbackGroup()
         self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
         self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
@@ -180,8 +184,18 @@ class PolicyServer:
                     return done('error', f'{slot}번 칸 위(p3)에 있지 않음 ({c.units(off):.0f}단위 차이) → 움직이지 않음')
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
-                reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4, c.DEEP,
-                                         stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX))
+                rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4]}
+
+                def mark(phase):
+                    if phase == 'lifted':
+                        time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
+                    rec[phase] = self.sense.sense()
+                try:
+                    reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
+                                             c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark)
+                finally:
+                    rec['reason'] = locals().get('reason', 'error')
+                    self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
                     self.q_grasp[slot] = q
                 return done(reason, msg)
@@ -206,6 +220,18 @@ class PolicyServer:
             alive.clear()
             self.lend(False)
             self.busy = False
+
+    def save_record(self, rec):
+        import json
+        try:
+            d = os.path.expanduser(f'~/robot_logs/{time.strftime("%Y%m%d")}')
+            os.makedirs(d, exist_ok=True)
+            with open(os.path.join(d, 'il_grasp.jsonl'), 'a') as f:
+                f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+            g = {k: rec[k].get('grip_pos') for k in ('held', 'lifted') if isinstance(rec.get(k), dict)}
+            print(f'  기록: {rec["reason"]} 그리퍼 {g}', flush=True)
+        except Exception as e:
+            print(f'  기록 실패: {e!r}', flush=True)
 
     def hold_safe(self):
         try:

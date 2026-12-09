@@ -50,11 +50,20 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
-          now=time.time, sleep=time.sleep, check_empty=False):
+          now=time.time, sleep=time.sleep, check_empty=False, mark=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
+    mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
     import numpy as np
+
+    def note(phase):
+        if mark:
+            try:
+                mark(phase)
+            except Exception:
+                pass                                            # 기록이 실패해도 팔은 그대로
+    note('start')
     mid = (c.GRIP_OPEN + c.GRIP_FIRM) / 2
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
     sent, t0, tick = dict(p3), now(), 0
@@ -75,6 +84,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                 closes = closes + 1 if want_close else 0
                 if closes >= LATCH_N:
                     latched, q_grasp = now(), dict(fq)
+                    note('grip')
             g = c.GRIP_FIRM if latched else c.GRIP_OPEN
             if feedback:
                 feedback('policy', now() - t0, tick)
@@ -107,6 +117,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
                            'timeout': f'{run_max:.0f}초 안에 못 잡음'}[why]
     here = arm.follower()
+    note('held')
     if check_empty and not has_tool(here['gripper_joint_1'], grasp_min):   # 공구마다 쥔 값이 달라 기본은 안 봄 (위 설명)
         retreat(arm, p3, p4, holding=False, stop=stop)
         return 'empty', None, f'빈손 (그리퍼 {rad_to_lerobot("gripper", here["gripper_joint_1"]):.1f})'
@@ -118,6 +129,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         if type(e).__name__ != 'Stopped':
             raise
         return 'stopped_holding', q_grasp, '들어 올리다 멈춤: 그 자리에서 힘 유지'
+    note('lifted')
     return 'ok', q_grasp, '쥠'
 
 

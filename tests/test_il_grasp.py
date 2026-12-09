@@ -133,3 +133,16 @@ def test_place_goes_down_to_grasp_pose_then_opens_slowly():
     grips = [g for _, g in arm.gos]
     assert grips == [c.GRIP_FIRM, c.GRIP_FIRM, c.GRIP_OPEN, c.GRIP_OPEN, c.GRIP_OPEN]
     assert arm.gos[1][0] == q and arm.gos[-1][0] == P3
+
+
+def test_marks_are_recorded_without_changing_motion_even_if_they_fail():
+    arm = Arm(grip_u=50.0)
+    seen = []
+
+    def mark(phase):
+        seen.append(phase)
+        raise ValueError('기록 실패')                       # 기록이 깨져도 잡기는 그대로
+    clk = Clock()
+    reason, _, _ = G.grasp(arm, Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4,
+                           lambda: '', now=clk.now, sleep=clk.sleep, mark=mark)
+    assert reason == 'ok' and seen == ['start', 'grip', 'held', 'lifted']
