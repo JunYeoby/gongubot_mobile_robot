@@ -88,6 +88,8 @@ def parse_event(data):
 
 def rosout_line(level, name, msg):
     """경고 이상만 (icon, text). 아니면 None."""
+    if 'previous async trigger is still in progress' in msg:   # 팔 통신 한 주기(10ms)를 건너뜀: 한두 번은 정상 (12-09 아침에도 2번, D47)
+        return 'ℹ️', '팔 통신이 한 번 늦음 — 한두 번은 정상, 팔은 그대로. 전원 뽑지 말고, 팔이 멈추거나 ❌ 가 뜨면 "멈춰"'
     if level >= Log.ERROR:
         return '❌', f'[{name}] {msg}'
     if level >= Log.WARN:

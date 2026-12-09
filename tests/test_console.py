@@ -103,3 +103,10 @@ def test_robot_cli_arm_server_only_safety_lines():
     assert rc.filter_line('[arm_server-2] [arm] 이동 중 멈춤: 보낸 자세와 실제 차이 9.1 (부딪힘?)').startswith('🦾 이동 중 멈춤')
     assert rc.filter_line("[arm_server-2] [arm] 요청 'run' → 거절 범위 밖") is not None
     assert rc.filter_line('[arm_server-2] [arm] 켤 때 home 이 아님 → 힘 유지 (공구 쥠)') is not None
+
+
+def test_single_async_trigger_warning_is_shown_calmly():
+    import mobile_robot_tools.event_console as ec
+    icon, text = ec.rosout_line(30, 'omx.controller_manager.hardware_component.system.mobile_robot_arm',
+                                "Trigger read/write called while the previous async trigger is still in progress for hardware interface")
+    assert icon == 'ℹ️' and '정상' in text
