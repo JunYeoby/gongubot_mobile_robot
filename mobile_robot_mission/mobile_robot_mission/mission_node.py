@@ -657,7 +657,17 @@ class MissionNode(Node):
         gh = fut.result()
         res = gh.get_result_async()
         sent_cancel, t_end = False, time.time() + self.policy_timeout + 60.0   # 잡기 + 들어 올리기·내려놓기 여유
+        lent, left_t, gone_t = False, None, None          # D47: 정책 노드가 죽으면 결과가 영영 안 옴 → 80초 기다리지 않게
         while not res.done():
+            now = time.time()
+            if self.arm_topic == 'moving_policy':
+                lent, left_t = True, None
+            elif lent and left_t is None:
+                left_t = now                              # 정상이면 팔을 돌려준 뒤 곧 결과가 옴
+            gone_t = None if self.ac_policy.server_is_ready() else (gone_t or now)
+            if (left_t and now - left_t > 3.0) or (gone_t and now - gone_t > 1.0):
+                return {'success': False, 'reason': 'lost',
+                        'message': '정책 노드 응답 없음 (꺼졌을 수 있음, 팔은 arm_node 가 그 자리에서 힘 유지)'}
             if self.cancel.is_set() and not sent_cancel:
                 gh.cancel_goal_async()
                 sent_cancel = True

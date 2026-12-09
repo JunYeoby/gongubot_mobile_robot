@@ -479,3 +479,15 @@ def test_check_says_camera_was_handed_over_not_broken():
     io = IOh()
     assert FetchMission(io, 'driver', hand=HAND).run() == 'FAILED'
     assert '넘겨' in io.said[-1] and io.runs == []
+
+
+def test_policy_node_lost_stops_and_cleanup_waits_for_policy_retreat():
+    """D47: 잡는 중 정책 노드가 죽음 → 멈춤(STOPPED), 정리는 다시 켠 정책 노드의 retreat (좌표로 칸 근처에서 휘두르지 않음)."""
+    from mobile_robot_mission.fetch_mission import recover
+    io = IOP([fail('lost')])
+    m = FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True)
+    assert m.run() == 'STOPPED' and m.policy_mid and any('다시 켠' in t for t in io.said)
+    assert io.runs == [('pick_slot2', None, 3)]
+    io2 = IOP([OK])
+    assert recover(io2, 'hammer', m.gave, 0.0, 'pick_slot2', slot=2, by_policy=m.by_policy, policy_mid=m.policy_mid) == 'DONE'
+    assert io2.policy_calls == [('retreat', 2)]

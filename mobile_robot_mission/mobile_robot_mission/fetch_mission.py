@@ -245,6 +245,10 @@ class FetchMission:
                 return 'coord'
             if r['reason'] == 'stopped':
                 raise Cancelled()                                        # 빈손으로 그 자리 유지 (policy_mid = True 로 남김)
+            if r['reason'] == 'lost':                                    # 정책 노드가 죽음 (D47): 팔은 칸 근처에서 힘 유지. 좌표로 휘두르지 않음
+                self.ev('❌', f'정책 노드 응답 없음 → 멈춤. 정책 노드를 다시 켠 뒤 "제자리로"')
+                io.say('정책 프로그램이 멈췄어요. 정책을 다시 켠 뒤 제자리로라고 말해 주세요.')
+                raise Cancelled()                                        # policy_mid = True 로 남김 → 정리는 다시 켠 정책 노드의 retreat
             if r['reason'] == 'stopped_holding':                         # 쥔 채 그 자리 유지 → 되돌려 넣기는 바로 place
                 self.policy_mid, self.by_policy, self.near_slot = False, True, True
                 raise Cancelled()

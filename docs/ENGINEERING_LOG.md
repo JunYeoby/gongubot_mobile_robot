@@ -639,3 +639,9 @@ flowchart TB
 - 의심 1 (정책 노드): D44 에 넣은 faulthandler.dump_traceback_later — 파이썬 3.12 에서 다른 스레드(torch·카메라)가 도는 중 스택을 찍으면 죽을 수 있음.
   멈춤은 torch 스레드 2개 이후 사라져 필요 없음 → **기본 끔**(`--stall-stacks` 로만 켬). 확인: il_stall_stacks.log 에 16:32 'Timeout' 이 찍혔나.
 - 의심 2 (하드웨어 오류): OpenRB-150 USB 끊김(오늘 14:12·14:41 dmesg 에 있었음) 또는 실시간 설정 변경. 확인: dmesg, ulimit -r.
+- 확인 (16:38): il_stall_stacks.log 16:32:02 에 'Timeout (0.3s)!' 스택을 찍는 도중 끊김 → **faulthandler 가 정책 노드를 죽임** 확정 (기본 끔으로 해결).
+  dmesg: OpenRB-150 USB disconnect 16:32:55 = 하드웨어 오류 시각 = 사용자가 12V 를 뽑은 때 → 하드웨어 오류는 **결과**(원인 아님). ulimit -r 99 (실시간 권한 적용됨).
+- 진짜 빈틈: 정책 노드가 죽으면 미션의 run_policy 가 결과를 80초(policy_timeout+60) 기다림 → 그동안 "제자리로"도 안 먹음 → 사용자가 전원을 뽑게 됨.
+  고침: 기다리는 동안 /arm/state 를 봄. moving_policy 였다가 풀렸는데 3초 안에 결과가 없거나, 액션 서버가 1초 넘게 안 보이면 'lost'.
+  미션은 'lost' 를 멈춤처럼 처리(STOPPED, policy_mid 유지) + "정책 프로그램이 멈췄어요. 다시 켠 뒤 제자리로" → 정리는 다시 켠 정책 노드의 retreat
+  (칸 근처 아무 자세에서 좌표로 휘두르지 않음). arm_node 는 이미 2초 뒤 그 자리 힘 유지(설계대로 동작).
