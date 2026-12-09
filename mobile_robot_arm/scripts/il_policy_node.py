@@ -10,7 +10,8 @@
 - 도는 동안 팔은 이 노드만 움직임: arm_node 에서 /arm/lend 로 빌리고, 0.2초마다 /arm/lend_alive. 끝나면 돌려줌.
   이 노드가 죽으면 2초 뒤 arm_node 가 거둬 감 (팔은 마지막 목표에서 힘 유지).
 - "멈춰"(/robot/stop_lock) 또는 액션 취소 → 그 자리에서 힘 유지.
-- 기록 (판단은 안 함, '잡았나' 기준을 정하려고 12-09): 잡을 때마다 ~/robot_logs/<날짜>/il_grasp.jsonl 에 한 줄
+- 기록 (판단은 안 함, '잡았나' 기준을 정하려고 12-09): 잡을 때마다 ~/robot_logs/<날짜>/il_grasp.jsonl 에 한 줄,
+  쥔 뒤·들어 올린 뒤 위·손목 사진은 il_grasp_img/ (그리퍼 카메라로 '잡았나'를 볼 수 있는지 정하려고)
   = 칸 위·쥐기 시작·쥐고 1초 뒤·들어 올린 뒤의 그리퍼 위치·모터 전류(부하)·관절 자세. 빈손 시험은 칸을 비워 두고 돌리면 됨.
 - 카메라 넘겨주기 (D41, USB 허브 하나에 영상 2대까지): 위·손목 카메라는 미션이 집는 동안(/mission/state = PICK)만 켬.
   켜기 전에 /policy/camera_on=true → 손 카메라(robot)가 장치를 놓음. 잡기가 끝나거나 PICK 이 끝나면 끄고 false → 손 카메라 다시 엶.
@@ -320,6 +321,8 @@ class PolicyServer:
                     if phase == 'lifted':
                         time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
                     rec[phase] = self.snapshot(currents=phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만 (안 기다림)
+                    if phase in ('held', 'lifted'):
+                        rec[phase]['img'] = self.save_imgs(rec['time'], phase)
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
@@ -375,6 +378,28 @@ class PolicyServer:
             except Exception as e:
                 out['cur_err'] = repr(e)
         return out
+
+    def save_imgs(self, when, phase):
+        """'잡았나'를 그리퍼 카메라로 볼 수 있는지 정하려는 사진 (12-09, 판단은 아직 안 함).
+        위·손목 한 장씩 ~/robot_logs/<날짜>/il_grasp_img/<시각>_<단계>_<카메라>.jpg. 저장은 따로 스레드 (팔 안 기다림)."""
+        try:
+            imgs = {k: v.copy() for k, v in self.cams.read().items()}
+        except Exception as e:
+            return {'err': repr(e)}
+        d = os.path.expanduser(f'~/robot_logs/{time.strftime("%Y%m%d")}/il_grasp_img')
+        stem = when.replace('-', '').replace(':', '').replace(' ', '-')
+        paths = {k: os.path.join(d, f'{stem}_{phase}_{k}.jpg') for k in imgs}
+
+        def write():
+            import cv2
+            try:
+                os.makedirs(d, exist_ok=True)
+                for k, img in imgs.items():
+                    cv2.imwrite(paths[k], cv2.cvtColor(img, cv2.COLOR_RGB2BGR))
+            except Exception as e:
+                say('⚠️', f'사진 저장 실패: {e!r}')
+        threading.Thread(target=write, daemon=True).start()
+        return paths
 
     def save_record(self, rec):
         import json
