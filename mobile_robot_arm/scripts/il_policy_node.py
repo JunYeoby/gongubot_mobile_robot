@@ -559,7 +559,7 @@ def main():
                     help='잡는 루프가 0.3초 넘게 멈추면 모든 스레드 위치를 파일로 (faulthandler). 기본 끔 (D47: 노드가 죽은 것과 관련 의심)')
     ap.add_argument('--speed1', type=float, default=0.0, help='1번 칸만 재생 배속 (0 = --speed)')
     ap.add_argument('--speed2', type=float, default=0.0, help='2번 칸만 재생 배속 (0 = --speed)')
-    ap.add_argument('--blend1', type=float, default=0.0, help='1번 칸 시간 앙상블 계수 (0 = 끔, ACT 논문 0.01)')
+    ap.add_argument('--blend1', type=float, default=0.01, help='1번 칸 시간 앙상블 계수 (기본 0.01 = 12-09 실기로 고정, 0 = 끔)')
     ap.add_argument('--blend2', type=float, default=0.0, help='2번 칸 시간 앙상블 계수 (0 = 끔)')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
     a = ap.parse_args()

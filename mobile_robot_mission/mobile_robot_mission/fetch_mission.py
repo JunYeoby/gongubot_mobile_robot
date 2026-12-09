@@ -55,7 +55,7 @@ class Cancelled(Exception):
 
 class FetchMission:
     def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None, pick=None, slot=None,
-                 policy=False, policy_retry=1):
+                 policy=False, policy_retry=1, approach_up=0.3):
         self.io = io
         self.tool = tool
         self.pick = pick or f'pick_{tool}'      # 집기 경로 (칸 기준 pick_slot<N>, pick_path)
@@ -74,6 +74,7 @@ class FetchMission:
         self.hand_side = None        # 고른 손 ('l'/'r')
         self.policy = policy         # 이 칸은 모방학습 정책으로 잡나 (D40)
         self.policy_retry = policy_retry
+        self.approach_up = approach_up   # 칸 위(3번)에 들어갈 땐 이만큼(3→4 거리 대비) 위에서 수직으로 내려옴 (D54, 0 = 예전처럼 경로 그대로)
         self.by_policy = False       # 정책으로 쥐었나 → 되돌려 넣기도 정책(쥐었던 자세)으로
         self.policy_mid = False      # 정책이 잡는 중에 빈손으로 멈췄나 → "됐어" 때 열고 칸 위로
         self.near_slot = False       # 쥔 채 칸 근처에서 멈췄나 → 되돌려 넣을 때 들고 있는 자세로 가지 않고 바로 place
@@ -233,7 +234,7 @@ class FetchMission:
         for attempt in range(self.policy_retry + 1):
             # 처음: home → 칸 위 (그리퍼 열림). 다시 할 때: 이미 칸 위 → 칸 위 한 점만 (home 으로 휘두르지 않음, 검토 12-09)
             where = {'end': P3} if attempt == 0 else {'start': P3, 'end': P3}
-            if not self.arm(self.pick, after='holding', **where):
+            if not (self.approach_p3() if attempt == 0 else self.arm(self.pick, after='holding', **where)):
                 io.say(f'{self.name}를 집다가 문제가 생겼어요.')
                 return 'FAILED'
             self.ev('🧠', f'{self.name} 정책으로 잡기 ({self.slot}번 칸)')
@@ -280,6 +281,22 @@ class FetchMission:
             return 'FAILED'
         self.ev('↪️', '정책으로 못 잡음 → 좌표로 집기')
         return 'coord'
+
+    def approach_p3(self):
+        """home → 2번 점 → 칸 위(3번)보다 조금 위 → 수직으로 3번 (D54).
+        정책은 정확히 3번에서 시작해야 함(녹화가 3번에서 시작, D34) → 3번은 그대로 두고 들어가는 길만 바꿈:
+        옆으로 쓸고 들어오다 높게 놓인 공구 끝에 닿지 않게. 경로가 짧거나 approach_up=0 이면 예전처럼."""
+        pts = self.io.path_q(self.pick)
+        if self.approach_up <= 0 or len(pts) < P3 + 1:
+            return self.arm(self.pick, after='holding', end=P3)
+        p3, p4 = pts[P3 - 1], pts[P3]
+        up = dict(p3)
+        for m in ('shoulder_lift', 'elbow_flex', 'wrist_flex'):          # 3→4(내려가기) 반대 방향으로
+            up[m] = p3[m] - self.approach_up * (p4[m] - p3[m])
+        if not self.arm(self.pick, after='holding', end=P3 - 1):
+            return False
+        return self.arm('', after='holding', qs=[{'q': up, 'keep_grip': True, 'slow': False},
+                                                 {'q': dict(p3), 'keep_grip': True, 'slow': True}])
 
     def home_from_p3(self):
         """칸 위(3번)에서 home 으로: 집기 경로를 거꾸로, 3번 점부터."""

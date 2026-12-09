@@ -102,6 +102,7 @@ class MissionNode(Node):
         ps = p('policy_slots', '', ParameterDescriptor(dynamic_typing=True)).value     # launch 가 '2' 를 숫자로 바꿔도 받게
         self.policy_slots = {int(x) for x in str(ps).replace(' ', '').strip('[]').split(',') if x.isdigit() and int(x) > 0}
         self.policy_timeout = float(p('policy_timeout', 20.0).value)
+        self.approach_up = float(p('approach_up', 0.3).value)   # 칸 위(3번)에 위에서 수직으로 들어가는 높이 (3→4 거리 대비, 0 = 끔, D54)
         self.port = int(p('arm_port', 5577).value)
         # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
         self.arm_backend = p('arm_backend', 'ros2_control').value
@@ -613,7 +614,7 @@ class MissionNode(Node):
                 slot, pick = int(req['slot']), f'pick_slot{int(req["slot"])}'
             m = FetchMission(self, tool, take_timeout=self.take_timeout,
                              grasp_min=self.grasp_min, hand=self.hand_cfg, pick=pick, slot=slot,
-                             policy=slot in self.policy_slots)
+                             policy=slot in self.policy_slots, approach_up=self.approach_up)
             self.last_tool, self.last_pick, self.last_slot = tool, pick, slot
 
             def run():

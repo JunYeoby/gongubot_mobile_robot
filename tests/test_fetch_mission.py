@@ -369,7 +369,7 @@ def fail(reason):
 def test_policy_grasp_goes_to_p3_then_policy_then_resumes_at_lift_point():
     io = IOP([OK])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
-    assert io.runs[:2] == [('pick_slot2', None, 3), ('pick_slot2', 6, None)]     # 칸 위까지 → 6번(들어 올린 점)부터
+    assert io.runs[:3] == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2', 6, None)]     # 칸 위까지 → 6번(들어 올린 점)부터
     assert io.policy_calls == [('grasp', 2)]
 
 
@@ -377,7 +377,7 @@ def test_policy_timeout_retries_once_then_coordinate_path_from_p3():
     io = IOP([fail('timeout'), fail('timeout')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
     assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
-    assert io.runs[:3] == [('pick_slot2', None, 3), ('pick_slot2', 3, 3), ('pick_slot2', 3, None)]   # 다시 할 땐 칸 위 한 점, 좌표도 3번부터
+    assert io.runs[:4] == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2', 3, 3), ('pick_slot2', 3, None)]   # 다시 할 땐 칸 위 한 점, 좌표도 3번부터
 
 
 def test_policy_empty_twice_says_slot_empty_and_goes_home_without_coordinate_grab():
@@ -385,7 +385,7 @@ def test_policy_empty_twice_says_slot_empty_and_goes_home_without_coordinate_gra
     io = IOP([fail('empty'), fail('empty')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
     assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
-    assert io.runs == [('pick_slot2', None, 3), ('pick_slot2', 3, 3), ('pick_slot2-rev', 6, None)]   # 칸 위 → home
+    assert io.runs == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2', 3, 3), ('pick_slot2-rev', 6, None)]   # 칸 위 → home
     assert io.after == 'idle' and any('없는 것 같아요' in t for t in io.said)
 
 
@@ -400,7 +400,7 @@ def test_policy_too_deep_does_not_retry_or_fall_back_and_goes_home_from_p3():
     io = IOP([fail('too_deep')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
     assert io.policy_calls == [('grasp', 2)]
-    assert io.runs == [('pick_slot2', None, 3), ('pick_slot2-rev', 6, None)]       # 8개 경로를 거꾸로 = 칸 위(3번)부터
+    assert io.runs == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2-rev', 6, None)]       # 8개 경로를 거꾸로 = 칸 위(3번)부터
     assert io.after == 'idle'
 
 
@@ -408,14 +408,14 @@ def test_policy_error_or_unknown_reason_does_not_move_the_arm():
     for r in (fail('error'), fail('')):                       # 검토 12-09: 모르는 이유를 빈손처럼 다시 하면 칸 안에서 휘두름
         io = IOP([r])
         assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
-        assert io.runs == [('pick_slot2', None, 3)] and io.policy_calls == [('grasp', 2)]
+        assert io.runs == [('pick_slot2', None, 2), ('', None, None)] and io.policy_calls == [('grasp', 2)]
 
 
 def test_no_policy_node_or_no_model_uses_coordinate_path_from_p3():
     for r in (None, fail('no_model')):
         io = IOP([r])
         assert FetchMission(io, 'hammer', pick='pick_slot1', slot=1, policy=True).run() == 'DONE'
-        assert io.runs[:2] == [('pick_slot1', None, 3), ('pick_slot1', 3, None)]
+        assert io.runs[:3] == [('pick_slot1', None, 2), ('', None, None), ('pick_slot1', 3, None)]
 
 
 def test_policy_off_is_unchanged():
@@ -487,7 +487,24 @@ def test_policy_node_lost_stops_and_cleanup_waits_for_policy_retreat():
     io = IOP([fail('lost')])
     m = FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True)
     assert m.run() == 'STOPPED' and m.policy_mid and any('다시 켠' in t for t in io.said)
-    assert io.runs == [('pick_slot2', None, 3)]
+    assert io.runs == [('pick_slot2', None, 2), ('', None, None)]
     io2 = IOP([OK])
     assert recover(io2, 'hammer', m.gave, 0.0, 'pick_slot2', slot=2, by_policy=m.by_policy, policy_mid=m.policy_mid) == 'DONE'
     assert io2.policy_calls == [('retreat', 2)]
+
+
+def test_approach_p3_from_above_then_straight_down():
+    """D54: 2번 점까지 경로 → 3번보다 위(3→4 반대 방향 0.3) → 수직으로 3번. 그리퍼는 찍어 둔 값 그대로."""
+    class IOQ(IOP):
+        def arm_run(self, seq, after, reverse=False, **k):
+            if k.get('qs'):
+                self.qs = k['qs']
+            return super().arm_run(seq, after, reverse, **k)
+
+        def path_q(self, n):
+            return [Q(-30), Q(-20), Q(-10), Q(10), Q(15), Q(0), Q(-30), Q(-30)]
+    io = IOQ([OK])
+    FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run()
+    up, p3 = io.qs[0]['q'], io.qs[1]['q']
+    assert p3['shoulder_lift'] == -10 and up['shoulder_lift'] == -10 - 0.3 * 20 and io.qs[1]['slow'] and io.qs[0]['keep_grip']
+    assert up['shoulder_pan'] == p3['shoulder_pan'] and up['wrist_roll'] == p3['wrist_roll']
