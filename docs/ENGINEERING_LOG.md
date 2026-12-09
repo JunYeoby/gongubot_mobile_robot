@@ -630,3 +630,12 @@ flowchart TB
 - 한계: 빈손 2판·2번 칸·지금 조명뿐. 1번 칸·조명 바뀜은 실기로 다시 확인. 점수는 il_grasp.jsonl(infer.empty_score)·report 에.
 - 같이: 들어 올리는 동안 관절 자세 20 Hz 기록(lift_trace) → report 에 관절별 가장 빠른 속도. 사용자: "30° 놓임새에서만 잡고 팍 올라감"
   (6번 점으로 넘어가는 구간은 모든 판에서 어깨 27~55° 로 같아 원인 아님 → 들기 구간을 잼).
+
+## D47 (12-09 16:32) 정책 노드 Segmentation fault → 팔 하드웨어 읽기 오류 (원인 확인 중)
+- 4번째(빈 칸) 잡기 시작 직후 정책 노드가 Segmentation fault 로 죽음 → arm_node 가 2초 뒤 '정책 노드 소식 없음' → 그 자리 힘 유지(stopped, 설계대로).
+  "제자리로" 16초 뒤 controller_manager: 'Trigger read/write called while the previous async trigger is still in progress' → 팔 하드웨어·컨트롤러 꺼짐.
+  사용자가 12V 를 뽑아 정지.
+- 앞 3판(우 30° · 가운데 · 좌 30°)은 정상: 손목 카메라 닮음 0.43 / −0.25 / 0.13 → 모두 '쥠' (맞음).
+- 의심 1 (정책 노드): D44 에 넣은 faulthandler.dump_traceback_later — 파이썬 3.12 에서 다른 스레드(torch·카메라)가 도는 중 스택을 찍으면 죽을 수 있음.
+  멈춤은 torch 스레드 2개 이후 사라져 필요 없음 → **기본 끔**(`--stall-stacks` 로만 켬). 확인: il_stall_stacks.log 에 16:32 'Timeout' 이 찍혔나.
+- 의심 2 (하드웨어 오류): OpenRB-150 USB 끊김(오늘 14:12·14:41 dmesg 에 있었음) 또는 실시간 설정 변경. 확인: dmesg, ulimit -r.

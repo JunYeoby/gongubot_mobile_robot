@@ -48,7 +48,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 
 class PolicyServer:
-    def __init__(self, models, device, grip_open, speed=1.0, empty_ref=''):
+    def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -98,6 +98,7 @@ class PolicyServer:
         # 멈춤 원인 기록용 (12-09): 음성 인식이 받아 적는 중인가, 파이썬 GC 가 돌았나
         self.voice_busy, self.voice_t = False, 0.0
         self.stack_f = None                              # 멈춘 순간 스레드 위치 (watch)
+        self.stall_stacks = stall_stacks                 # 기본 끔: 16:32 실기에서 정책 노드가 Segmentation fault (D47, 이것 의심)
         self.node.create_subscription(Bool, '/voice/busy', self.on_voice_busy, 10, callback_group=cb)
         import gc
         self.gc_log, self.gc_t0 = [], 0.0
@@ -353,7 +354,8 @@ class PolicyServer:
                 def on_stall(kind, sec, detail=''):
                     info = self.stall_info(kind, sec)
                     info['detail'] = detail
-                    self.stack_mark(f'--- 위 스택 = {kind} {sec * 1000:.0f}ms {detail}')
+                    if self.stall_stacks:
+                        self.stack_mark(f'--- 위 스택 = {kind} {sec * 1000:.0f}ms {detail}')
                     rec['stalls'].append(info)
                     what = {'camera': f'카메라 끊김 ({detail.replace("카메라 끊김: ", "")} 묵음, {sec * 1000:.0f}ms 기다림)',
                             'infer': f'추론 지연 {sec * 1000:.0f}ms'}.get(kind)
@@ -363,7 +365,8 @@ class PolicyServer:
                     say('⏸️', f'{what} → 정책 비우고 이어 감 (음성 인식 {"중" if info["voice_busy"] else "안 함"}, '
                               f'GC {info["gc_ms_2s"]}ms, 부하 {" ".join(info["loadavg"])})')
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
-                self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
+                if self.stall_stacks:
+                    self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
 
                 trace = {'stop': threading.Event(), 'q': []}
 
@@ -390,10 +393,12 @@ class PolicyServer:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
                                              stats=rec['infer'], speed=self.speed,
-                                             reset=self.models[slot][0].reset, on_stall=on_stall, watch=self.watch,
+                                             reset=self.models[slot][0].reset, on_stall=on_stall,
+                                             watch=self.watch if self.stall_stacks else None,
                                              empty_check=self.empty_check if self.empty_ref is not None else None)
                 finally:
-                    self.watch(False)
+                    if self.stall_stacks:
+                        self.watch(False)
                     trace['stop'].set()
                     if trace['q']:
                         rec['lift_trace'] = {'joints': list(c.ARM), 'rows': trace['q']}
@@ -527,6 +532,8 @@ def main():
                     help='정책 재생 배속 (기본 1.2 = 12-09 실기로 고름, 1.0 = 녹화 속도 15 Hz, 0.5~1.5)')
     ap.add_argument('--empty-ref', default='~/il_models/grasp_empty_wrist.jpg',
                     help='손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함')
+    ap.add_argument('--stall-stacks', action='store_true',
+                    help='잡는 루프가 0.3초 넘게 멈추면 모든 스레드 위치를 파일로 (faulthandler). 기본 끔 (D47: 노드가 죽은 것과 관련 의심)')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
@@ -540,7 +547,7 @@ def main():
         import torch
         torch.set_num_threads(a.threads)
         cv2.setNumThreads(1)
-    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref).spin()
+    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks).spin()
 
 
 if __name__ == '__main__':
