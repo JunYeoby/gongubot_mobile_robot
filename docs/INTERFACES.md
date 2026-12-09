@@ -38,6 +38,7 @@ flowchart LR
 |---|---|---|
 | **말로 하는 것과 똑같이 시키기** | `/voice/command` (String) 에 문장. 예: `"드라이버 가져와줘"`, `"이리 와"`, `"멈춰"`, `"받쳐줘"`, `"됐어"` | 🟢 |
 | 공구 가져오게 하기 | `/mission/request` (String, JSON) `{"cmd":"fetch","tool":"driver"}` | 🟡 → Action `Fetch` |
+| 공구를 칸에 넣게 하기 (사람 → 칸) | `/mission/request` (String, JSON) `{"cmd":"store","slot":1,"tool":""}` (slot 이나 tool 하나는 있어야 함) | 🔴 시험 중 (D55) |
 | 임무 멈춤 / "됐어" / 제자리로 | `/mission/request` `{"cmd":"cancel"}` / `{"cmd":"confirm"}` / `{"cmd":"home"}` (멈춘 뒤 정리는 confirm) | 🟡 |
 | 바퀴 멈춤 잠금 | `/robot/stop_lock` (Bool, **TRANSIENT_LOCAL**) true = 잠금, false = 풀기 | 🟢 |
 | 손 든 사람에게 오게 하기 | 서비스 `/person/select` (Trigger) → `/follow/enable` (SetBool, true) | 🟢 |
@@ -118,7 +119,7 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/arm/home` | 서비스 Trigger | mission_node → arm_node | 찍어 둔 길로 home ("제자리로 가") | 🟡 |
 | `/arm/lend` | 서비스 SetBool | il_policy_node → arm_node | 모방학습 정책이 팔을 빌림(true)·돌려줌(false). 빌린 동안 `/arm/state` = `moving_policy`, 다른 팔 명령은 거절 (D40) | 🔴 시험 중 |
 | `/arm/lend_alive` | Bool | il_policy_node → arm_node | 빌린 동안 0.2초마다. 2초 끊기면 arm_node 가 거둠(stopped, 팔은 힘 유지) | 🔴 시험 중 |
-| `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
+| `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat), 넣어줘 받기(receive: 손목 카메라로 공구 기다림)·쥐었나 확인(check). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
 | `/policy/camera_on` | Bool (TRANSIENT_LOCAL) | il_policy_node → hand_camera_node | true = 정책 노드가 위·손목 카메라를 씀 → 손 카메라는 장치를 놓음(USB 비움). 보내는 쪽이 없어지면 다시 엶 (D41) | 🔴 시험 중 |
 | `/voice/busy` | Bool | stt_node → il_policy_node | 음성 인식이 받아 적는 동안 true (GPU 를 씀). 정책이 멈춘 원인 기록용 (12-09) | 🔴 시험 중 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |

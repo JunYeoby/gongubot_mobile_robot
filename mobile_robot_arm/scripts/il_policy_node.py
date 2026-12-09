@@ -36,7 +36,9 @@ from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
 
 ALIVE_SEC = 1.0         # 제어 루프·팔 움직임이 이 안에 멈춤 검사를 했으면 '살아 있음' (GPU 가 바빠 추론이 늦을 때 여유, arm_node 는 2초)
 TOOL_KO = {'hammer': '망치', 'driver': '드라이버', 'axe': '도끼', 'wrench': '스패너'}
-NAME_KO = {'grasp': '잡기', 'place': '내려놓기', 'retreat': '정리(열고 칸 위로)'}
+NAME_KO = {'grasp': '잡기', 'place': '내려놓기', 'retreat': '정리(열고 칸 위로)', 'receive': '받기(공구 보기)', 'check': '쥐었나 확인'}
+CAM_STATES = ('PICK', 'RECEIVE', 'GRIP')   # 이 미션 상태 동안 위·손목 카메라를 켜 둠 (넣어줘 받기 포함, D55)
+RECEIVE_HOLD = 1.0                         # 손목 카메라가 공구를 이만큼 계속 보면 '들어왔다' (손이 스쳐 지나가는 것과 구분)
 
 
 def say(icon, text):
@@ -131,6 +133,49 @@ class PolicyServer:
             self.gc_t0 = time.time()
         else:
             self.gc_log = [(t, d) for t, d in self.gc_log if time.time() - t < 5.0] + [(time.time(), time.time() - self.gc_t0)]
+
+    def watch_tool(self, name, timeout, gh):
+        """손목 카메라로 집게 사이에 공구가 있나 (D46 과 같은 기준 사진 비교). 팔은 안 움직임.
+        receive: 공구를 RECEIVE_HOLD 초 계속 보면 ok, timeout 이면 'timeout', 멈춰면 'stopped'.
+        check: 지금 세 장(0.1초 간격) 가운데 값으로 쥠 = ok / 빈손 = 'empty'."""
+        if self.empty_ref is None:
+            return 'no_model', '빈손 기준 사진 없음 (--empty-ref)'
+        self.busy = True
+        try:
+            if not self.cams_open('넣어줘 받기' if name == 'receive' else '쥐었나 확인'):
+                return 'error', '위·손목 카메라를 못 켬'
+            G.wait_stable(self.cams.read, min_sec=max(0.0, 1.0 - (time.time() - self.cams_t)))
+            if name == 'check':
+                s = []
+                for _ in range(3):
+                    s.append(G.empty_score(self.cams.read()['wrist'], self.empty_ref))
+                    time.sleep(0.1)
+                v = sorted(s)[1]
+                say('👀', f'쥐었나 확인: 닮음 {v:.2f} → {"빈손" if v >= G.EMPTY_SIM else "쥠"}')
+                return ('ok' if v < G.EMPTY_SIM else 'empty'), f'닮음 {v:.2f}'
+            t0, since = time.time(), None
+            say('👀', f'손목 카메라로 공구를 기다림 ({timeout:.0f}초)')
+            while True:
+                if gh.is_cancel_requested or self.stop_lock:
+                    return 'stopped', '멈춤'
+                try:
+                    v = G.empty_score(self.cams.read()['wrist'], self.empty_ref)
+                except RuntimeError:
+                    v = 1.0                                  # 화면이 끊기면 '없음'으로 (닫지 않는 쪽)
+                if v < G.EMPTY_SIM:
+                    since = since or time.time()
+                    if time.time() - since >= RECEIVE_HOLD:
+                        say('👀', f'공구가 들어옴: 닮음 {v:.2f} ({RECEIVE_HOLD:.0f}초 계속)')
+                        return 'ok', f'닮음 {v:.2f}'
+                else:
+                    since = None
+                if time.time() - t0 > timeout:
+                    return 'timeout', f'{timeout:.0f}초 동안 공구가 안 들어옴'
+                time.sleep(0.1)
+        finally:
+            self.busy = False
+            if self.mission not in CAM_STATES:
+                threading.Thread(target=self.cams_close, args=('넣어줘 끝',), daemon=True).start()
 
     def grip_point(self, slot):
         """pick_slot<N> 에서 grip='close' 로 찍어 둔 점 = 처음 만든 좌표의 쥐는 자세 [rad]. 없으면 None."""
@@ -245,7 +290,7 @@ class PolicyServer:
             say('🔄', f'미션 상태 {prev or "-"} → {m.data}')
         if m.data == 'PICK' and prev != 'PICK':
             threading.Thread(target=self.cams_open, args=(f'미션 {prev}→PICK',), daemon=True).start()
-        elif m.data != 'PICK' and prev == 'PICK' and not self.busy:
+        elif m.data not in CAM_STATES and prev in CAM_STATES and not self.busy:
             threading.Thread(target=self.cams_close, args=(f'미션 PICK→{m.data}',), daemon=True).start()
 
     def create_arm_state_sub(self, cb):
@@ -317,6 +362,8 @@ class PolicyServer:
             return done('busy', '이미 정책이 도는 중')
         if slot not in self.models:
             return done('no_model', f'{slot}번 칸 모델이 없음 (--slot{slot})')
+        if name in ('receive', 'check'):                     # 넣어줘 (D55): 팔은 안 움직임 → 팔을 빌리지 않음
+            return done(*self.watch_tool(name, float(g.timeout_sec or 20.0), gh))
         if name not in ('grasp', 'place', 'retreat'):
             return done('error', f'모르는 policy_name: {name}')
         if name == 'place' and slot not in self.q_grasp:
@@ -410,7 +457,8 @@ class PolicyServer:
                                              stats=rec['infer'], speed=self.slot_speed.get(slot, self.speed),
                                              reset=self.models[slot][0].reset, on_stall=on_stall,
                                              watch=self.watch if self.stall_stacks else None,
-                                             empty_check=self.empty_check if self.empty_ref is not None else None)
+                                             empty_check=self.empty_check if self.empty_ref is not None else None,
+                                             start={m: here[m] for m in c.ARM})
                 finally:
                     if self.stall_stacks:
                         self.watch(False)
@@ -453,7 +501,7 @@ class PolicyServer:
             alive.clear()
             self.lend(False)
             self.busy = False
-            if self.mission != 'PICK':                       # 도는 사이 집기가 끝났으면 카메라도 넘겨줌
+            if self.mission not in CAM_STATES:               # 도는 사이 집기가 끝났으면 카메라도 넘겨줌
                 threading.Thread(target=self.cams_close, args=(f'목표 끝, 미션 {self.mission}',), daemon=True).start()
 
     def snapshot(self, currents=True):

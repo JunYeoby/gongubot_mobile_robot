@@ -377,7 +377,7 @@ def test_policy_timeout_retries_once_then_coordinate_path_from_p3():
     io = IOP([fail('timeout'), fail('timeout')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
     assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
-    assert io.runs[:4] == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2', 3, 3), ('pick_slot2', 3, None)]   # 다시 할 땐 칸 위 한 점, 좌표도 3번부터
+    assert io.runs[:4] == [('pick_slot2', None, 2), ('', None, None), ('', None, None), ('pick_slot2', 3, None)]   # 다시 할 땐 칸 위 한 점, 좌표도 3번부터
 
 
 def test_policy_empty_twice_says_slot_empty_and_goes_home_without_coordinate_grab():
@@ -385,7 +385,7 @@ def test_policy_empty_twice_says_slot_empty_and_goes_home_without_coordinate_gra
     io = IOP([fail('empty'), fail('empty')])
     assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
     assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
-    assert io.runs == [('pick_slot2', None, 2), ('', None, None), ('pick_slot2', 3, 3), ('pick_slot2-rev', 6, None)]   # 칸 위 → home
+    assert io.runs == [('pick_slot2', None, 2), ('', None, None), ('', None, None), ('pick_slot2-rev', 6, None)]   # 칸 위 → home
     assert io.after == 'idle' and any('없는 것 같아요' in t for t in io.said)
 
 
@@ -505,6 +505,46 @@ def test_approach_p3_from_above_then_straight_down():
             return [Q(-30), Q(-20), Q(-10), Q(10), Q(15), Q(0), Q(-30), Q(-30)]
     io = IOQ([OK])
     FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run()
-    up, p3 = io.qs[0]['q'], io.qs[1]['q']
-    assert p3['shoulder_lift'] == -10 and up['shoulder_lift'] == -10 - 0.3 * 20 and io.qs[1]['slow'] and io.qs[0]['keep_grip']
+    up, p3 = io.qs[0]['q'], io.qs[1]['q']                       # 3번보다 0.3 위 → 정책 시작 = 3번보다 0.1 위 (D55)
+    assert abs(p3['shoulder_lift'] - (-10 - 0.1 * 20)) < 1e-9 and up['shoulder_lift'] == -10 - 0.3 * 20
+    assert io.qs[1]['slow'] and io.qs[0]['keep_grip']
     assert up['shoulder_pan'] == p3['shoulder_pan'] and up['wrist_roll'] == p3['wrist_roll']
+
+
+# ---------- 넣어줘 (D55) ----------
+class IOS(IOP):
+    def arm_run(self, seq, after, reverse=False, **k):
+        self.after = after
+        self.runs.append((seq + ('-rev' if reverse else ''), k.get('end'), 'open_here' if k.get('open_here') else k.get('grip')))
+        return True, ''
+
+    def path_q(self, n):
+        return [Q(-30 + i) for i in range(8)]
+
+
+def test_store_receives_with_wrist_camera_then_places_by_coordinates():
+    from mobile_robot_mission.fetch_mission import StoreMission
+    io = IOS([OK, OK])                                     # receive ok → check ok
+    assert StoreMission(io, '', 1, 'pick_slot1').run() == 'DONE'
+    assert io.policy_calls == [('receive', 1), ('check', 1)]
+    assert io.runs[0] == ('pick_slot1', 2, None) and io.runs[1] == ('', None, 'open')      # home→2 → 6·7 (열고)
+    assert ('give', None, None) in io.runs and ('', None, 'open_here') in io.runs and ('', None, 'firm') in io.runs
+    assert io.runs[-1][0] == 'pick_slot1-rev'                                                # 좌표로 칸에 넣기
+    assert '잡을게요.' in io.said
+
+
+def test_store_empty_after_close_opens_and_asks_once_more_then_gives_up():
+    from mobile_robot_mission.fetch_mission import StoreMission
+    io = IOS([OK, fail('empty'), OK, fail('empty')])
+    assert StoreMission(io, 'driver', 1, 'pick_slot1').run() == 'FAILED'
+    assert [c[0] for c in io.policy_calls] == ['receive', 'check', 'receive', 'check']
+    assert not any(r[0] == 'pick_slot1-rev' for r in io.runs)                              # 빈손으로 칸에 가지 않음
+    assert any('다시 넣어' in t for t in io.said)
+
+
+def test_store_timeout_or_no_camera_goes_back_without_closing():
+    from mobile_robot_mission.fetch_mission import StoreMission
+    for r in (fail('timeout'), None):
+        io = IOS([r])
+        assert StoreMission(io, '', 2, 'pick_slot2').run() == 'FAILED'
+        assert ('', None, 'firm') not in io.runs and io.policy_calls == [('receive', 2)]

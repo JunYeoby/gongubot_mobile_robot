@@ -77,7 +77,7 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0,
-          reset=None, on_stall=None, watch=None, empty_check=None):
+          reset=None, on_stall=None, watch=None, empty_check=None, start=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
@@ -99,9 +99,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
     speed = min(1.5, max(0.5, float(speed)))
     period = 1.0 / (c.FPS * c.SUB * speed)                      # 한 틱 (기본 1/45 초)
-    sent, t0, tick = dict(p3), now(), 0
+    sent, t0, tick = dict(start or p3), now(), 0                # start: 실제로 선 자세 (3번보다 조금 위일 수 있음, D55) — 3번으로 먼저 내려가지 않게
     closes, latched, q_grasp = 0, None, None
-    target, g = dict(p3), c.GRIP_OPEN
+    target, g = dict(start or p3), c.GRIP_OPEN
     why, stop_src, slow_t = '', '', 0.0
     st = stats if stats is not None else {}
     st.update(n=0, mean_ms=0.0, max_ms=0.0, stalls=0)

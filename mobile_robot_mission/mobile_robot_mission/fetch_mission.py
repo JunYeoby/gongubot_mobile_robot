@@ -55,7 +55,7 @@ class Cancelled(Exception):
 
 class FetchMission:
     def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None, pick=None, slot=None,
-                 policy=False, policy_retry=1, approach_up=0.3):
+                 policy=False, policy_retry=1, approach_up=0.3, start_up=0.1):
         self.io = io
         self.tool = tool
         self.pick = pick or f'pick_{tool}'      # 집기 경로 (칸 기준 pick_slot<N>, pick_path)
@@ -75,6 +75,8 @@ class FetchMission:
         self.policy = policy         # 이 칸은 모방학습 정책으로 잡나 (D40)
         self.policy_retry = policy_retry
         self.approach_up = approach_up   # 칸 위(3번)에 들어갈 땐 이만큼(3→4 거리 대비) 위에서 수직으로 내려옴 (D54, 0 = 예전처럼 경로 그대로)
+        self.start_up = start_up         # 정책 시작 자세 = 3번보다 이만큼 위 (3번에 서 있기만 해도 공구에 닿음, D55). 3번 좌표는 그대로
+        self.ask_hand = None             # 사람에게 손 내밀어 달라는 말 (넣어줘는 다르게)
         self.by_policy = False       # 정책으로 쥐었나 → 되돌려 넣기도 정책(쥐었던 자세)으로
         self.policy_mid = False      # 정책이 잡는 중에 빈손으로 멈췄나 → "됐어" 때 열고 칸 위로
         self.near_slot = False       # 쥔 채 칸 근처에서 멈췄나 → 되돌려 넣을 때 들고 있는 자세로 가지 않고 바로 place
@@ -233,8 +235,7 @@ class FetchMission:
         io = self.io
         for attempt in range(self.policy_retry + 1):
             # 처음: home → 칸 위 (그리퍼 열림). 다시 할 때: 이미 칸 위 → 칸 위 한 점만 (home 으로 휘두르지 않음, 검토 12-09)
-            where = {'end': P3} if attempt == 0 else {'start': P3, 'end': P3}
-            if not (self.approach_p3() if attempt == 0 else self.arm(self.pick, after='holding', **where)):
+            if not (self.approach_p3() if attempt == 0 else self.to_start()):
                 io.say(f'{self.name}를 집다가 문제가 생겼어요.')
                 return 'FAILED'
             self.ev('🧠', f'{self.name} 정책으로 잡기 ({self.slot}번 칸)')
@@ -288,15 +289,28 @@ class FetchMission:
         옆으로 쓸고 들어오다 높게 놓인 공구 끝에 닿지 않게. 경로가 짧거나 approach_up=0 이면 예전처럼."""
         pts = self.io.path_q(self.pick)
         if self.approach_up <= 0 or len(pts) < P3 + 1:
-            return self.arm(self.pick, after='holding', end=P3)
-        p3, p4 = pts[P3 - 1], pts[P3]
-        up = dict(p3)
-        for m in ('shoulder_lift', 'elbow_flex', 'wrist_flex'):          # 3→4(내려가기) 반대 방향으로
-            up[m] = p3[m] - self.approach_up * (p4[m] - p3[m])
+            return self.arm(self.pick, after='holding', end=P3) if self.start_up <= 0 else \
+                self.arm(self.pick, after='holding', end=P3 - 1) and self.to_start()
+        up = self.above_p3(pts, max(self.approach_up, self.start_up))
         if not self.arm(self.pick, after='holding', end=P3 - 1):
             return False
         return self.arm('', after='holding', qs=[{'q': up, 'keep_grip': True, 'slow': False},
-                                                 {'q': dict(p3), 'keep_grip': True, 'slow': True}])
+                                                 {'q': self.above_p3(pts, self.start_up), 'keep_grip': True, 'slow': True}])
+
+    def above_p3(self, pts, k):
+        """3번 점에서 3→4(내려가기) 반대 방향으로 k 만큼 위 (좌우·회전·그리퍼는 3번 그대로)."""
+        p3, p4 = pts[P3 - 1], pts[P3]
+        up = dict(p3)
+        for m in ('shoulder_lift', 'elbow_flex', 'wrist_flex'):
+            up[m] = p3[m] - k * (p4[m] - p3[m])
+        return up
+
+    def to_start(self):
+        """정책 시작 자세(3번보다 start_up 위)로. 다시 잡을 때는 이미 칸 위(정책 정리가 3번에 둠) → 그 자리에서 조금만 위로."""
+        pts = self.io.path_q(self.pick)
+        if self.start_up <= 0 or len(pts) < P3 + 1:
+            return self.arm(self.pick, after='holding', start=P3, end=P3)
+        return self.arm('', after='holding', qs=[{'q': self.above_p3(pts, self.start_up), 'keep_grip': True, 'slow': True}])
 
     def home_from_p3(self):
         """칸 위(3번)에서 home 으로: 집기 경로를 거꾸로, 3번 점부터."""
@@ -411,7 +425,7 @@ class FetchMission:
                 return None
 
         # ② 손 한 번 보기 (못 찾아도 사람은 있으니 기본 높이로)
-        io.say(f'{self.name} 드릴게요. 손을 내밀어 주세요.')
+        io.say(self.ask_hand or f'{self.name} 드릴게요. 손을 내밀어 주세요.')
         io.sleep(hc.get('react_sec', 1.5))           # 말이 끝나고 사람이 손을 내밀 시간
         h = self.look(ref, hc['look_sec'])
         cam_ok = getattr(io, 'hand_camera_ok', None)
@@ -627,6 +641,123 @@ class FetchMission:
         self.ev('❌', getattr(self.io, 'last_said', '') or '임무 실패')
         self.state('FAILED')
         return 'FAILED'
+
+
+class StoreMission(FetchMission):
+    """"이거 N번 칸에 넣어줘" (D55): 사람 → 칸. 가져와줘의 반대.
+    빈손으로 들고 있는 자세 → 손 든 사람 찾아 팔 내밀고 열기 → 손목 카메라가 공구를 1초 계속 보면 "잡을게요" → 닫기
+    → 손목 카메라로 쥐었는지 확인 → 칸으로 돌아와 찍어 둔 좌표로 가운데에 넣기 → home.
+    칸이 비었는지는 아직 안 봄 (팀 DB 가 앎, 나중에). 손목 카메라 판단은 정책 노드(RunPolicy 'receive'·'check')."""
+    RECEIVE_RETRY = 1
+
+    def __init__(self, io, tool, slot, pick, **k):
+        super().__init__(io, tool or 'tool', pick=pick, slot=slot, **k)
+        self.name = TOOL_NAMES.get(tool, '공구')
+        self.ask_hand = '공구를 넣어 주세요. 집게 사이에 넣어 주시면 잡을게요.'
+
+    def run(self):
+        self.rec(f'start store-{self.slot}')
+        try:
+            return self._run()
+        except Cancelled:
+            self.state('STOPPED')
+            self.io.say('멈췄어요.')
+            return 'STOPPED'
+        finally:
+            self.rec('stop')
+
+    def _run(self):
+        io = self.io
+        self.state('CHECK')
+        arm = io.arm_state()
+        if arm != 'idle':
+            io.say('팔이 준비되지 않았어요.' if arm == 'offline' else '지금 다른 작업 중이에요.')
+            return self.fail()
+        pts = io.path_q(self.pick)
+        if len(pts) < RESUME + 1:
+            io.say(f'{self.slot}번 칸에 넣는 동작을 배우지 않았어요.')
+            return self.fail()
+        off = getattr(io, 'follow_off', None)
+        if off and not off():
+            io.say('다가가기를 멈추지 못해서 시작하지 않을게요.')
+            return self.fail()
+        self.state('READY')
+        self.ev('📥', f'{self.slot}번 칸에 넣기: 빈손으로 들고 있는 자세')
+        io.say(f'네, {self.slot}번 칸에 넣을게요.')
+        # home → 2번 점(경로) → 6번(칸 위로 들어 올린 점) → 7번(들고 있는 자세), 그리퍼는 열어 둠
+        if not self.arm(self.pick, after='holding', end=2) or \
+                not self.arm('', after='holding', qs=[{'q': pts[RESUME - 1]}, {'q': pts[RESUME]}], grip='open'):
+            io.say('팔을 준비하지 못했어요.')
+            return self.fail()
+
+        given = self.present() if self.hand else False
+        if given is None:
+            io.say('팔을 내밀 수 없어서 돌아갈게요.')                      # 사람이 없음·너무 가까움·거리를 못 잼
+            return self.go_home_empty(pts)
+        if not given:
+            if not io.has_path('give'):
+                io.say('팔을 내밀 자세가 없어요.')
+                return self.go_home_empty(pts)
+            self.state('GIVE')
+            if not self.arm('give', after='holding'):
+                return self.fail()
+            self.gave = 'give'
+        if not self.arm('', after='holding', open_here=True):        # 내민 자리에서 열기 (이미 열려 있어도 같음)
+            return self.fail()
+
+        for attempt in range(self.RECEIVE_RETRY + 1):
+            self.state('RECEIVE')
+            r = io.run_policy('receive', self.tool, self.slot)
+            if r is None or r['reason'] == 'no_model':
+                io.say('손목 카메라를 쓸 수 없어서 받지 못해요.')
+                return self.back_empty()
+            if r['reason'] in ('stopped', 'lost'):
+                raise Cancelled()
+            if not r['success']:
+                io.say('공구를 안 주셔서 돌아갈게요.')
+                return self.back_empty()
+            io.say('잡을게요.')
+            io.sleep(0.8)                                            # 손을 뗄 시간
+            self.state('GRIP')
+            if not self.arm('', after='holding', qs=[{'q': self.give_pose()}], grip='firm'):
+                return self.fail()
+            c = io.run_policy('check', self.tool, self.slot)
+            if c and c['success']:
+                self.ev('✅', f'받음 ({c["message"]})')
+                break
+            self.ev('⚠️', f'안 잡힘 ({(c or {}).get("message", "확인 못 함")})')
+            if not self.arm('', after='holding', open_here=True):
+                return self.fail()
+            if attempt == self.RECEIVE_RETRY:
+                io.say('잘 안 잡혀서 돌아갈게요.')
+                return self.back_empty()
+            io.say('잘 안 잡혔어요. 다시 넣어 주세요.')
+
+        # 칸으로: 찍어 둔 좌표 그대로 (가운데에 넣고 연 뒤 home) — 가져와줘의 좌표 되돌려 넣기와 같음
+        r = self.put_back()                                          # '… 제자리에 넣었어요' 는 put_back 이 말함
+        if r == 'DONE':
+            self.ev('🏁', f'{self.slot}번 칸에 넣음')
+        return r
+
+    def give_pose(self):
+        """닫을 때 보낼 자세: 계산해서 내민 자세, 없으면 고정 give 경로의 끝 (잰 자세는 처짐이 섞여 범위 밖일 수 있음)."""
+        if self.hand_target is not None:
+            return dict(self.hand_target)
+        g = self.io.path_q('give')
+        return dict(g[-1]) if g else dict(self.io.arm_pose())
+
+    def back_empty(self):
+        """빈손으로 내민 자리 → home (release 경로) → 몸 되돌리기."""
+        r = self.release()
+        if r == 'OK':
+            self.state('FAILED')
+        return 'FAILED' if r == 'OK' else r
+
+    def go_home_empty(self, pts):
+        """들고 있는 자세(빈손) → 6번 → 2번 → home → 몸 되돌리기."""
+        self.arm('', after='idle', qs=[{'q': pts[RESUME - 1]}, {'q': pts[1]}, {'q': pts[0]}], grip='open')
+        self.turn_back()
+        return self.fail()
 
 
 def recover(io, tool, gave, yaw=0.0, pick=None, slot=None, by_policy=False, policy_mid=False, near_slot=False):

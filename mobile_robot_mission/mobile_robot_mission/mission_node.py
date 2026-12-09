@@ -54,7 +54,7 @@ from mobile_robot_common import geometry as geo
 
 from mobile_robot_common import handover
 from mobile_robot_common.diag import diag_logger
-from .fetch_mission import FetchMission, pick_path, recover
+from .fetch_mission import FetchMission, StoreMission, pick_path, recover
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 
@@ -102,7 +102,8 @@ class MissionNode(Node):
         ps = p('policy_slots', '', ParameterDescriptor(dynamic_typing=True)).value     # launch 가 '2' 를 숫자로 바꿔도 받게
         self.policy_slots = {int(x) for x in str(ps).replace(' ', '').strip('[]').split(',') if x.isdigit() and int(x) > 0}
         self.policy_timeout = float(p('policy_timeout', 20.0).value)
-        self.approach_up = float(p('approach_up', 0.3).value)   # 칸 위(3번)에 위에서 수직으로 들어가는 높이 (3→4 거리 대비, 0 = 끔, D54)
+        self.approach_up = float(p('approach_up', 0.3).value)
+        self.start_up = float(p('start_up', 0.1).value)         # 정책 시작 = 3번보다 이만큼 위 (3번에 서 있으면 공구에 닿음, D55, 0 = 3번)   # 칸 위(3번)에 위에서 수직으로 들어가는 높이 (3→4 거리 대비, 0 = 끔, D54)
         self.port = int(p('arm_port', 5577).value)
         # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
         self.arm_backend = p('arm_backend', 'ros2_control').value
@@ -614,7 +615,7 @@ class MissionNode(Node):
                 slot, pick = int(req['slot']), f'pick_slot{int(req["slot"])}'
             m = FetchMission(self, tool, take_timeout=self.take_timeout,
                              grasp_min=self.grasp_min, hand=self.hand_cfg, pick=pick, slot=slot,
-                             policy=slot in self.policy_slots, approach_up=self.approach_up)
+                             policy=slot in self.policy_slots, approach_up=self.approach_up, start_up=self.start_up)
             self.last_tool, self.last_pick, self.last_slot = tool, pick, slot
 
             def run():
@@ -623,6 +624,29 @@ class MissionNode(Node):
                 finally:
                     self.last_gave, self.last_yaw = m.gave, m.hand_yaw
                     self.last_by_policy, self.last_policy_mid, self.last_near_slot = m.by_policy, m.policy_mid, m.near_slot
+            self.start(run)
+            return
+
+        if cmd == 'store':                                     # "이거 N번 칸에 넣어줘" (D55)
+            if self.cur == 'STOPPED' or self.busy():
+                self.say('하던 작업이 있어요. 먼저 끝내 주세요.')
+                return
+            tool, slot = req.get('tool', ''), int(req.get('slot') or 0)
+            if not slot and tool:
+                slot = pick_path(tool, self.slots, self.has_path)[0] or 0
+            if not slot or not self.has_path(f'pick_slot{slot}'):
+                self.say('몇 번 칸에 넣을지 말씀해 주세요.' if not slot else f'{slot}번 칸 동작을 배우지 않았어요.')
+                return
+            m = StoreMission(self, tool, slot, f'pick_slot{slot}', take_timeout=self.take_timeout,
+                             grasp_min=self.grasp_min, hand=self.hand_cfg)
+            self.last_tool, self.last_pick, self.last_slot = tool or 'tool', f'pick_slot{slot}', slot
+
+            def run():                                         # 멈춘 뒤 "됐어" = 쥐고 있으면 그 칸에 좌표로 넣기 (가져와줘 정리와 같은 길)
+                try:
+                    return m.run()
+                finally:
+                    self.last_gave, self.last_yaw = m.gave, m.hand_yaw
+                    self.last_by_policy = self.last_policy_mid = self.last_near_slot = False
             self.start(run)
             return
 

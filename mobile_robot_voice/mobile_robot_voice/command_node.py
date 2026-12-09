@@ -119,6 +119,10 @@ class CommandNode(Node):
         self.lock(False)
         self.mission_req(cmd='fetch', tool=intent['target'])   # 대답은 임무 노드가 한다
 
+    def do_store(self, intent):
+        self.lock(False)
+        self.mission_req(cmd='store', tool=intent.get('target') or '', slot=intent.get('slot') or 0)   # 대답은 임무 노드 (D55)
+
     def lock(self, on):
         self.pub_lock.publish(Bool(data=on))
 

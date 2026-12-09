@@ -15,7 +15,7 @@ ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll'
 def to_waypoints(qs, grip=None):
     """소켓 'run' 의 qs=[{'q': {...}, 'slow': bool}] → ArmWaypoint 인자 [(q5 리스트, 그리퍼 또는 NaN, slow)].
     grip='open' 이면 그리퍼 58(열기), 아니면 NaN = 지금 목표 그대로 (꽉 쥐고 있으면 계속 꽉)."""
-    g = 58.0 if grip == 'open' else math.nan
+    g = 58.0 if grip == 'open' else 10.0 if grip == 'firm' else math.nan   # firm = 꽉 쥐기 (넣어줘에서 받을 때, D55)
     return [([float(w['q'][m]) for m in ARM], float(w['q'].get('gripper', g)) if w.get('keep_grip') else g, bool(w.get('slow', False)))
             for w in qs]   # keep_grip: 점에 적힌 그리퍼 값 그대로 (찍어 둔 칸 위 자세로 갈 때, D54)
 

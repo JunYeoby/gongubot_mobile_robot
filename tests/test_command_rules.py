@@ -32,3 +32,12 @@ def test_ga_joa_is_fetch_misrecognition():
     assert parse('망치가 좋아.') == {'action': 'fetch', 'target': 'hammer'}
     assert parse('드라이버가 좋아.') == {'action': 'fetch', 'target': 'driver'}
     assert parse('좋아.')['action'] == 'unknown'
+
+
+def test_store_command_slot_or_tool():
+    from mobile_robot_voice.command_rules import parse
+    assert parse('이거 1번 칸에 넣어줘.') == {'action': 'store', 'slot': 1, 'target': None}
+    assert parse('2번 칸에 갖다 놔.') == {'action': 'store', 'slot': 2, 'target': None}
+    assert parse('드라이버 넣어 줘.') == {'action': 'store', 'slot': None, 'target': 'driver'}
+    assert parse('드라이버 가져다 놔.')['action'] == 'store' and parse('드라이버 가져와.')['action'] == 'fetch'
+    assert parse('넣어줘.')['action'] == 'unknown'                   # 어디에·무엇을 모르면 안 움직임

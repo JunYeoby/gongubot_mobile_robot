@@ -19,6 +19,10 @@ TOOLS = {'십자드라이버': 'driver', '일자드라이버': 'driver', '드라
          '망치': 'hammer', '해머': 'hammer', '함마': 'hammer', '도끼': 'axe'}   # 오픈암이 건네는 공구 (D33)
 FETCH_WORDS = ('가져와', '가져다', '가져', '갖다', '가지고와', '줘', '주세요', '줄래', '달라', '주라', '죠', '가좋아')   # '가져' = '드라이버 가져.' 처럼 끝이 잘린 인식 (2026-12-02). '드라이버죠' = '드라이버 줘' 오인식 (2026-12-01). '망치가 좋아'·'드라이버가 좋아' = '가져와' 오인식, 예시 문장을 넣어도 계속 (12-09, 6번)
 
+# "이거 1번 칸에 넣어줘" / "드라이버 넣어 줘" (D55): 사람 → 칸. '가져다 놔' 는 가져와(가져다)보다 먼저 봄
+STORE_WORDS = ('넣어', '갖다놔', '가져다놔', '가져다놓', '갖다놓', '놔줘', '놓아줘', '돌려놔', '정리해')
+SLOT_WORDS = {'1': 1, '2': 2, '일': 1, '이': 2, '하나': 1, '둘': 2, '첫': 1, '두': 2}
+
 # Whisper 가 알파벳을 한글로 쓰는 경우 (에이구역 → A구역)
 LETTERS = {'에이': 'A', '비': 'B', '씨': 'C', '시': 'C', '디': 'D'}
 
@@ -47,6 +51,11 @@ def parse(text):
     if any(w in t for w in HOME_WORDS):
         return {'action': 'home'}
     tool = next((TOOLS[k] for k in sorted(TOOLS, key=len, reverse=True) if k in t), None)
+    if any(w in t for w in STORE_WORDS):
+        m = re.search(r'(1|2|일|이|하나|둘|첫|두)(번|째)?칸', t)
+        slot = SLOT_WORDS[m.group(1)] if m else None
+        if slot or tool:
+            return {'action': 'store', 'slot': slot, 'target': tool}
     if tool and any(w in t for w in FETCH_WORDS):      # "드라이버 가져와줘" (이리 와 보다 먼저 봐야 함: '와줘' 겹침)
         return {'action': 'fetch', 'target': tool}
     if any(w in t for w in COME_WORDS):
@@ -68,4 +77,6 @@ def intent_text(intent):
     a = intent.get('action')
     return {'support': '트레이 받쳐 주기', 'done': '트레이 정리', 'come': '손 든 분께 가기', 'stop': '멈춤',
             'home': '팔 제자리로', 'fetch': f'{TOOL_KO.get(intent.get("target"), intent.get("target"))} 가져오기',
-            'go': f'{intent.get("target", "")}(으)로 이동'}.get(a, '못 알아들음')
+            'go': f'{intent.get("target", "")}(으)로 이동',
+            'store': f'{TOOL_KO.get(intent.get("target"), "공구")} ' + (f'{intent["slot"]}번 칸에 ' if intent.get('slot') else '제자리에 ') + '넣기'
+            }.get(a, '못 알아들음')
