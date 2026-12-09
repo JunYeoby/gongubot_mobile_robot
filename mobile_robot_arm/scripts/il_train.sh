@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # ACT 학습 (5090 서버 ~/venv/il 또는 노트북 il_ros venv). 잡기 데이터 ~/il_data/grasp_ros → ~/il_outputs/<이름>
 #   시험(1~2분):  bash il_train.sh smoke
-#   본 학습:      bash il_train.sh            (터미널을 닫아도 계속, 노트북 절전 막음)
+#   본 학습:      bash il_train.sh [full 스텝수]   (기본 6만, 터미널을 닫아도 계속, 노트북 절전 막음)
 #   진행 보기:    tail -f ~/il_outputs/train.log
 set -e
 MODE=${1:-full}
+STEPS=${2:-60000}                                # 12-09: 첫 학습에서 6만이 가장 좋았음
 DATA=~/il_data/grasp_ros
 OUT=~/il_outputs
 mkdir -p "$OUT"
@@ -35,7 +36,7 @@ else
     INH=(systemd-inhibit --what=sleep:idle:handle-lid-switch --why="ACT 학습")
   fi
   nohup "${INH[@]}" \
-    lerobot-train "${ARGS[@]}" --steps=80000 --save_freq=10000 --log_freq=200 \
+    lerobot-train "${ARGS[@]}" --steps=$STEPS --save_freq=10000 --log_freq=200 \
     --output_dir="$OUT/$NAME" --job_name="$NAME" > "$OUT/train.log" 2>&1 &
   echo "학습 시작: $OUT/$NAME  (진행: tail -f $OUT/train.log)"
 fi
