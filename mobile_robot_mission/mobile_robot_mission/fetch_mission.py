@@ -684,9 +684,8 @@ class StoreMission(FetchMission):
         self.state('READY')
         self.ev('📥', f'{self.slot}번 칸에 넣기: 빈손으로 들고 있는 자세')
         io.say(f'네, {self.slot}번 칸에 넣을게요.')
-        # home → 2번 점(경로) → 6번(칸 위로 들어 올린 점) → 7번(들고 있는 자세), 그리퍼는 열어 둠
-        if not self.arm(self.pick, after='holding', end=2) or \
-                not self.arm('', after='holding', qs=[{'q': pts[RESUME - 1]}, {'q': pts[RESUME]}], grip='open'):
+        # home → 들고 있는 자세(7번) 바로, 그리퍼 열어 둠 (12-09 18:01: 칸 쪽 2·6번을 거쳐 갔다 옴 → 사용자 "올라와서 돌기만")
+        if not self.arm('', after='holding', qs=[{'q': pts[RESUME]}], grip='open'):
             io.say('팔을 준비하지 못했어요.')
             return self.fail()
 
@@ -695,14 +694,18 @@ class StoreMission(FetchMission):
             io.say('팔을 내밀 수 없어서 돌아갈게요.')                      # 사람이 없음·너무 가까움·거리를 못 잼
             return self.go_home_empty(pts)
         if not given:
-            if not io.has_path('give'):
+            give = io.path_q('give')
+            if not give:
                 io.say('팔을 내밀 자세가 없어요.')
                 return self.go_home_empty(pts)
-            self.state('GIVE')
-            if not self.arm('give', after='holding'):
+            # 고정 give 를 경로 이름으로 돌리면 찍을 때의 그리퍼 값(공구를 쥔 채)·'쥐고 있음' 규칙으로 닫힘
+            # (12-09 18:01: 내밀면서 닫고 → 열고 → 그 뒤 받음). 같은 점들을 그리퍼 연 채로 보냄. 카메라는 팔이 가는 동안 미리 켬
+            self.state('RECEIVE')
+            if not self.arm('', after='holding', qs=[{'q': q, 'slow': i == len(give) - 1} for i, q in enumerate(give)],
+                            grip='open'):
                 return self.fail()
             self.gave = 'give'
-        if not self.arm('', after='holding', open_here=True):        # 내민 자리에서 열기 (이미 열려 있어도 같음)
+        if not self.arm('', after='holding', open_here=True):        # 내민 자리에서 열기 (이미 열려 있으면 그대로)
             return self.fail()
 
         for attempt in range(self.RECEIVE_RETRY + 1):
@@ -755,7 +758,7 @@ class StoreMission(FetchMission):
 
     def go_home_empty(self, pts):
         """들고 있는 자세(빈손) → 6번 → 2번 → home → 몸 되돌리기."""
-        self.arm('', after='idle', qs=[{'q': pts[RESUME - 1]}, {'q': pts[1]}, {'q': pts[0]}], grip='open')
+        self.arm('', after='idle', qs=[{'q': pts[0]}], grip='open')       # 들고 있는 자세 → home (올 때와 같은 길)
         self.turn_back()
         return self.fail()
 

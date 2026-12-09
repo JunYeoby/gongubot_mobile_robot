@@ -144,7 +144,8 @@ class PolicyServer:
         try:
             if not self.cams_open('넣어줘 받기' if name == 'receive' else '쥐었나 확인'):
                 return 'error', '위·손목 카메라를 못 켬'
-            G.wait_stable(self.cams.read, min_sec=max(0.0, 1.0 - (time.time() - self.cams_t)))
+            # 닮음 점수는 평균·크기를 맞춰 밝기에 덜 민감 → 노출을 오래 기다리지 않음 (12-09 18:01: 켜기 2초 + 4초 기다림, D56)
+            G.wait_stable(self.cams.read, min_sec=max(0.0, 0.3 - (time.time() - self.cams_t)), max_sec=1.0)
             if name == 'check':
                 s = []
                 for _ in range(3):
@@ -288,8 +289,8 @@ class PolicyServer:
         prev, self.mission = self.mission, m.data
         if prev != m.data:
             say('🔄', f'미션 상태 {prev or "-"} → {m.data}')
-        if m.data == 'PICK' and prev != 'PICK':
-            threading.Thread(target=self.cams_open, args=(f'미션 {prev}→PICK',), daemon=True).start()
+        if m.data in ('PICK', 'RECEIVE') and prev not in CAM_STATES:   # 넣어줘: 팔을 내미는 동안 미리 켬 (D56)
+            threading.Thread(target=self.cams_open, args=(f'미션 {prev}→{m.data}',), daemon=True).start()
         elif m.data not in CAM_STATES and prev in CAM_STATES and not self.busy:
             threading.Thread(target=self.cams_close, args=(f'미션 PICK→{m.data}',), daemon=True).start()
 

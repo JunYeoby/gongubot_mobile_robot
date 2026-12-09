@@ -527,8 +527,9 @@ def test_store_receives_with_wrist_camera_then_places_by_coordinates():
     io = IOS([OK, OK])                                     # receive ok → check ok
     assert StoreMission(io, '', 1, 'pick_slot1').run() == 'DONE'
     assert io.policy_calls == [('receive', 1), ('check', 1)]
-    assert io.runs[0] == ('pick_slot1', 2, None) and io.runs[1] == ('', None, 'open')      # home→2 → 6·7 (열고)
-    assert ('give', None, None) in io.runs and ('', None, 'open_here') in io.runs and ('', None, 'firm') in io.runs
+    assert io.runs[0] == ('', None, 'open') and io.runs[1] == ('', None, 'open')            # home→7번 바로, 고정 give 도 열린 채 (D56)
+    assert not any(r[0] in ('give', 'pick_slot1') for r in io.runs[:3])                    # 칸 쪽에 안 감, give 경로 이름으로 안 돌림
+    assert ('', None, 'open_here') in io.runs and ('', None, 'firm') in io.runs
     assert io.runs[-1][0] == 'pick_slot1-rev'                                                # 좌표로 칸에 넣기
     assert '잡을게요.' in io.said
 
