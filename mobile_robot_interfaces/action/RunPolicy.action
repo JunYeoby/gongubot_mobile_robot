@@ -1,7 +1,7 @@
 # 학습한 정책 한 번 실행 (모방학습, D40). 정책 노드(il_policy_node, il_ros venv)가 받아서 도는 동안 팔은 정책 노드만 움직임.
 # 팀 구조 factory_msgs/RunPolicy 제안(policy_name, timeout_sec)에 우리 것(tool, slot) 을 더함.
 #   policy_name  grasp = 칸 위(p3)에서 시작 → 쥠 → 1초 → 위로 빼기 (끝 상태: 쥔 채 칸 위)
-#                place = 내려놓기 → 열기 → 칸 위(p3). 6번 점에서 부르면 찍어 둔 좌표대로 가운데·똑바로(높이만 쥐었던 깊이, D49),
+#                place = 내려놓기 → 열기 → 칸 위(p3). 6번 점에서 부르면 쥐었던 자리·높이에 손목 회전(joint5)만 똑바로(D51),
 #                        다른 곳(들다 멈춤)이면 쥐었던 자세로 같은 길을 되돌아감
 #   slot         1 / 2 : 칸마다 다른 모델 (D39)
 string policy_name

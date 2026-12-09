@@ -424,10 +424,10 @@ class PolicyServer:
                 q_g, how = self.q_grasp[slot], '쥐었던 자세로'
                 p_grip, p6 = self.grip_point(slot), pts[5] if len(pts) > 5 else None
                 here = self.arm.follower()
-                # 미션이 찍어 둔 6번(들어 올린 점)에 데려다 놓았으면 = 칸 위가 비어 있음 → 처음 만든 좌표처럼 가운데·똑바로 (D49).
+                # 미션이 찍어 둔 6번(들어 올린 점)에 데려다 놓았으면 = 칸 위가 비어 있음 → 쥐었던 자리에 손목(joint5)만 똑바로 (D51).
                 # 그 밖(들다 멈춤 등, 공구가 아직 칸 안일 수 있음)은 지금처럼 쥐었던 자세로 같은 길을 되돌아감
                 if p_grip is not None and p6 is not None and max(abs(here[m] - p6[m]) for m in c.ARM) <= P3_TOL:
-                    q_g, how = G.center_pose(p_grip, q_g, p3, p4), '좌표대로 가운데·똑바로'
+                    q_g, how = G.straight_pose(q_g, p_grip), '쥐었던 자리에 손목만 똑바로'
                 say('↩️', f'{slot}번 칸 내려놓기: {how} (깊이 {c.depth(q_g, p3, p4):.2f})')
                 G.place(self.arm, q_g, p3, p4, stop)
                 self.q_grasp.pop(slot, None)

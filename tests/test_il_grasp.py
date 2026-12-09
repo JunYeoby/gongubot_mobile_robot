@@ -176,15 +176,12 @@ def test_place_goes_down_to_grasp_pose_then_opens_slowly():
     assert arm.gos[1][0] == q and arm.gos[-1][0] == P3
 
 
-def test_center_pose_uses_taught_grip_point_with_grasp_depth():
-    """D49: 가운데·똑바로(찍어 둔 쥐는 점의 좌우·회전) + 높이만 정책이 쥐었던 깊이."""
-    p_grip = {m: P3[m] + 1.0 * (P4[m] - P3[m]) for m in P3}
-    p_grip['joint5'] = 0.0
-    q_grasp = {m: P3[m] + 0.6 * (P4[m] - P3[m]) for m in P3}
-    q_grasp['joint5'], q_grasp['joint1'] = -0.52, 0.05             # 30° 돌려 쥠, 조금 옆
-    t = G.center_pose(p_grip, q_grasp, P3, P4)
-    assert abs(t['joint5']) < 1e-9 and abs(t['joint1'] - p_grip['joint1']) < 1e-9
-    assert abs(c.depth(t, P3, P4) - 0.6) < 1e-6
+def test_straight_pose_keeps_grasp_spot_and_straightens_only_wrist_roll():
+    """D51: 쥐었던 자리·높이 그대로, 손목 회전(joint5)만 찍어 둔 쥐는 점처럼."""
+    p_grip = dict(P4, joint5=0.02)
+    q_grasp = dict(P3, joint2=-0.4, joint3=0.4, joint1=0.05, joint5=-0.52)   # 30° 돌려 쥠
+    t = G.straight_pose(q_grasp, p_grip)
+    assert t['joint5'] == 0.02 and all(t[m] == q_grasp[m] for m in c.ARM if m != 'joint5')
 
 
 def test_marks_are_recorded_without_changing_motion_even_if_they_fail():

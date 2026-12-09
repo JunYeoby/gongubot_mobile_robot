@@ -253,14 +253,11 @@ def place(arm, q_grasp, p3, p4, stop=None):
     _go(arm, p3, c.GRIP_OPEN, stop)
 
 
-def center_pose(p_grip, q_grasp, p3, p4):
-    """되돌려 넣을 자세 (D49, 사용자): 찍어 둔 좌표의 쥐는 점(가운데·똑바로) + 높이만 정책이 쥐었던 깊이.
-    정책은 30° 돌아간 공구를 돌아간 채 쥐지만, 넣을 땐 처음 만든 좌표처럼 가운데·똑바로. 높이는 쥐었던 깊이 그대로
-    (손잡이를 더 위에서 쥐었으면 찍어 둔 깊이까지 내리면 공구가 바닥을 누름)."""
-    t = {m: p_grip[m] for m in c.ARM}
-    dd = c.depth(q_grasp, p3, p4) - c.depth(t, p3, p4)
-    for m in c.DOWN:
-        t[m] += dd * (p4[m] - p3[m])
+def straight_pose(q_grasp, p_grip):
+    """되돌려 넣을 자세 (D49→D51, 사용자): 쥐었던 자세 그대로(공구가 있던 자리·높이) + 손목 회전(joint5)만 찍어 둔 쥐는 점처럼 똑바로.
+    판(칸)이 조금 밀려도 실제로 쥐었던 자리에 넣음 (찍어 둔 좌표 전체를 쓰면 판이 밀렸을 때 어긋나고, 12-09 실기에서 살짝 아래로 들어감)."""
+    t = {m: q_grasp[m] for m in c.ARM}
+    t['joint5'] = p_grip['joint5']
     return t
 
 
