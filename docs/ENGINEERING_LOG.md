@@ -540,3 +540,5 @@ flowchart TB
   `/person/wrists` 읽는 곳 — 임무(hand_frame·hand_camera_ok: paused 거름 ✓), 사건 콘솔(살아 있음으로 ✓), 녹화 handover_recorder(빈 줄·영상 공백만, 해 없음),
   보정 도구 give_setup·give_sweep·reach_measure(정책 노드 없이 씀 → 놓일 일 없음). 앞 카메라 노드(노트북 내장, 다른 통로)는 안 놓음.
   위·손목을 직접 여는 il_record·il_run_ros 는 il_hw.launch(팔 포트를 robot 과 같이 못 씀)라 robot 이 꺼진 상태에서만 → 겹침 없음. il_cam·il_cam_compare 는 robot 과 같이 켜면 3대.
+- 실기 확인 (12-09 14:07): 허브에서 il_cam 이 위·손목 2대를 받는 동안 손 카메라를 다시 열면 '열렸지만 영상이 안 옴'이 계속 → **허브에 영상 3대는 안 됨을 실제로 확인**.
+  2대(위·손목)는 동시에 됨. 다시 열기가 3번 넘게 실패하면 콘솔 경고 (예전엔 로그 파일에만 있어 원인을 못 봤음).

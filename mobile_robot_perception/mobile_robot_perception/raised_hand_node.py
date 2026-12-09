@@ -160,6 +160,13 @@ class RaisedHandNode(Node):
                 try:
                     if self.cam.resume():
                         self.get_logger().info('손 카메라 다시 엶')
+                        self.resume_fails = 0
+                    else:                                  # 화면에 보이게 (경고 이상만 콘솔에 뜸): 대개 허브에 영상이 이미 2대
+                        self.resume_fails = getattr(self, 'resume_fails', 0) + 1
+                        if self.resume_fails >= 3:
+                            self.get_logger().warn('손 카메라를 다시 못 엶 (영상이 안 옴) → 위·손목 카메라를 쥔 프로그램 확인 '
+                                                   '(il_cam·il_run 등, fuser -v /dev/video*). 허브에는 영상 2대까지',
+                                                   throttle_duration_sec=15.0)
                 finally:
                     self.resuming = False
             threading.Thread(target=go, daemon=True).start()
