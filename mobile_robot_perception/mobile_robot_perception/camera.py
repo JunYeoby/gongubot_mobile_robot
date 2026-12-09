@@ -141,6 +141,7 @@ class Camera:
         self.buf = LatestFrame()
         self.running = True
         self.paused = False                           # pause(): 장치를 놓아 USB 대역폭을 비움 (D41)
+        self.changed_t = 0.0                          # 놓거나 다시 연 시각 (그 직후 '영상 안 옴'·'느려짐' 경고는 정상이라 안 띄움)
         self.cap_lock = threading.Lock()
         self.cap, self.dev = self._open(resolve(dev, name, serial, wait))
         self.thread = threading.Thread(target=self._loop, daemon=True)
@@ -203,6 +204,7 @@ class Camera:
             if self.paused:
                 return
             self.paused = True
+            self.changed_t = time.time()
             self.cap.release()
         self.log(f'카메라 놓음 (USB 비움): {self.dev}')
 
@@ -217,6 +219,7 @@ class Camera:
                 self.log(f'카메라 다시 열기 실패: {e}')
                 return False
             self.paused = False
+            self.changed_t = time.time()
         self.log(f'카메라 다시 엶: {self.dev}')
         return True
 

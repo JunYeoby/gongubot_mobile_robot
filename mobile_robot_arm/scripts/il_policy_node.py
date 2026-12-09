@@ -96,6 +96,7 @@ class PolicyServer:
         self.mission = ''
         # 멈춤 원인 기록용 (12-09): 음성 인식이 받아 적는 중인가, 파이썬 GC 가 돌았나
         self.voice_busy, self.voice_t = False, 0.0
+        self.stack_f = None                              # 멈춘 순간 스레드 위치 (watch)
         self.node.create_subscription(Bool, '/voice/busy', self.on_voice_busy, 10, callback_group=cb)
         import gc
         self.gc_log, self.gc_t0 = [], 0.0
@@ -125,6 +126,26 @@ class PolicyServer:
         else:
             self.gc_log = [(t, d) for t, d in self.gc_log if time.time() - t < 5.0] + [(time.time(), time.time() - self.gc_t0)]
 
+    def watch(self, on):
+        """잡는 루프가 0.3초 넘게 안 돌면 그 순간 모든 스레드가 어디서 멈췄는지 파일로 (D44).
+        faulthandler 는 C 쪽 타이머라 파이썬 전체가 멈춰도(GIL) 찍힘. 루프가 돌 때마다 다시 맞춤 = 안 멈추면 아무것도 안 씀."""
+        import faulthandler
+        if not on:
+            faulthandler.cancel_dump_traceback_later()
+            return
+        self.stack_mark()
+        faulthandler.dump_traceback_later(0.3, repeat=False, file=self.stack_f)
+
+    def stack_mark(self, text=''):
+        """il_stall_stacks.log 를 열고 (처음 한 번) 구분 줄을 씀: 어느 잡기·어느 멈춤의 스택인지."""
+        if self.stack_f is None:
+            d = os.path.expanduser(f'~/robot_logs/{time.strftime("%Y%m%d")}')
+            os.makedirs(d, exist_ok=True)
+            self.stack_f = open(os.path.join(d, 'il_stall_stacks.log'), 'a')
+        if text:
+            self.stack_f.write(f'{time.strftime("%H:%M:%S")} {text}\n')
+            self.stack_f.flush()
+
     def stall_info(self, kind, sec):
         """멈춘 순간의 상황 (팔·정책을 붙잡지 않게 빨리 읽는 것만 여기서, GPU 는 따로 스레드)."""
         now = time.time()
@@ -144,7 +165,7 @@ class PolicyServer:
         def gpu():
             import subprocess
             try:
-                q = subprocess.run(['nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total',
+                q = subprocess.run(['nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total,pstate,clocks.gr,clocks.max.gr',
                                     '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=2)
                 a = subprocess.run(['nvidia-smi', '--query-compute-apps=pid,process_name,used_memory',
                                     '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=2)
@@ -309,13 +330,20 @@ class PolicyServer:
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
                        'infer': {}, 't_goal': t_goal, 'speed': self.speed, 'lift_vel': G.LIFT_VEL, 'stalls': []}
 
-                def on_stall(kind, sec):
+                def on_stall(kind, sec, detail=''):
                     info = self.stall_info(kind, sec)
+                    info['detail'] = detail
+                    self.stack_mark(f'--- 위 스택 = {kind} {sec * 1000:.0f}ms {detail}')
                     rec['stalls'].append(info)
-                    say('⏸️', f'{"카메라 끊김" if kind == "camera" else "추론 지연"} {sec * 1000:.0f}ms → 정책 비우고 이어 감 '
-                              f'(음성 인식 {"중" if info["voice_busy"] else "안 함"}, GC {info["gc_ms_2s"]}ms, '
-                              f'부하 {" ".join(info["loadavg"])})')
+                    what = {'camera': f'카메라 끊김 ({detail.replace("카메라 끊김: ", "")} 묵음, {sec * 1000:.0f}ms 기다림)',
+                            'infer': f'추론 지연 {sec * 1000:.0f}ms'}.get(kind)
+                    if what is None:                     # 조금 느린 추론: 기록만, 화면은 짧게
+                        say('🐢', f'추론 {sec * 1000:.0f}ms (기록만)')
+                        return
+                    say('⏸️', f'{what} → 정책 비우고 이어 감 (음성 인식 {"중" if info["voice_busy"] else "안 함"}, '
+                              f'GC {info["gc_ms_2s"]}ms, 부하 {" ".join(info["loadavg"])})')
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
+                self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
 
                 def mark(phase):
                     if phase == 'lifted':
@@ -327,8 +355,9 @@ class PolicyServer:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
                                              stats=rec['infer'], speed=self.speed,
-                                             reset=self.models[slot][0].reset, on_stall=on_stall)
+                                             reset=self.models[slot][0].reset, on_stall=on_stall, watch=self.watch)
                 finally:
+                    self.watch(False)
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
@@ -456,6 +485,7 @@ def main():
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--speed', type=float, default=1.2,
                     help='정책 재생 배속 (기본 1.2 = 12-09 실기로 고름, 1.0 = 녹화 속도 15 Hz, 0.5~1.5)')
+    ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
     if not models:
@@ -463,6 +493,11 @@ def main():
     for s, p in models.items():
         if not os.path.isdir(os.path.expanduser(p)):
             sys.exit(f'{s}번 칸 모델 폴더가 없음: {p}')
+    if a.threads > 0:                                        # 카메라 스레드·torch CPU 스레드가 코어를 다투지 않게 (D44)
+        import cv2
+        import torch
+        torch.set_num_threads(a.threads)
+        cv2.setNumThreads(1)
     PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed).spin()
 
 

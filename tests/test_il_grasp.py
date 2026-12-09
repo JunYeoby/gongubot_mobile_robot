@@ -184,7 +184,7 @@ def test_one_slow_inference_is_dropped_and_policy_reset_then_continues():
         return base(obs)
     st = {}
     reason, _, _ = G.grasp(arm, Cams(), infer, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep, stats=st,
-                           reset=lambda: resets.append(1), on_stall=lambda k, sec: stalls.append(k))
+                           reset=lambda: resets.append(1), on_stall=lambda k, sec, *a: stalls.append(k))
     assert reason == 'ok' and stalls == ['infer'] and resets == [1] and st['stalls'] == 1
 
 
@@ -224,8 +224,14 @@ def test_short_camera_gap_waits_then_continues_long_gap_fails():
     arm, stalls = Arm(grip_u=50.0), []
     down = dict(P3, joint2=-0.35, joint3=0.35)
     reason, _, _ = G.grasp(arm, GapCams(0.5, 0.6), policy(down, close_after=12), P3, P4, 1.4, lambda: '',
-                           now=clk.now, sleep=clk.sleep, on_stall=lambda k, sec: stalls.append(k))
+                           now=clk.now, sleep=clk.sleep, on_stall=lambda k, sec, *a: stalls.append(k))
     assert reason == 'ok' and stalls == ['camera']
+    arm, stalls, resets = Arm(grip_u=50.0), [], []                # 0.2초 안에 돌아오면 정책은 그대로 (기록만)
+    clk.t = 0.0
+    reason, _, _ = G.grasp(arm, GapCams(0.5, 0.1), policy(down, close_after=12), P3, P4, 1.4, lambda: '',
+                           now=clk.now, sleep=clk.sleep, reset=lambda: resets.append(1),
+                           on_stall=lambda k, sec, *a: stalls.append(k))
+    assert reason == 'ok' and stalls == ['camera_minor'] and resets == []
     clk.t = 0.0
     with pytest.raises(RuntimeError):                       # 1초 넘게 끊김 → 지금처럼 오류 (정책 노드가 그 자리 유지)
         G.grasp(Arm(), GapCams(0.5, 3.0), policy(P3, close_after=99), P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep)

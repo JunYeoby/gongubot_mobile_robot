@@ -26,6 +26,8 @@ LIFT_VEL = 0.6          # 쥔 채 위로 빼기 [rad/s] (12-09 사용자 결정:
 SLOW_INFER = 0.5        # 추론 한 번이 이보다 오래 걸리면 그 결과는 버림 (녹화는 15 Hz = 0.067초. 노트북이 잠깐 멈추면 느려짐, 12-09 실기)
 GRACE = 1.0             # 카메라 끊김·느린 추론을 이만큼까지 기다림: 그동안 새 명령 없음(팔은 마지막 목표에서 힘 유지) → 돌아오면
                         # 정책을 비우고(옛 동작 덩어리로 튀지 않게) 새 화면으로 이어 감. 넘으면 멈춤 (LeRobot 원격 추론의 1초 hold 와 같은 생각)
+MINOR_GAP = 0.2         # 카메라를 이보다 짧게 기다렸으면 정책은 그대로 (쌓인 동작 계속, 비우면 오히려 머뭇거림 — D44)
+LOG_INFER = 0.2         # 이보다 느린 추론은 기록만 (동작은 그대로, 멈춤 원인 찾기용 12-09)
 MAX_STALLS = 3          # 한 번 잡는 동안 이만큼 넘게 멈추면 그만 (계속 멈추는 상태에서 잡지 않음)
 GRASP_MIN = 48.2        # 그리퍼(LeRobot 단위)가 이 이상 = 공구에 막혀 덜 닫힘 = 쥠 (빈손 47.5, 미션 grasp_min 과 같음)
 
@@ -56,7 +58,7 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0,
-          reset=None, on_stall=None):
+          reset=None, on_stall=None, watch=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
@@ -85,26 +87,30 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     st = stats if stats is not None else {}
     st.update(n=0, mean_ms=0.0, max_ms=0.0, stalls=0)
 
-    def stalled(kind, sec):
-        st['stalls'] += 1
+    def stalled(kind, sec, detail='', count=True):
         if on_stall:
             try:
-                on_stall(kind, sec)
+                on_stall(kind, sec, detail)
             except Exception:
                 pass
+        if not count:                                           # 기록만 (조금 느린 추론)
+            return
+        st['stalls'] += 1
         if reset:
             reset()                                             # 쌓아 둔 동작은 멈추기 전 화면으로 만든 것 → 버림
 
     def read_cams():
         """최신 화면. 끊겼으면 GRACE 까지 기다림 (그동안 stop 도 봄). (화면, 멈춤 이유) — 못 받으면 예외."""
-        t_gap = None
+        t_gap, first = None, ''
         while True:
             try:
                 imgs = cams.read()
-                if t_gap is not None:
-                    stalled('camera', now() - t_gap)
+                if t_gap is not None:                                # sec = 기다린 시간, first = 처음 알았을 때 장면이 묵은 정도
+                    waited = now() - t_gap
+                    stalled('camera' if waited >= MINOR_GAP else 'camera_minor', waited, first, count=waited >= MINOR_GAP)
                 return imgs, ''
-            except RuntimeError:
+            except RuntimeError as e:
+                first = first or str(e)
                 t_gap = t_gap if t_gap is not None else now()
                 if now() - t_gap > GRACE:
                     raise
@@ -114,6 +120,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                 sleep(0.02)
     while True:
         tic = now()
+        if watch:
+            watch(True)                                         # 원인 찾기: 이 루프가 0.3초 넘게 안 돌면 모든 스레드 위치를 파일로 (D44)
         if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
             imgs, s = read_cams()
             if s:
@@ -129,6 +137,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
             st['mean_ms'] = (st['mean_ms'] * st['n'] + dt * 1000) / (st['n'] + 1)
             st['n'] += 1
             st['max_ms'] = max(st['max_ms'], dt * 1000)
+            if st['n'] > 1 and LOG_INFER < dt <= SLOW_INFER:
+                stalled('infer_minor', dt, count=False)
             if st['n'] > 1 and dt > SLOW_INFER:                 # 첫 추론은 GPU 준비로 느릴 수 있어 빼고 봄
                 slow_t = max(slow_t, dt)
                 stalled('infer', dt)
@@ -152,8 +162,10 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                 feedback('policy', now() - t0, tick)
         tick += 1
         # 안전 검사 (보낼 값 기준, il_run_ros 와 같은 순서)
-        if c.depth(target, p3, p4) > deep:
-            why = 'too_deep'
+        dep = c.depth(target, p3, p4)
+        st['depth_max'] = max(st.get('depth_max', 0.0), dep)
+        if dep > deep:
+            why, st['depth_stop'] = 'too_deep', round(dep, 3)
         elif max(abs(target[m] - p3[m]) for m in c.ARM) > FAR:
             why = 'too_far'
         elif now() - t0 > run_max:
@@ -171,6 +183,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         if latched and now() - latched > AFTER_GRIP:
             break
         sleep(max(0.0, period - (now() - tic)))
+    if watch:
+        watch(False)                                            # 루프 끝: 아래 들기·정리 동작은 오래 걸려도 정상
 
     holding = latched is not None
     if why == 'stopped':
@@ -178,7 +192,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         return ('stopped_holding' if holding else 'stopped'), q_grasp, f'멈춤({stop_src}): 그 자리에서 힘 유지'
     if why:
         retreat(arm, p3, p4, holding, stop)                     # 움직이는 동안에도 stop 을 봄 (= 정책 노드가 살아 있다는 신호도 계속)
-        return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
+        return why, None, {'too_deep': f'너무 깊이 내려가려 함 ({st.get("depth_stop", 0):.2f} > 기준 {deep:.2f})', 'too_far': '칸 위에서 너무 멀리 가려 함',
                            'timeout': f'{run_max:.0f}초 안에 못 잡음',
                            'slow': f'계속 멈춤 (멈춤 {st["stalls"]}번, 가장 긴 추론 {slow_t * 1000:.0f}ms) → 기록의 원인 확인'}[why]
     here = arm.follower()

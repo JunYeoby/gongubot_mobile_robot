@@ -67,7 +67,7 @@ class Cameras:
         now = time.time()
         old = [k for k in self.caps if now - self.t.get(k, 0) > 0.5]
         if old:
-            raise RuntimeError(f'카메라 끊김: {old}')
+            raise RuntimeError('카메라 끊김: ' + ', '.join(f'{k} {now - self.t.get(k, 0):.2f}s' for k in old))   # 마지막 장면이 얼마나 묵었나
         return {k: self.last[k] for k in self.caps}
 
     def close(self):

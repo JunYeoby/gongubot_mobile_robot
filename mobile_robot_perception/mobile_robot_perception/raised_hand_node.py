@@ -94,6 +94,7 @@ class RaisedHandNode(Node):
         self.idle_period = 1.0 / max(p('idle_rate', 1.0).value, 0.1)
         # start_active: 상태를 받기 전 처음 값. 앞 카메라는 임무가 없어도(arm:=false) 이리 와를 해야 해서 true (D41)
         self.active = bool(p('start_active', not self.active_topic).value)
+        self.active_t = 0.0                            # 쉬기↔전부 바뀐 시각 (인식 장수를 새로 셈)
         self.last_proc = 0.0
         # 카메라 넘겨주기 (D41): release_topic(Bool) 이 true 인 동안 장치를 놓아 USB 대역폭을 비움 (정책 노드가 위·손목 카메라를 씀).
         # 보내는 쪽이 없어지면(정책 노드가 꺼짐) 다시 엶. '' 이면 안 씀
@@ -177,6 +178,8 @@ class RaisedHandNode(Node):
         if active != self.active:
             self.get_logger().info(f'인식 {"전부" if active else f"쉬기 (초당 {1 / self.idle_period:.0f}장)"} ← {self.active_topic} {m.data}')
         self.active = active
+        if active != getattr(self, '_active_prev', None):
+            self.active_t, self._active_prev = time.time(), active
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until
@@ -210,8 +213,9 @@ class RaisedHandNode(Node):
         n, t_log, drop0 = 0, time.time(), 0
         while rclpy.ok() and self.cam is not None:
             got = self.cam.buf.get(timeout=1.0)
+            settling = time.time() - self.cam.changed_t < 3.0     # 놓거나 다시 연 직후 (다시 열기·노출 맞추기 1~2초)
             if got is None:
-                if not self.cam.paused:                    # 일부러 놓은 동안은 경고 안 함
+                if not self.cam.paused and not settling:   # 일부러 놓은 동안·다시 여는 중은 경고 안 함
                     self.get_logger().warn('카메라 영상이 1초 넘게 안 옴', throttle_duration_sec=5.0)
                 continue
             frame, stamp, _ = got
@@ -229,6 +233,8 @@ class RaisedHandNode(Node):
                     return
                 self.get_logger().error(f'인식 실패: {e!r}', throttle_duration_sec=5.0)
             n += 1
+            if max(self.cam.changed_t, self.active_t) > t_log:   # 10초 안에 놓음·다시 엶·쉬기 바뀜 → 장수가 섞임, 새로 셈
+                n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
             if time.time() - t_log >= 10.0:
                 dt = time.time() - t_log
                 line = f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}'
