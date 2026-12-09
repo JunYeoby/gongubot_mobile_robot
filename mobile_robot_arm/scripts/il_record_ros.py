@@ -42,6 +42,7 @@ VARIATIONS = [
 # 오픈암이 건네는 공구 4개 (12-08). 정책 하나가 4개 모두를 잡음 — 어떤 공구인지는 카메라에 보이고, task 글로도 남김
 TOOLS = {'hammer': '망치', 'driver': '드라이버', 'cutter': '커터칼', 'axe': '도끼'}
 AFTER_GRIP = 1.0
+SMOOTH_T = 1.25        # go() 시간 배수 (D50: 직선 → 서서히 출발·정지, '팍' 들기)
 R_DEEP = {1: 1.8, 2: 1.4}   # 칸마다 깊이 기준 = 시연 최대(1번 1.73, 2번 1.39, il_check_depth). 정책 노드는 여기까지 자르고 +0.3 넘으면 멈춤 (D45), il_run_ros 는 넘으면 멈춤
 EP_MAX = 25.0
 SLOW = 0.35            # 혼자 움직일 때 [rad/s]
@@ -163,12 +164,16 @@ class Arm:
             raise RuntimeError(f'리더 관절 값이 끊김 ({time.time() - self.l_t:.1f}초째)')
         return dict(self.l)
 
-    def _jt(self, names, pos, dt):
+    def _jt(self, names, pos, dt, smooth=False):
+        """smooth: 끝 속도 0 을 같이 줌 → 컨트롤러가 직선(속도 계단) 대신 3차 곡선으로 이음 = 서서히 출발·정지 (D50).
+        따라가기(stream)는 점이 계속 오므로 끄고(멈칫거림), 혼자 움직이기(go)만 켬."""
         from builtin_interfaces.msg import Duration
         from trajectory_msgs.msg import JointTrajectory, JointTrajectoryPoint
         m = JointTrajectory()
         m.joint_names = list(names)
         p = JointTrajectoryPoint(positions=[float(x) for x in pos])
+        if smooth:
+            p.velocities = [0.0] * len(pos)
         p.time_from_start = Duration(sec=int(dt), nanosec=int((dt % 1) * 1e9))
         m.points = [p]
         return m
@@ -190,12 +195,12 @@ class Arm:
         d = max(abs(q[m] - cur[m]) for m in c.ARM)
         if d > math.pi * 1.2:
             raise SystemExit('이동 거부 (한 바퀴 돌 위험)')
-        dt = max(0.8, d / vel)
+        dt = max(0.8, SMOOTH_T * d / vel)                 # 3차 곡선은 가장 빠를 때 평균의 1.5배 → 1.25배 시간으로 최고 속도 ≈ 1.2×vel (D50)
         futs = []
         for ac, names, pos in ((self.ac_arm, c.ARM, [q[m] for m in c.ARM]),
                                (self.ac_grip, ['gripper_joint_1'], [grip])):
             g = FollowJointTrajectory.Goal()
-            g.trajectory = self._jt(names, pos, dt)
+            g.trajectory = self._jt(names, pos, dt, smooth=True)
             futs.append(ac.send_goal_async(g))                # 팔·그리퍼 동시에
         t = time.time() + 3
         while not all(f.done() for f in futs) and time.time() < t:
