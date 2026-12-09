@@ -23,7 +23,7 @@ SRV = topics.TORQUE_SRV
 
 
 def home_rad(seq):
-    for name in ('cycle', 'pick_driver', 'pick'):
+    for name in ('cycle', 'pick_slot1', 'pick_slot2', 'pick_driver', 'pick'):
         if seq.get(name):
             q = seq[name][0]['q']
             return {JOINTS[m]: lerobot_to_rad(m, q[m]) for m in ARM}

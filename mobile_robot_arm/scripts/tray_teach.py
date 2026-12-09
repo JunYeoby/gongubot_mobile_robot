@@ -14,12 +14,12 @@
   python tray_teach.py go pick 3             # pick 의 3번 웨이포인트로 이동
   python tray_teach.py nudge pick 3 wrist_flex 4   # 3번 점을 고쳐서 이동+저장
   python tray_teach.py teach cycle --keep 6  # 1~6번은 두고 7번부터 다시 저장
-  python tray_teach.py teach pick_driver give release   # 이어 찍기: n=다음 경로 (팔 힘 유지)
+  python tray_teach.py teach pick_slot1 give release   # 이어 찍기: n=다음 경로 (팔 힘 유지)
   python tray_teach.py retake cycle 5        # 5번 점을 리더로 다시 잡기
   python tray_teach.py add cycle 5           # 5번 뒤에 새 점 넣기 (리더로)
   python tray_teach.py del cycle 5           # 5번 점 지우기
   python tray_teach.py slow cycle 5 on       # 5번 점까지 천천히 (off 면 보통)
-  python tray_teach.py grip pick_driver 4 close   # 4번 점부터 꽉 쥐기 (open = 여기서 열기, none = 표시 지우기)
+  python tray_teach.py grip pick_slot1 4 close   # 4번 점부터 꽉 쥐기 (open = 여기서 열기, none = 표시 지우기)
   teach 중 입력: c = 저장 + 여기서 꽉 쥐기 (그 뒤로는 리더 그리퍼와 상관없이 최대 힘), o = 저장 + 여기서 열기
   python tray_teach.py off                   # 팔 힘 빼기 (팔이 떨어지니 손으로 받칠 것)
 

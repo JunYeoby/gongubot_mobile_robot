@@ -80,7 +80,7 @@ def load_path(d, name, reverse=False, holding=False):
 
 
 def home_pose(d):
-    for name in ('cycle', 'pick_driver', 'pick'):
+    for name in ('cycle', 'pick_slot1', 'pick_slot2', 'pick_driver', 'pick'):
         if d.get(name):
             return d[name][0]['q']
     for v in d.values():

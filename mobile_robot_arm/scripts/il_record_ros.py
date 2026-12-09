@@ -49,15 +49,12 @@ NAMES_KO = {'joint1': '좌우', 'joint2': '어깨', 'joint3': '팔꿈치', 'join
 LR = {v: k for k, v in JOINTS.items()}     # ROS 이름 → LeRobot 이름
 
 
-OLD_PICK = {1: 'pick_driver', 2: 'pick_wrench'}   # 예전 이름 (mobile_robot.yaml slots 주석과 같음)
-
-
 def slot_path(d, slot):
-    """칸 위로 가는 경로: pick_slot<N>, 없으면 예전 이름 (1번 = pick_driver)."""
-    for name in (f'pick_slot{slot}', OLD_PICK.get(slot)):
-        if name and name in d and len(d[name]) >= 6:
-            return [c.to_rad(w['q']) for w in d[name]]
-    sys.exit(f'{slot}번 칸 경로(pick_slot{slot} / {OLD_PICK.get(slot)})가 없거나 짧습니다')
+    """칸 위로 가는 경로 pick_slot<N> (~/tray_seq.json)."""
+    name = f'pick_slot{slot}'
+    if name not in d or len(d[name]) < 6:
+        sys.exit(f'{name} 경로가 없거나 짧습니다 (~/tray_seq.json)')
+    return [c.to_rad(w['q']) for w in d[name]]
 
 
 def say(msg=''):
