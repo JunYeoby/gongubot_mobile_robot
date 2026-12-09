@@ -34,6 +34,15 @@ from mobile_robot_arm import il_core as c  # noqa: E402
 from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
 
 ALIVE_SEC = 1.0         # 제어 루프·팔 움직임이 이 안에 멈춤 검사를 했으면 '살아 있음' (GPU 가 바빠 추론이 늦을 때 여유, arm_node 는 2초)
+TOOL_KO = {'hammer': '망치', 'driver': '드라이버', 'axe': '도끼', 'wrench': '스패너'}
+NAME_KO = {'grasp': '잡기', 'place': '내려놓기', 'retreat': '정리(열고 칸 위로)'}
+
+
+def say(icon, text):
+    """robot 화면과 같은 모양: '14:11:15  🧠 …' 한 줄."""
+    print(f'{time.strftime("%H:%M:%S")}  {icon} {text}', flush=True)
+
+
 P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 정책을 돌리지 않음 (다른 칸·경로 번호 착오 방지)
 
 
@@ -61,7 +70,7 @@ class PolicyServer:
         self.pub_cam = self.node.create_publisher(Bool, '/policy/camera_on', latched)
         self.cams_open()                                     # 켤 때 한 번: 모델 미리 돌리기용
         for slot, path in models.items():
-            print(f'  {slot}번 칸 모델 읽는 중: {path}', flush=True)
+            say('📦', f'{slot}번 칸 모델 읽는 중: {path}')
             self.models[slot] = load_policy(path, device) + (path,)
             self.warm(slot)
         self.cams_close()
@@ -83,7 +92,7 @@ class PolicyServer:
                      callback_group=cb)
         self.ex = MultiThreadedExecutor(num_threads=4)
         self.ex.add_node(self.node)
-        print(f'  준비됨: 칸 {sorted(self.models)} → /policy/run', flush=True)
+        say('✅', f'정책 노드 준비됨: 칸 {sorted(self.models)} (미션이 부르면 잡음, 끄기: Ctrl+C)')
 
     def on_stop(self, m):
         self.stop_lock = bool(m.data)
@@ -99,10 +108,10 @@ class PolicyServer:
             try:
                 self.cams = Cameras()
             except (SystemExit, Exception) as e:
-                print(f'  카메라 열기 실패: {e}', flush=True)
+                say('❌', f'위·손목 카메라 열기 실패: {e}')
                 self.pub_cam.publish(self.Bool(data=False))
                 return False
-            print('  위·손목 카메라 켬', flush=True)
+            say('📷', '위·손목 카메라 켬 (손 카메라는 놓음)')
             return True
 
     def cams_close(self):
@@ -112,7 +121,7 @@ class PolicyServer:
             self.cams.close()
             self.cams = None
             self.pub_cam.publish(self.Bool(data=False))      # 손 카메라 다시 열어도 됨
-            print('  위·손목 카메라 끔 (손 카메라에 넘김)', flush=True)
+            say('📷', '위·손목 카메라 끔 (손 카메라에 넘김)')
 
     def on_mission(self, m):
         """집기(PICK) 시작 → 미리 켬 (팔이 칸 위로 가는 몇 초 동안 노출이 자리 잡게). PICK 이 끝나면 끔."""
@@ -148,7 +157,7 @@ class PolicyServer:
         t = time.time()
         self.infer_fn(slot, 'grasp the hammer')(obs)
         self.models[slot][0].reset()
-        print(f'  {slot}번 칸 미리 돌림 {time.time() - t:.1f}초', flush=True)
+        say('📦', f'{slot}번 칸 미리 돌림 {time.time() - t:.1f}초')
 
     # ---------- 팔 빌리기 ----------
     def lend(self, on):
@@ -177,7 +186,8 @@ class PolicyServer:
         def done(reason, msg):
             res.success, res.reason, res.message = reason == 'ok', reason, msg
             res.model = self.models[slot][4] if slot in self.models else ''
-            print(f'  [{name} {slot}번 칸 {tool}] {reason}: {msg}', flush=True)
+            icon = '✅' if reason == 'ok' else ('🛑' if reason.startswith('stopped') else '⚠️')
+            say(icon, f'{slot}번 칸 {TOOL_KO.get(tool, tool)} {NAME_KO.get(name, name)}: {reason} — {msg}')
             if gh.is_cancel_requested:
                 gh.canceled()
             elif res.success:
@@ -233,7 +243,9 @@ class PolicyServer:
                     return done('error', f'{slot}번 칸 위(p3)에 있지 않음 ({c.units(off):.0f}단위 차이) → 움직이지 않음')
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
-                rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4]}
+                rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
+                       'infer': {}}
+                say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
 
                 def mark(phase):
                     if phase == 'lifted':
@@ -241,7 +253,8 @@ class PolicyServer:
                     rec[phase] = self.sense.sense()
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
-                                             c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark)
+                                             c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
+                                             stats=rec['infer'])
                 finally:
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)
@@ -281,10 +294,11 @@ class PolicyServer:
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, 'il_grasp.jsonl'), 'a') as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + '\n')
-            g = {k: rec[k].get('grip_pos') for k in ('held', 'lifted') if isinstance(rec.get(k), dict)}
-            print(f'  기록: {rec["reason"]} 그리퍼 {g}', flush=True)
+            st = rec.get('infer', {})
+            g = {k: round(rec[k]['grip_pos'], 1) for k in ('held', 'lifted') if rec.get(k, {}).get('grip_pos') is not None}
+            say('📝', f'기록: 추론 평균 {st.get("mean_ms", 0):.0f}ms·최대 {st.get("max_ms", 0):.0f}ms ({st.get("n", 0)}번), 그리퍼 {g or "-"}')
         except Exception as e:
-            print(f'  기록 실패: {e!r}', flush=True)
+            say('⚠️', f'기록 실패: {e!r}')
 
     def hold_safe(self):
         try:
@@ -295,12 +309,26 @@ class PolicyServer:
     def spin(self):
         try:
             self.ex.spin()
+        except (KeyboardInterrupt, Exception) as e:          # Ctrl+C (rclpy 는 ExternalShutdownException 으로도 옴)
+            if not isinstance(e, KeyboardInterrupt) and type(e).__name__ != 'ExternalShutdownException':
+                raise
         finally:
-            self.cams_close()
+            say('🛑', '끄는 중… (정책이 팔을 쓰던 중이면 그 자리에서 힘 유지, 2초 뒤 arm_node 가 돌려받음)')
+            if self.busy:
+                self.hold_safe()
+            try:
+                self.cams_close()
+            except Exception:
+                pass
             self.arm.close()
+            say('✅', '종료 완료')
 
 
 def main():
+    def quiet_shutdown(args):                                # Ctrl+C 때 다른 스레드의 실행기가 내는 긴 오류는 숨김
+        if args.exc_type.__name__ not in ('ExternalShutdownException', 'KeyboardInterrupt'):
+            sys.__excepthook__(args.exc_type, args.exc_value, args.exc_traceback)
+    threading.excepthook = quiet_shutdown
     ap = argparse.ArgumentParser()
     ap.add_argument('--slot1', default='', help='1번 칸 모델 폴더 (없으면 1번 칸은 정책 안 씀 → 미션이 좌표로)')
     ap.add_argument('--slot2', default='', help='2번 칸 모델 폴더')

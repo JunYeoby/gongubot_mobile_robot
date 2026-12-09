@@ -22,6 +22,7 @@ FAR = 40 * c.U          # 칸 위(p3)에서 어느 관절이든 이만큼 넘게
 LATCH_N = 3             # 정책이 '닫기'를 이만큼 연달아 내면 쥠으로 고정
 AFTER_GRIP = 1.0        # 쥐고 이만큼 뒤 끝 (녹화와 같음)
 SLOW = 0.35             # 내려놓을 때 [rad/s] (il_record_ros.SLOW)
+SLOW_INFER = 0.5        # 추론 한 번이 이보다 오래 걸리면 멈춤 (녹화는 15 Hz = 0.067초. GPU 를 다른 프로그램이 쓰면 느려짐, 12-09 실기)
 GRASP_MIN = 48.2        # 그리퍼(LeRobot 단위)가 이 이상 = 공구에 막혀 덜 닫힘 = 쥠 (빈손 47.5, 미션 grasp_min 과 같음)
 
 
@@ -50,10 +51,11 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
-          now=time.time, sleep=time.sleep, check_empty=False, mark=None):
+          now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
-    reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3)
+    stats: 넘기면 추론 시간 기록 {'n', 'mean_ms', 'max_ms'} (느린지 확인용).
+    reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
     import numpy as np
 
@@ -69,7 +71,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     sent, t0, tick = dict(p3), now(), 0
     closes, latched, q_grasp = 0, None, None
     target, g = dict(p3), c.GRIP_OPEN
-    why = ''
+    why, stop_src, slow_t = '', '', 0.0
+    st = stats if stats is not None else {}
+    st.update(n=0, mean_ms=0.0, max_ms=0.0)
     while True:
         tic = now()
         if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
@@ -77,7 +81,14 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
             obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
             for k, img in cams.read().items():
                 obs[f'observation.images.{k}'] = img
+            t_inf = now()
             act = list(infer(obs))
+            dt = now() - t_inf
+            st['mean_ms'] = (st['mean_ms'] * st['n'] + dt * 1000) / (st['n'] + 1)
+            st['n'] += 1
+            st['max_ms'] = max(st['max_ms'], dt * 1000)
+            if st['n'] > 1:                                     # 첫 추론은 GPU 준비로 느릴 수 있어 빼고 봄
+                slow_t = max(slow_t, dt)
             target = {m: act[i] for i, m in enumerate(c.ARM)}
             if latched is None:
                 want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
@@ -96,10 +107,12 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
             why = 'too_far'
         elif now() - t0 > run_max:
             why = 'timeout'
+        elif slow_t > SLOW_INFER:
+            why = 'slow'
         else:
             s = stop()
             if s:
-                why = 'stopped'
+                why, stop_src = 'stopped', s
         if why:
             break
         sent = c.follow_step(sent, target, c.STEP / c.SUB)
@@ -111,11 +124,12 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     holding = latched is not None
     if why == 'stopped':
         arm.hold_here(c.GRIP_FIRM if holding else None)
-        return ('stopped_holding' if holding else 'stopped'), q_grasp, '멈춤: 그 자리에서 힘 유지'
+        return ('stopped_holding' if holding else 'stopped'), q_grasp, f'멈춤({stop_src}): 그 자리에서 힘 유지'
     if why:
         retreat(arm, p3, p4, holding, stop)                     # 움직이는 동안에도 stop 을 봄 (= 정책 노드가 살아 있다는 신호도 계속)
         return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
-                           'timeout': f'{run_max:.0f}초 안에 못 잡음'}[why]
+                           'timeout': f'{run_max:.0f}초 안에 못 잡음',
+                           'slow': f'추론이 느림 ({slow_t * 1000:.0f}ms, 녹화는 67ms 안) → GPU 를 쓰는 다른 프로그램 확인'}[why]
     here = arm.follower()
     note('held')
     if check_empty and not has_tool(here['gripper_joint_1'], grasp_min):   # 공구마다 쥔 값이 달라 기본은 안 봄 (위 설명)

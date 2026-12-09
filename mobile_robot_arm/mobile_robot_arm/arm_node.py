@@ -469,7 +469,7 @@ class ArmNode(Node):
         """모방학습 정책 노드가 팔을 빌림(True) / 돌려줌(False). 빌려 간 동안 이 노드는 팔에 아무것도 보내지 않는다."""
         with self.lock:
             if req.data:
-                why = core.lend_refusal(self.state, self.busy())
+                why = core.lend_refusal(self.state, self.busy(), self.kind)
                 if why:
                     res.success, res.message = False, why
                     return res

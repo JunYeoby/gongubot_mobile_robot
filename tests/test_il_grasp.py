@@ -169,3 +169,26 @@ def test_wait_stable_waits_for_exposure_to_settle_and_gives_up_otherwise():
     def broken():
         raise RuntimeError('카메라 끊김')
     assert not G.wait_stable(broken, now=clk3.now, sleep=clk3.sleep)
+
+
+def test_slow_inference_stops_and_retreats_with_reason():
+    """12-09 실기: GPU 가 바빠 추론이 느리면 (녹화는 15 Hz) 멈추고 열고 칸 위로. 첫 추론은 빼고 봄."""
+    arm = Arm()
+    clk = Clock()
+    base = policy(P3, close_after=99)
+    calls = {'n': 0}
+
+    def slow(obs):
+        calls['n'] += 1
+        clk.t += 0.8 if calls['n'] in (1, 3) else 0.01      # 첫 번째는 봐줌, 세 번째에서 멈춤
+        return base(obs)
+    st = {}
+    reason, _, msg = G.grasp(arm, Cams(), slow, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep, stats=st)
+    assert reason == 'slow' and '추론' in msg and st['n'] == 3 and st['max_ms'] >= 800
+    assert arm.gos[-1] == (P3, c.GRIP_OPEN)
+
+
+def test_lend_allowed_to_clean_up_after_takeback():
+    from mobile_robot_arm import arm_core as core
+    assert core.lend_refusal('stopped', False, 'policy') == ''        # 정책 중 거둬 감 → 정책 노드가 정리
+    assert core.lend_refusal('stopped', False, 'run')                  # 좌표 경로에서 멈춘 것은 아님

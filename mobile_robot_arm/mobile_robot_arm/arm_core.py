@@ -226,12 +226,15 @@ def slice_path(path, start=1, end=0):
     return path[s:e] if e > 0 else path[s:]
 
 
-def lend_refusal(state, busy):
-    """정책 노드에 팔을 빌려줄 수 없는 이유 ('' = 빌려줌). 칸 위(p3)에서 힘을 유지한 채(holding) 서 있을 때만."""
+def lend_refusal(state, busy, kind=''):
+    """정책 노드에 팔을 빌려줄 수 없는 이유 ('' = 빌려줌). 칸 위(p3)에서 힘을 유지한 채(holding) 서 있을 때,
+    또는 정책이 쓰던 중에 거둬 가서 멈춘 상태(stopped, kind=policy)일 때 = 정책 노드가 정리(열고 칸 위로)할 수 있게 (12-09 실기)."""
     if busy:
         return '아직 움직이는 중'
     if state == 'moving_policy':
         return '이미 정책이 팔을 쓰는 중'
+    if state == 'stopped' and kind == 'policy':
+        return ''
     if state != 'holding':
         return f'지금({state})은 빌려줄 수 없음: 칸 위에서 힘을 유지한 채(holding)여야 함'
     return ''

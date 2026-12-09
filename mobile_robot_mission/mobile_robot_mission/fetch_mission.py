@@ -260,7 +260,7 @@ class FetchMission:
             self.ev('⚠️', f'정책 잡기 실패: {r["message"]}')
             if r['reason'] in ('no_model', 'busy'):                      # 정책을 못 씀: 칸 위에 그대로 → 좌표로
                 return 'coord'
-            if r['reason'] in ('too_deep', 'too_far'):                   # 공구가 밀렸을 수 있음 → 다시 하지 않음 (교차 검증 12-09)
+            if r['reason'] in ('too_deep', 'too_far', 'slow'):           # 공구가 밀렸을 수 있음·GPU 가 바쁨 → 다시 하지 않음 (교차 검증 12-09)
                 io.say(f'{self.name}를 잡다가 멈췄어요. 공구가 제자리에 있는지 확인해 주세요.')
                 self.home_from_p3()
                 return 'FAILED'

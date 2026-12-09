@@ -92,7 +92,8 @@ class RaisedHandNode(Node):
         self.active_topic = p('active_topic', '').value
         self.idle_states = set(p('idle_states', ['IDLE']).value)
         self.idle_period = 1.0 / max(p('idle_rate', 1.0).value, 0.1)
-        self.active = not self.active_topic
+        # start_active: 상태를 받기 전 처음 값. 앞 카메라는 임무가 없어도(arm:=false) 이리 와를 해야 해서 true (D41)
+        self.active = bool(p('start_active', not self.active_topic).value)
         self.last_proc = 0.0
         # 카메라 넘겨주기 (D41): release_topic(Bool) 이 true 인 동안 장치를 놓아 USB 대역폭을 비움 (정책 노드가 위·손목 카메라를 씀).
         # 보내는 쪽이 없어지면(정책 노드가 꺼짐) 다시 엶. '' 이면 안 씀
