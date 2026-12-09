@@ -58,8 +58,7 @@ def main():
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
 
     d = core.load()
-    name = f'pick_slot{a.slot}'
-    pts = [c.to_rad(w['q']) for w in d[name]]
+    pts = R.slot_path(d, a.slot)
     home, p2, p3, p4 = pts[0], pts[1], pts[2], pts[3]
     task = f'grasp the {a.tool}'
 
