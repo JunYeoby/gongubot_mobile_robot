@@ -536,3 +536,7 @@ flowchart TB
 - 실기 확인 중 찾은 것 (12-09 13:56): 손 카메라를 놓은 동안 사건 콘솔이 '신호 끊김'으로 경고, 그 상태에서 가져와줘를 시작하면 시작 검사가 막음.
   → 놓은 동안에도 1초마다 `paused` 표시를 보냄: 콘솔은 '살아 있음', 임무는 '아직 손을 못 봄'으로 구분 (고장으로 끊긴 것과 일부러 놓은 것을 나눔).
   실제 흐름에선 시작 검사(CHECK) 뒤 PICK 에서만 놓으므로 가져와줘가 막히지 않음.
+- D41 영향 확인 (손 카메라를 놓는 것이 닿는 곳 전부, 12-09):
+  `/person/wrists` 읽는 곳 — 임무(hand_frame·hand_camera_ok: paused 거름 ✓), 사건 콘솔(살아 있음으로 ✓), 녹화 handover_recorder(빈 줄·영상 공백만, 해 없음),
+  보정 도구 give_setup·give_sweep·reach_measure(정책 노드 없이 씀 → 놓일 일 없음). 앞 카메라 노드(노트북 내장, 다른 통로)는 안 놓음.
+  위·손목을 직접 여는 il_record·il_run_ros 는 il_hw.launch(팔 포트를 robot 과 같이 못 씀)라 robot 이 꺼진 상태에서만 → 겹침 없음. il_cam·il_cam_compare 는 robot 과 같이 켜면 3대.
