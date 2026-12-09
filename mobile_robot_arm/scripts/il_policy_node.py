@@ -28,6 +28,8 @@ from mobile_robot_arm import arm_core as core  # noqa: E402
 from mobile_robot_arm import il_core as c  # noqa: E402
 from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
 
+P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 정책을 돌리지 않음 (다른 칸·경로 번호 착오 방지)
+
 
 class PolicyServer:
     def __init__(self, models, device, grip_open):
@@ -56,7 +58,9 @@ class PolicyServer:
         self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
         self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
         self.stop_lock = False
-        self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, 10, callback_group=cb)
+        from rclpy.qos import DurabilityPolicy, QoSProfile
+        latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)   # command_node 가 latched 로 냄 → 켤 때 지금 값
+        self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, latched, callback_group=cb)
         ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
                      goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
                      callback_group=cb)
@@ -151,6 +155,10 @@ class PolicyServer:
 
         try:
             if name == 'grasp':
+                here = self.arm.follower()                   # 칸 위(p3)에서만 시작 (녹화도 정확히 p3 에서 시작, D34)
+                off = max(abs(here[m] - p3[m]) for m in c.ARM)
+                if off > P3_TOL:
+                    return done('error', f'{slot}번 칸 위(p3)에 있지 않음 ({c.units(off):.0f}단위 차이) → 움직이지 않음')
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
                 reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4, c.DEEP,

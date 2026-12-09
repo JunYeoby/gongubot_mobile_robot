@@ -154,3 +154,18 @@ def test_calibration_tools_use_arm_link_and_setup_range():
         assert 'make_call(node)' in s and 'arm_client import send' not in s, f
     act = open(os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_interfaces', 'action', 'ArmRun.action')).read()
     assert '\nbool setup' in act
+
+
+def test_lend_rules_and_path_slice_for_policy():
+    """D40: 정책에 팔 빌려주기 (칸 위에서 holding 일 때만), 경로 일부, 정책 뒤 그리퍼 기억."""
+    assert core.lend_refusal('holding', False) == ''
+    assert core.lend_refusal('idle', False) and core.lend_refusal('holding', True)
+    assert core.lend_refusal('moving_policy', False)
+    path = list(range(1, 9))
+    assert core.slice_path(path, 1, 3) == [1, 2, 3]                 # 칸 위(3번)까지
+    assert core.slice_path(path, 7, 0) == [7, 8]                    # 7번부터 끝까지
+    assert core.slice_path(path[::-1], 6, 0) == [3, 2, 1]           # 거꾸로 6번 = 칸 위부터 home
+    assert core.lend_grip_cmd(50.0) == core.GRIP_FIRM and core.lend_grip_cmd(56.0) == core.GRIP_OPEN
+    assert core.held('holding', 'run', core.GRIP_FIRM) and not core.held('idle', 'run', core.GRIP_FIRM)
+    assert core.held('holding', 'policy', core.GRIP_FIRM)
+    assert not core.held('holding', 'policy', core.GRIP_OPEN)       # 빈손으로 끝남 → 열린 채로 다시 집기

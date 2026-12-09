@@ -240,3 +240,13 @@ def lend_refusal(state, busy):
 def lend_grip_cmd(grip_pos):
     """돌려받을 때의 그리퍼 기억값: 덜 열려 있으면(공구를 쥠) 꽉(GRIP_FIRM) 그대로, 아니면 연 값."""
     return GRIP_FIRM if grip_pos < GRIP_OPEN - 4 else GRIP_OPEN
+
+
+def held(state, kind, grip_cmd):
+    """경로를 '쥐고 있음'(닫힌 그리퍼)으로 시작할까. 예전엔 holding 이면 늘 그랬음.
+    정책이 빈손으로 끝나 칸 위에서 열린 채 holding 이면 아님 → 좌표로 다시 집을 때 열린 채 내려감 (D40)."""
+    if state != 'holding':
+        return False
+    if kind == 'policy':
+        return grip_cmd is not None and grip_cmd <= GRIP_FIRM + 0.5
+    return True

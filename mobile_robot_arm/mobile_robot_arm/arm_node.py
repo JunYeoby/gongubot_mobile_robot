@@ -427,7 +427,8 @@ class ArmNode(Node):
                 return None, err
         else:
             name = req.get('seq', '')
-            path = core.load_path(d, name, req.get('reverse', False), holding=self.state == 'holding')
+            # 정책이 빈손으로 끝나 칸 위에서 열린 채 holding 이면 '쥐고 있음'이 아님 → 경로를 닫힌 그리퍼로 시작하지 않게 (D40)
+            path = core.load_path(d, name, req.get('reverse', False), holding=core.held(self.state, self.kind, self.grip_cmd))
             if path is None:
                 return None, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
             path = core.slice_path(path, req.get('start', 1), req.get('end', 0))
