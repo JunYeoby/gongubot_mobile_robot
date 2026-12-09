@@ -31,11 +31,33 @@ def deg(rec, phase, j):
     return f'{math.degrees(q[j]):6.1f}' if j in q else '     -'
 
 
+def jump(r, p6):
+    """들어 올린 자세 → 6번 점: 가장 많이 도는 관절과 각도 (미션이 이 한 구간에서 돌림 = '팍' 튀는 원인 후보)."""
+    q, p = (r.get('lifted') or {}).get('q'), p6.get(r.get('slot'))
+    if not q or not p:
+        return '-'
+    m = max((j for j in p if j in q and j.startswith('joint')), key=lambda j: abs(q[j] - p[j]))
+    names = {'joint1': '좌우', 'joint2': '어깨', 'joint3': '팔꿈치', 'joint4': '손목', 'joint5': '회전'}
+    return f'{names.get(m, m)} {math.degrees(p[m] - q[m]):+.0f}°'
+
+
 def num(v, f='{:5.1f}'):
     return f.format(v) if isinstance(v, (int, float)) else '    -'
 
 
+def to_p6():
+    """칸별 경로 6번 점(정책 뒤 미션이 이어 가는 점) 자세 [rad]. 못 읽으면 {} (PYTHONPATH 에 mobile_robot_arm 필요)."""
+    try:
+        from mobile_robot_arm import arm_core as core
+        from mobile_robot_arm import il_core as c
+        d = core.load()
+        return {s: c.to_rad(d[f'pick_slot{s}'][5]['q']) for s in (1, 2) if len(d.get(f'pick_slot{s}', [])) >= 6}
+    except Exception:
+        return {}
+
+
 def main():
+    p6 = to_p6()
     arg = sys.argv[1] if len(sys.argv) > 1 else ''
     rows = []
     for p in files(arg):
@@ -49,7 +71,7 @@ def main():
                 pass
     if not rows:
         return
-    print('시각      결과       배속 start→grip 추론(번/최대ms) 멈춤 | 쥘때 좌우°  회전° | 그리퍼위치 held lifted | 그리퍼전류 held lifted | 깊이')
+    print('시각      결과       배속 start→grip 추론(번/최대ms) 멈춤 | 쥘때 좌우°  회전° | 그리퍼위치 held lifted | 그리퍼전류 held lifted | 깊이 | 들어올린 뒤→6번 점 가장 큰 차이')
     for r in rows:
         t = lambda k: (r.get(k) or {}).get('t')
         sg = t('grip') - t('start') if t('grip') and t('start') else None
@@ -61,7 +83,7 @@ def main():
               f'   {deg(r, "grip", "joint1")} {deg(r, "grip", "joint5")} |'
               f'           {num(gp("held"))} {num(gp("lifted"))} |'
               f'          {num(cur("held"), "{:5}")} {num(cur("lifted"), "{:5}")} | '
-              f'{num(inf.get("depth_stop", inf.get("depth_max")), "{:4.2f}")}')
+              f'{num(inf.get("depth_stop", inf.get("depth_max")), "{:4.2f}")} | {jump(r, p6)}')
         for x in r.get('stalls', []):
             print(f'    ⏸️ {x.get("kind")} {x.get("sec", 0) * 1000:.0f}ms {x.get("detail", "")} | 음성 {"중" if x.get("voice_busy") else "-"} '
                   f'GC {x.get("gc_ms_2s")}ms 부하 {" ".join(x.get("loadavg", []))} | GPU {x.get("gpu", "?")} {x.get("gpu_apps", "")}')
