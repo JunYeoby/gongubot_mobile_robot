@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""정책 잡기 기록(il_grasp.jsonl) 한눈에 보기 (12-09). 읽기만 함, 로봇·ROS 필요 없음.
+
+  python3 il_grasp_report.py              # 오늘
+  python3 il_grasp_report.py 20261209     # 그날
+  python3 il_grasp_report.py all          # 전부
+
+열: 시각, 결과, 배속, start→grip(초), 추론 횟수·최대(ms), 멈춤 수,
+    쥐는 순간 좌우(joint1)·회전(joint5) 각도 = 놓임새 짐작용,
+    그리퍼 위치(held/lifted, LeRobot 단위), 그리퍼 전류(held/lifted, 원시값) = 빈손 기준용
+"""
+import glob
+import json
+import math
+import os
+import sys
+import time
+
+ROOT = os.path.expanduser('~/robot_logs')
+
+
+def files(arg):
+    if arg == 'all':
+        return sorted(glob.glob(os.path.join(ROOT, '*', 'il_grasp.jsonl')))
+    return [os.path.join(ROOT, arg or time.strftime('%Y%m%d'), 'il_grasp.jsonl')]
+
+
+def deg(rec, phase, j):
+    q = (rec.get(phase) or {}).get('q', {})
+    return f'{math.degrees(q[j]):6.1f}' if j in q else '     -'
+
+
+def num(v, f='{:5.1f}'):
+    return f.format(v) if isinstance(v, (int, float)) else '    -'
+
+
+def main():
+    arg = sys.argv[1] if len(sys.argv) > 1 else ''
+    rows = []
+    for p in files(arg):
+        if not os.path.exists(p):
+            print(f'기록 없음: {p}')
+            continue
+        for line in open(p, encoding='utf-8'):
+            try:
+                rows.append(json.loads(line))
+            except ValueError:
+                pass
+    if not rows:
+        return
+    print('시각      결과       배속 start→grip 추론(번/최대ms) 멈춤 | 쥘때 좌우°  회전° | 그리퍼위치 held lifted | 그리퍼전류 held lifted')
+    for r in rows:
+        t = lambda k: (r.get(k) or {}).get('t')
+        sg = t('grip') - t('start') if t('grip') and t('start') else None
+        inf = r.get('infer', {})
+        cur = lambda k: (r.get(k) or {}).get('cur', {}).get('gripper')
+        gp = lambda k: (r.get(k) or {}).get('grip_pos')
+        print(f'{r.get("time", "")[-8:]}  {r.get("reason", "?"):10s} {num(r.get("speed"), "{:4.2f}")} '
+              f'{num(sg, "{:8.1f}s")}   {inf.get("n", 0):3d}/{inf.get("max_ms", 0):5.0f}   {len(r.get("stalls", [])):3d}  |'
+              f'   {deg(r, "grip", "joint1")} {deg(r, "grip", "joint5")} |'
+              f'           {num(gp("held"))} {num(gp("lifted"))} |'
+              f'          {num(cur("held"), "{:5}")} {num(cur("lifted"), "{:5}")}')
+    ok = [r for r in rows if r.get('reason') == 'ok']
+    sgs = sorted(r['grip']['t'] - r['start']['t'] for r in ok if r.get('grip') and r.get('start'))
+    if sgs:
+        print(f'\n성공 {len(ok)}/{len(rows)}번, start→grip 가장 짧음 {sgs[0]:.1f}s · 가운데 {sgs[len(sgs) // 2]:.1f}s · 가장 김 {sgs[-1]:.1f}s')
+
+
+if __name__ == '__main__':
+    main()
