@@ -120,6 +120,7 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/arm/lend_alive` | Bool | il_policy_node → arm_node | 빌린 동안 0.2초마다. 2초 끊기면 arm_node 가 거둠(stopped, 팔은 힘 유지) | 🔴 시험 중 |
 | `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
 | `/policy/camera_on` | Bool (TRANSIENT_LOCAL) | il_policy_node → hand_camera_node | true = 정책 노드가 위·손목 카메라를 씀 → 손 카메라는 장치를 놓음(USB 비움). 보내는 쪽이 없어지면 다시 엶 (D41) | 🔴 시험 중 |
+| `/voice/busy` | Bool | stt_node → il_policy_node | 음성 인식이 받아 적는 동안 true (GPU 를 씀). 정책이 멈춘 원인 기록용 (12-09) | 🔴 시험 중 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
 | `/dynamixel_hardware_interface/set_dxl_data`, `reboot_dxl` | 서비스 | — | 우리 패치에선 **거절** (힘이 빠짐) | 🔴 쓰지 말 것 |
 

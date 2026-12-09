@@ -36,6 +36,9 @@ class SttNode(Node):
         self.pub_text = self.create_publisher(String, '/voice/text', 10)
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
         self.pub_cmd = self.create_publisher(String, '/voice/command', 10)
+        from std_msgs.msg import Bool
+        self.Bool = Bool
+        self.pub_busy = self.create_publisher(Bool, '/voice/busy', 10)   # 받아 적는 동안 true (GPU 를 씀, 정책 멈춤 원인 기록용 12-09)
         self.gate = WakeGate(window=wake_window)
 
         self.get_logger().info(f'Whisper 모델 불러오는 중: {model}')
@@ -96,7 +99,11 @@ class SttNode(Node):
                 continue
             if audio is None:
                 break
-            text = self.stt(audio)
+            self.pub_busy.publish(self.Bool(data=True))
+            try:
+                text = self.stt(audio)
+            finally:
+                self.pub_busy.publish(self.Bool(data=False))
             if not text:
                 continue
             self.pub_text.publish(String(data=text))

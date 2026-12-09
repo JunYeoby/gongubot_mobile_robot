@@ -93,6 +93,12 @@ class PolicyServer:
         from std_msgs.msg import String
         from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
         self.mission = ''
+        # 멈춤 원인 기록용 (12-09): 음성 인식이 받아 적는 중인가, 파이썬 GC 가 돌았나
+        self.voice_busy, self.voice_t = False, 0.0
+        self.node.create_subscription(Bool, '/voice/busy', self.on_voice_busy, 10, callback_group=cb)
+        import gc
+        self.gc_log, self.gc_t0 = [], 0.0
+        gc.callbacks.append(self.on_gc)
         # 미션 상태는 한 줄로 순서대로 (여러 스레드가 동시에 받으면 늦게 처리된 CHECK 가 PICK 을 덮어써 카메라를 껐다 켰음, 12-09)
         self.node.create_subscription(String, '/mission/state', self.on_mission, latched,
                                       callback_group=MutuallyExclusiveCallbackGroup())
@@ -106,6 +112,47 @@ class PolicyServer:
 
     def on_stop(self, m):
         self.stop_lock = bool(m.data)
+
+    # ---------- 멈춤 원인 기록 (12-09) ----------
+    def on_voice_busy(self, m):
+        self.voice_busy = bool(m.data)
+        self.voice_t = time.time()
+
+    def on_gc(self, phase, info):
+        if phase == 'start':
+            self.gc_t0 = time.time()
+        else:
+            self.gc_log = [(t, d) for t, d in self.gc_log if time.time() - t < 5.0] + [(time.time(), time.time() - self.gc_t0)]
+
+    def stall_info(self, kind, sec):
+        """멈춘 순간의 상황 (팔·정책을 붙잡지 않게 빨리 읽는 것만 여기서, GPU 는 따로 스레드)."""
+        now = time.time()
+
+        def read(path):
+            try:
+                return open(path).read().strip()
+            except OSError:
+                return ''
+        info = {'t': round(now, 3), 'kind': kind, 'sec': round(sec, 3),
+                'voice_busy': self.voice_busy or (now - self.voice_t < sec + 0.2 and self.voice_t > 0),
+                'gc_ms_2s': round(sum(d for t, d in self.gc_log if now - t < 2.0) * 1000, 1),
+                'loadavg': read('/proc/loadavg').split()[:3],
+                'cpu_psi': read('/proc/pressure/cpu').splitlines()[:1],
+                'mem_psi': read('/proc/pressure/memory').splitlines()[:1]}
+
+        def gpu():
+            import subprocess
+            try:
+                q = subprocess.run(['nvidia-smi', '--query-gpu=utilization.gpu,memory.used,memory.total',
+                                    '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=2)
+                a = subprocess.run(['nvidia-smi', '--query-compute-apps=pid,process_name,used_memory',
+                                    '--format=csv,noheader,nounits'], capture_output=True, text=True, timeout=2)
+                info['gpu'] = q.stdout.strip()
+                info['gpu_apps'] = [l.strip() for l in a.stdout.splitlines() if l.strip()]
+            except Exception as e:
+                info['gpu'] = repr(e)
+        threading.Thread(target=gpu, daemon=True).start()
+        return info
 
     # ---------- 카메라 넘겨주기 (D41) ----------
     def cams_open(self, why=''):
@@ -259,7 +306,14 @@ class PolicyServer:
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
-                       'infer': {}, 't_goal': t_goal, 'speed': self.speed, 'lift_vel': G.LIFT_VEL}
+                       'infer': {}, 't_goal': t_goal, 'speed': self.speed, 'lift_vel': G.LIFT_VEL, 'stalls': []}
+
+                def on_stall(kind, sec):
+                    info = self.stall_info(kind, sec)
+                    rec['stalls'].append(info)
+                    say('⏸️', f'{"카메라 끊김" if kind == "camera" else "추론 지연"} {sec * 1000:.0f}ms → 정책 비우고 이어 감 '
+                              f'(음성 인식 {"중" if info["voice_busy"] else "안 함"}, GC {info["gc_ms_2s"]}ms, '
+                              f'부하 {" ".join(info["loadavg"])})')
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
 
                 def mark(phase):
@@ -269,7 +323,8 @@ class PolicyServer:
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
-                                             stats=rec['infer'], speed=self.speed)
+                                             stats=rec['infer'], speed=self.speed,
+                                             reset=self.models[slot][0].reset, on_stall=on_stall)
                 finally:
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)

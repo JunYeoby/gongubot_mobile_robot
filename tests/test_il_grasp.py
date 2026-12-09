@@ -172,21 +172,63 @@ def test_wait_stable_waits_for_exposure_to_settle_and_gives_up_otherwise():
     assert not G.wait_stable(broken, now=clk3.now, sleep=clk3.sleep)
 
 
-def test_slow_inference_stops_and_retreats_with_reason():
-    """12-09 실기: GPU 가 바빠 추론이 느리면 (녹화는 15 Hz) 멈추고 열고 칸 위로. 첫 추론은 빼고 봄."""
-    arm = Arm()
-    clk = Clock()
-    base = policy(P3, close_after=99)
-    calls = {'n': 0}
+def test_one_slow_inference_is_dropped_and_policy_reset_then_continues():
+    """12-09: 노트북이 잠깐 멈춰 추론이 늦으면 그 결과는 버리고(그 자리 유지) 정책을 비운 뒤 이어 감."""
+    arm, clk = Arm(grip_u=50.0), Clock()
+    down = dict(P3, joint2=-0.35, joint3=0.35)
+    base, calls, resets, stalls = policy(down, close_after=8), {'n': 0}, [], []
 
-    def slow(obs):
+    def infer(obs):
         calls['n'] += 1
-        clk.t += 0.8 if calls['n'] in (1, 3) else 0.01      # 첫 번째는 봐줌, 세 번째에서 멈춤
+        clk.t += 0.7 if calls['n'] == 3 else 0.005            # 세 번째만 0.7초 (GRACE 1초 안)
         return base(obs)
     st = {}
-    reason, _, msg = G.grasp(arm, Cams(), slow, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep, stats=st)
-    assert reason == 'slow' and '추론' in msg and st['n'] == 3 and st['max_ms'] >= 800
-    assert arm.gos[-1] == (P3, c.GRIP_OPEN)
+    reason, _, _ = G.grasp(arm, Cams(), infer, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep, stats=st,
+                           reset=lambda: resets.append(1), on_stall=lambda k, sec: stalls.append(k))
+    assert reason == 'ok' and stalls == ['infer'] and resets == [1] and st['stalls'] == 1
+
+
+def test_too_long_or_too_many_stalls_stop_and_retreat():
+    arm, clk = Arm(), Clock()
+    base, calls = policy(P3, close_after=99), {'n': 0}
+
+    def very_slow(obs):
+        calls['n'] += 1
+        clk.t += 1.5 if calls['n'] == 3 else 0.005             # GRACE(1초)를 넘음
+        return base(obs)
+    reason, _, msg = G.grasp(arm, Cams(), very_slow, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep)
+    assert reason == 'slow' and '멈춤' in msg and arm.gos[-1] == (P3, c.GRIP_OPEN)
+
+    arm, clk = Arm(), Clock()
+    calls['n'] = 0
+
+    def often_slow(obs):
+        calls['n'] += 1
+        clk.t += 0.6 if calls['n'] > 2 else 0.005              # 매번 0.6초 → 3번 넘게 멈춤
+        return base(obs)
+    assert G.grasp(arm, Cams(), often_slow, P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep)[0] == 'slow'
+
+
+def test_short_camera_gap_waits_then_continues_long_gap_fails():
+    import pytest
+    clk = Clock()
+
+    class GapCams:
+        def __init__(self, start, length):
+            self.start, self.length = start, length
+
+        def read(self):
+            if self.start <= clk.t < self.start + self.length:
+                raise RuntimeError('카메라 끊김')
+            return {'top': 0, 'wrist': 0}
+    arm, stalls = Arm(grip_u=50.0), []
+    down = dict(P3, joint2=-0.35, joint3=0.35)
+    reason, _, _ = G.grasp(arm, GapCams(0.5, 0.6), policy(down, close_after=12), P3, P4, 1.4, lambda: '',
+                           now=clk.now, sleep=clk.sleep, on_stall=lambda k, sec: stalls.append(k))
+    assert reason == 'ok' and stalls == ['camera']
+    clk.t = 0.0
+    with pytest.raises(RuntimeError):                       # 1초 넘게 끊김 → 지금처럼 오류 (정책 노드가 그 자리 유지)
+        G.grasp(Arm(), GapCams(0.5, 3.0), policy(P3, close_after=99), P3, P4, 1.4, lambda: '', now=clk.now, sleep=clk.sleep)
 
 
 def test_lend_allowed_to_clean_up_after_takeback():
