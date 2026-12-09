@@ -74,8 +74,8 @@ class PolicyServer:
             self.models[slot] = load_policy(path, device) + (path,)
             self.warm(slot)
         self.cams_close()
-        from mobile_robot_arm.arm_sense import JointReader
-        self.sense = JointReader(self.node)              # 전류·부하 (arm_node·미션과 같은 읽기, 기록용)
+        # 기록용 전류는 계속 받지 않고 기록하는 순간에만 한 번 (12-09 실기: 초당 수백 번 오는 토픽을 계속 풀면 추론이 1/7 로 느려짐)
+        self.rec_node = rclpy.create_node('il_policy_rec')  # 실행기에 안 넣음: wait_for_message 로 한 장만
         cb = ReentrantCallbackGroup()
         self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
         self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
@@ -85,8 +85,11 @@ class PolicyServer:
         # command_node·mission_node 가 latched 로 냄 → 켤 때 지금 값
         self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, latched, callback_group=cb)
         from std_msgs.msg import String
+        from rclpy.callback_groups import MutuallyExclusiveCallbackGroup
         self.mission = ''
-        self.node.create_subscription(String, '/mission/state', self.on_mission, latched, callback_group=cb)
+        # 미션 상태는 한 줄로 순서대로 (여러 스레드가 동시에 받으면 늦게 처리된 CHECK 가 PICK 을 덮어써 카메라를 껐다 켰음, 12-09)
+        self.node.create_subscription(String, '/mission/state', self.on_mission, latched,
+                                      callback_group=MutuallyExclusiveCallbackGroup())
         ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
                      goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
                      callback_group=cb)
@@ -250,7 +253,7 @@ class PolicyServer:
                 def mark(phase):
                     if phase == 'lifted':
                         time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
-                    rec[phase] = self.sense.sense()
+                    rec[phase] = self.snapshot(currents=phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만 (안 기다림)
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
@@ -286,6 +289,25 @@ class PolicyServer:
             self.busy = False
             if self.mission != 'PICK':                       # 도는 사이 집기가 끝났으면 카메라도 넘겨줌
                 threading.Thread(target=self.cams_close, daemon=True).start()
+
+    def snapshot(self, currents=True):
+        """기록 한 장: 관절 자세(rad)·그리퍼(LeRobot 단위)·모터 전류(원시값, arm_sense 와 같은 뜻). 못 읽으면 빈 칸."""
+        from mobile_robot_arm.joint_units import rad_to_lerobot
+        q = self.arm.follower()
+        out = {'q': {m: round(q[m], 4) for m in c.NAMES if m in q},
+               'grip_pos': round(rad_to_lerobot('gripper', q['gripper_joint_1']), 2)}
+        if currents:
+            try:
+                from control_msgs.msg import DynamicJointState
+                from rclpy.wait_for_message import wait_for_message
+                from mobile_robot_arm import topics
+                from mobile_robot_arm.arm_sense import parse_dynamic
+                ok, m = wait_for_message(DynamicJointState, self.rec_node, topics.DYNAMIC_JOINT_STATES, time_to_wait=0.3)
+                if ok:
+                    out['cur'] = parse_dynamic(m.joint_names, m.interface_values)[0]
+            except Exception as e:
+                out['cur_err'] = repr(e)
+        return out
 
     def save_record(self, rec):
         import json
