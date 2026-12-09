@@ -444,3 +444,14 @@ def test_success_then_stop_is_treated_as_holding():
     io = IOc([OK])
     m = FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True)
     assert m.run() == 'STOPPED' and m.by_policy and not m.policy_mid
+
+
+def test_hand_camera_paused_on_purpose_is_alive_but_not_ready():
+    """D41: 정책이 위·손목을 쓰느라 손 카메라가 장치를 놓은 동안 = 노드는 살아 있음(콘솔 경고 없음), 손은 못 봄."""
+    import time
+    import mobile_robot_mission.mission_node as mn
+    n = object.__new__(mn.MissionNode)
+    n.wrists, n.wrists_t = {'people': [], 'paused': True}, time.time()
+    assert not n.hand_camera_ok() and n.hand_frame() is None
+    n.wrists = {'people': [], 'w': 640}
+    assert n.hand_camera_ok() and n.hand_frame() == n.wrists

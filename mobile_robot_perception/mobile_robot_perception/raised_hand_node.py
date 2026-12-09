@@ -144,7 +144,11 @@ class RaisedHandNode(Node):
         self.check_release()
 
     def check_release(self):
-        """원하는 상태(놓기/열기)와 카메라 상태가 다르면 맞춤. 열기는 1~2초 걸려 따로 스레드 (실패하면 1초 뒤 다시)."""
+        """원하는 상태(놓기/열기)와 카메라 상태가 다르면 맞춤. 열기는 1~2초 걸려 따로 스레드 (실패하면 1초 뒤 다시).
+        놓은 동안은 /person/wrists 로 1초마다 paused=true 를 보냄: 노드는 살아 있고 '일부러 놓음'이라는 표시
+        (사건 콘솔이 '신호 끊김'으로 오해하지 않게, 임무는 paused 면 손 카메라가 아직 준비 안 된 것으로)."""
+        if self.cam.paused:
+            self.pub_wr.publish(String(data=json.dumps({'t': time.time(), 'w': 640, 'h': 480, 'people': [], 'paused': True})))
         want = self.release_want and self.count_publishers(self.release_topic) > 0
         if want and not self.cam.paused:
             self.get_logger().info(f'손 카메라 놓음 ← {self.release_topic} (다른 카메라가 USB 를 씀)')
