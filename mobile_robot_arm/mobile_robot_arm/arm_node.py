@@ -112,11 +112,13 @@ class ArmNode(Node):
 
     def tick(self):
         if self.state == 'moving_policy' and time.time() - self.lend_t > LEND_TIMEOUT:
-            self.alert('정책 노드 소식 없음 → 팔은 그 자리에서 힘 유지 (stopped)', 'error')
-            with self.lock:
-                self.finish_lend('stopped', '정책 노드 소식 없음')
+            with self.lock:                                   # 그사이 정상으로 돌려받았을 수 있음 → 잠근 뒤 다시 확인
+                if self.state == 'moving_policy' and time.time() - self.lend_t > LEND_TIMEOUT:
+                    self.alert('정책 노드 소식 없음 → 팔은 그 자리에서 힘 유지 (stopped)', 'error')
+                    self.finish_lend('stopped', '정책 노드 소식 없음')
         fresh = self.reader.fresh()
-        if not fresh and not self.busy() and self.state != 'offline':
+        # 정책이 팔을 쓰는 중엔 offline 으로 바꾸지 않음 (다시 연결 처리가 그리퍼 명령을 보내 정책과 겹침). 끊기면 정책 노드가 멈추고 돌려줌
+        if not fresh and not self.busy() and self.state not in ('offline', 'moving_policy'):
             self.resume = 'idle' if self.state == 'idle' else 'stopped'
             self.set('offline', '팔 상태가 안 옴 (arm_control 켜졌나, USB·12V)')
         if fresh and self.state == 'offline' and not self.connecting:   # 힘 끄기가 몇 초 걸려도 한 번만 (타이머가 다시 들어오지 않게)
@@ -381,7 +383,7 @@ class ArmNode(Node):
         cur = self.reader.pose()
         if cur is None:
             return None, '팔 상태가 안 옴'
-        if cmd in ('support', 'done') and self.state in ('stopped', 'error') and self.kind == 'run':
+        if cmd in ('support', 'done') and self.state in ('stopped', 'error') and self.kind in ('run', 'policy'):
             return None, '가져와줘 하다 멈춘 상태: "됐어"로 공구부터 정리 (임무 노드)'
         if cmd in ('support', 'done'):
             pts = d.get(self.seq_name) or []

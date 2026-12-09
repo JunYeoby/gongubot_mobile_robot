@@ -162,7 +162,7 @@ class MissionNode(Node):
         self.cancel = threading.Event()
         self.confirm = threading.Event()
         self.last_tool, self.last_gave, self.last_yaw, self.last_pick = None, False, 0.0, None
-        self.last_slot, self.last_by_policy, self.last_policy_mid = None, False, False
+        self.last_slot, self.last_by_policy, self.last_policy_mid, self.last_near_slot = None, False, False, False
         self.ac_policy = None
         if self.policy_slots:
             from rclpy.action import ActionClient
@@ -615,7 +615,7 @@ class MissionNode(Node):
                     return m.run()
                 finally:
                     self.last_gave, self.last_yaw = m.gave, m.hand_yaw
-                    self.last_by_policy, self.last_policy_mid = m.by_policy, m.policy_mid
+                    self.last_by_policy, self.last_policy_mid, self.last_near_slot = m.by_policy, m.policy_mid, m.near_slot
             self.start(run)
             return
 
@@ -628,9 +628,10 @@ class MissionNode(Node):
     def recover_last(self):
         """STOPPED 뒤 정리: 가져오던 공구를 제자리에 (정책으로 쥐었으면 정책으로 내려놓기, D40)."""
         r = recover(self, self.last_tool, self.last_gave, self.last_yaw, self.last_pick,
-                    slot=self.last_slot, by_policy=self.last_by_policy, policy_mid=self.last_policy_mid)
+                    slot=self.last_slot, by_policy=self.last_by_policy, policy_mid=self.last_policy_mid,
+                    near_slot=self.last_near_slot)
         if r == 'DONE':
-            self.last_by_policy = self.last_policy_mid = False
+            self.last_by_policy = self.last_policy_mid = self.last_near_slot = False
         return r
 
     # 모방학습 정책 (RunPolicy 액션, D40)
@@ -645,8 +646,8 @@ class MissionNode(Node):
         t_end = time.time() + 3.0
         while not fut.done() and time.time() < t_end:
             time.sleep(0.01)
-        if not fut.done() or not fut.result().accepted:
-            return None
+        if not fut.done() or not fut.result().accepted:      # 늦게 받아들여질 수 있음 → 좌표로 넘기지 않고 움직이지 않음
+            return {'success': False, 'reason': 'error', 'message': '정책 노드가 목표를 받지 않음'}
         gh = fut.result()
         res = gh.get_result_async()
         sent_cancel, t_end = False, time.time() + self.policy_timeout + 60.0   # 잡기 + 들어 올리기·내려놓기 여유
@@ -659,7 +660,7 @@ class MissionNode(Node):
                 return {'success': False, 'reason': 'error', 'message': '정책 노드 응답 없음'}
             time.sleep(0.05)
         r = res.result().result
-        if sent_cancel and r.reason not in ('ok',):
+        if sent_cancel and r.reason not in ('ok', 'stopped', 'stopped_holding'):
             return {'success': False, 'reason': 'stopped', 'message': r.message}
         return {'success': r.success, 'reason': r.reason, 'message': r.message}
 

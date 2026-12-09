@@ -23,7 +23,10 @@ class Arm:
     def hold_here(self, grip=None):
         self.holds.append(grip)
 
-    def go(self, q, grip, vel=None, tol=None):
+    def go(self, q, grip, vel=None, tol=None, stop=None):
+        if stop is not None and stop():
+            self.hold_here()
+            raise G.Stopped()
         self.gos.append((dict(q), grip))
         self.q.update({m: q[m] for m in c.ARM})
 
@@ -95,6 +98,23 @@ def test_stop_holds_in_place_without_moving():
     arm = Arm()
     reason, _, _ = run(arm, policy(P3, close_after=99), stop=lambda: '멈춰')
     assert reason == 'stopped' and arm.gos == [] and arm.holds == [None]
+
+
+def test_stop_while_lifting_holds_and_reports_holding_not_ok():
+    """검토 12-09: 들어 올리는 중 "멈춰" → 그 자리 유지, 쥔 채라고 알림 (빈손처럼 열면 공구가 떨어짐)."""
+    arm = Arm(grip_u=50.0)
+    state = {'lift': False}
+
+    def stop():
+        return '멈춰' if state['lift'] else ''
+
+    def fb(phase, sec, step):
+        if phase == 'lift':
+            state['lift'] = True
+    clk = Clock()
+    reason, q, _ = G.grasp(arm, Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4, stop,
+                           feedback=fb, now=clk.now, sleep=clk.sleep)
+    assert reason == 'stopped_holding' and q is not None and arm.gos == [] and arm.holds
 
 
 def test_place_goes_down_to_grasp_pose_then_opens_slowly():

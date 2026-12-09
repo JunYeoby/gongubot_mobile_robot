@@ -28,19 +28,31 @@ def has_tool(grip_rad, grasp_min=GRASP_MIN):
     return rad_to_lerobot('gripper', grip_rad) >= grasp_min
 
 
-def retreat(arm, p3, p4, holding):
+class Stopped(Exception):
+    """팔 움직임 중 멈춤 (arm.go 가 stop 을 보고 냄). il_record_ros.Stopped 와 같은 뜻."""
+
+
+def _go(arm, q, grip, stop=None, **k):
+    """stop 을 받는 팔이면 넘김 (정책 노드). 테스트의 가짜 팔도 같은 모양."""
+    if stop is None:
+        return arm.go(q, grip, **k)
+    return arm.go(q, grip, stop=stop, **k)
+
+
+def retreat(arm, p3, p4, holding, stop=None):
     """그 자리 유지 → 열기 → 위로 → 칸 위. il_run_ros 의 안전 멈춤 처리 그대로."""
     arm.hold_here(c.GRIP_FIRM if holding else c.GRIP_OPEN)
     here = arm.follower()
-    arm.go(here, c.GRIP_OPEN, tol=0.35)                      # 쥐고 있었으면 그 자리에서 놓기
-    arm.go(c.up_from(here, p3, p4), c.GRIP_OPEN)
-    arm.go(p3, c.GRIP_OPEN)
+    _go(arm, here, c.GRIP_OPEN, stop, tol=0.35)              # 쥐고 있었으면 그 자리에서 놓기
+    _go(arm, c.up_from(here, p3, p4), c.GRIP_OPEN, stop)
+    _go(arm, p3, c.GRIP_OPEN, stop)
 
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
-    reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3) / stopped(그 자리 유지)."""
+    reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3)
+            / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
     import numpy as np
     mid = (c.GRIP_OPEN + c.GRIP_FIRM) / 2
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
@@ -88,7 +100,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     holding = latched is not None
     if why == 'stopped':
         arm.hold_here(c.GRIP_FIRM if holding else None)
-        return 'stopped', q_grasp, '멈춤: 그 자리에서 힘 유지'
+        return ('stopped_holding' if holding else 'stopped'), q_grasp, '멈춤: 그 자리에서 힘 유지'
     if why:
         retreat(arm, p3, p4, holding)
         return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
@@ -99,14 +111,19 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         return 'empty', None, f'빈손 (그리퍼 {rad_to_lerobot("gripper", here["gripper_joint_1"]):.1f})'
     if feedback:
         feedback('lift', now() - t0, tick)
-    arm.go(c.up_from(here, p3, p4), c.GRIP_FIRM)                 # 쥔 채로 들어 올리기
+    try:
+        _go(arm, c.up_from(here, p3, p4), c.GRIP_FIRM, stop)     # 쥔 채로 들어 올리기 ("멈춰"면 그 자리)
+    except Exception as e:
+        if type(e).__name__ != 'Stopped':
+            raise
+        return 'stopped_holding', q_grasp, '들어 올리다 멈춤: 그 자리에서 힘 유지'
     return 'ok', q_grasp, '쥠'
 
 
-def place(arm, q_grasp, p3, p4):
+def place(arm, q_grasp, p3, p4, stop=None):
     """되돌려 넣기: 쥐었던 자세 위 → 쥐었던 자세 → 천천히 열기 → 위로 → 칸 위. il_run_ros 의 '제자리에 내려놓기' 그대로."""
-    arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_FIRM)
-    arm.go(q_grasp, c.GRIP_FIRM, tol=0.35)
-    arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW, tol=0.35)
-    arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_OPEN)
-    arm.go(p3, c.GRIP_OPEN)
+    _go(arm, c.up_from(q_grasp, p3, p4), c.GRIP_FIRM, stop)
+    _go(arm, q_grasp, c.GRIP_FIRM, stop, tol=0.35)
+    _go(arm, q_grasp, c.GRIP_OPEN, stop, vel=SLOW, tol=0.35)
+    _go(arm, c.up_from(q_grasp, p3, p4), c.GRIP_OPEN, stop)
+    _go(arm, p3, c.GRIP_OPEN, stop)

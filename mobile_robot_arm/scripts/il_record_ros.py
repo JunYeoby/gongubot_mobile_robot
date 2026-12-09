@@ -94,6 +94,10 @@ class Keys:
             pass
 
 
+class Stopped(Exception):
+    """go() 중 멈춤 (정책 노드의 "멈춰"·취소)."""
+
+
 class Arm:
     """ROS 쪽: 리더·팔로워 관절 읽기, 팔로워 움직이기."""
     def __init__(self):
@@ -178,8 +182,9 @@ class Arm:
         cur = self.follower()
         self.stream(cur, cur['gripper_joint_1'] if grip is None else grip, dt=0.3)
 
-    def go(self, q, grip, vel=SLOW, tol=0.25):
-        """혼자 움직임: 지금 자세 → q (팔), 그리퍼 → grip. 끝날 때까지 기다림."""
+    def go(self, q, grip, vel=SLOW, tol=0.25, stop=None):
+        """혼자 움직임: 지금 자세 → q (팔), 그리퍼 → grip. 끝날 때까지 기다림.
+        stop (정책 노드만, D40): 기다리는 중 참이면 목표를 취소하고 그 자리에서 힘 유지 → Stopped. 녹화·시험은 안 넘김 (그대로)."""
         from control_msgs.action import FollowJointTrajectory
         cur = self.follower()
         d = max(abs(q[m] - cur[m]) for m in c.ARM)
@@ -200,6 +205,11 @@ class Arm:
         res = [f.result().get_result_async() for f in futs]
         t = time.time() + dt + 3
         while not all(r.done() for r in res) and time.time() < t:
+            if stop is not None and stop():
+                for f in futs:
+                    f.result().cancel_goal_async()
+                self.hold_here()                              # 지금 자세를 목표로 = 그 자리에서 힘 유지 (그리퍼도 지금 값)
+                raise Stopped()
             time.sleep(0.02)
         # 컨트롤러의 '성공'만 믿지 않고 실제로 거기 갔는지 확인 (12-08: 힘이 꺼진 채 '성공'이 뜸)
         now = self.follower()

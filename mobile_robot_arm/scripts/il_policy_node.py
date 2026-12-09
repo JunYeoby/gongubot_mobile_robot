@@ -58,6 +58,8 @@ class PolicyServer:
         self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
         self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
         self.stop_lock = False
+        self.arm_state, self.loop_t = '', 0.0
+        self.create_arm_state_sub(cb)
         from rclpy.qos import DurabilityPolicy, QoSProfile
         latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)   # command_node 가 latched 로 냄 → 켤 때 지금 값
         self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, latched, callback_group=cb)
@@ -70,6 +72,13 @@ class PolicyServer:
 
     def on_stop(self, m):
         self.stop_lock = bool(m.data)
+
+    def create_arm_state_sub(self, cb):
+        from std_msgs.msg import String
+        self.node.create_subscription(String, '/arm/state', self.on_arm_state, 10, callback_group=cb)
+
+    def on_arm_state(self, m):
+        self.arm_state = m.data
 
     def infer_fn(self, slot, task):
         from lerobot.utils.control_utils import predict_action
@@ -105,8 +114,10 @@ class PolicyServer:
         return fut.result().success, fut.result().message
 
     def alive_loop(self, flag):
+        """제어 루프가 살아 있을 때만 (0.5초 안에 멈춤 검사를 했을 때만) 보냄. 루프가 멈추면 arm_node 가 2초 뒤 거둠."""
         while flag.is_set():
-            self.pub_alive.publish(self.Bool(data=True))
+            if time.time() - self.loop_t < 0.5:
+                self.pub_alive.publish(self.Bool(data=True))
             time.sleep(0.2)
 
     # ---------- 액션 ----------
@@ -137,11 +148,10 @@ class PolicyServer:
         ok, msg = self.lend(True)
         if not ok:
             return done('busy', f'팔을 빌리지 못함: {msg}')
-        self.busy, alive = True, threading.Event()
+        self.busy, alive, self.loop_t = True, threading.Event(), time.time()
+        t_lend = time.time()
         alive.set()
         threading.Thread(target=self.alive_loop, args=(alive,), daemon=True).start()
-        pts = R.slot_path(self.d, slot)
-        p3, p4 = pts[2], pts[3]
         fb = self.RunPolicy.Feedback()
 
         def feedback(phase, sec, step):
@@ -149,11 +159,25 @@ class PolicyServer:
             gh.publish_feedback(fb)
 
         def stop():
+            """제어 루프·팔 움직임이 자주 부름 → 살아 있다는 표시도 여기서."""
+            self.loop_t = time.time()
             if gh.is_cancel_requested:
                 return '취소'
-            return '멈춰' if self.stop_lock else ''
+            if self.stop_lock:
+                return '멈춰'
+            if time.time() - t_lend > 0.5 and self.arm_state not in ('moving_policy', ''):
+                return '팔을 거둬 감'                         # arm_node 가 돌려받았으면 더 보내지 않음
+            return ''
+
+        def holding_now():
+            try:
+                return G.has_tool(self.arm.follower()['gripper_joint_1'])
+            except Exception:
+                return True                                  # 모르면 쥔 것으로 (열지 않는 쪽)
 
         try:
+            pts = R.slot_path(core.load(), slot)             # 칸 경로를 다시 찍었을 수 있음 → 목표마다 읽음
+            p3, p4 = pts[2], pts[3]
             if name == 'grasp':
                 here = self.arm.follower()                   # 칸 위(p3)에서만 시작 (녹화도 정확히 p3 에서 시작, D34)
                 off = max(abs(here[m] - p3[m]) for m in c.ARM)
@@ -163,27 +187,36 @@ class PolicyServer:
                 self.models[slot][0].reset()
                 reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4, c.DEEP,
                                          stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX))
-                if reason == 'ok':
+                if reason in ('ok', 'stopped_holding'):
                     self.q_grasp[slot] = q
                 return done(reason, msg)
             if name == 'place':
                 feedback('place', 0.0, 0)
-                G.place(self.arm, self.q_grasp.pop(slot), p3, p4)
+                G.place(self.arm, self.q_grasp[slot], p3, p4, stop)
+                self.q_grasp.pop(slot, None)
                 return done('ok', '제자리에 넣고 칸 위')
-            feedback('retreat', 0.0, 0)                      # 멈춘 뒤 정리: 그 자리 → 열기 → 위로 → 칸 위
-            G.retreat(self.arm, p3, p4, holding=True)
+            feedback('retreat', 0.0, 0)                      # 멈춘 뒤 정리 (빈손일 때만 미션이 부름): 그 자리 → 열기 → 칸 위
+            G.retreat(self.arm, p3, p4, holding=holding_now(), stop=stop)
             self.q_grasp.pop(slot, None)
             return done('ok', '열고 칸 위로')
-        except (SystemExit, RuntimeError) as e:              # Arm.go 가 '못 감'·'거절'을 SystemExit 로 알림
-            try:
-                self.arm.hold_here()
-            except Exception:
-                pass
+        except SystemExit as e:                              # Arm.go 가 '못 감'·'거절'·경로 없음을 SystemExit 로 알림
+            self.hold_safe()
             return done('error', str(e) or repr(e))
+        except Exception as e:                               # 멈춤(Stopped) 또는 예상 밖 오류(카메라·CUDA …): 그 자리에서 힘 유지
+            self.hold_safe()
+            if type(e).__name__ == 'Stopped':
+                return done('stopped_holding' if holding_now() else 'stopped', '멈춤: 그 자리에서 힘 유지')
+            return done('error', f'정책 노드 오류: {e!r}')
         finally:
             alive.clear()
             self.lend(False)
             self.busy = False
+
+    def hold_safe(self):
+        try:
+            self.arm.hold_here()
+        except Exception:
+            pass
 
     def spin(self):
         try:
