@@ -128,6 +128,16 @@ class PolicyServer:
         else:
             self.gc_log = [(t, d) for t, d in self.gc_log if time.time() - t < 5.0] + [(time.time(), time.time() - self.gc_t0)]
 
+    def grip_point(self, slot):
+        """pick_slot<N> 에서 grip='close' 로 찍어 둔 점 = 처음 만든 좌표의 쥐는 자세 [rad]. 없으면 None."""
+        try:
+            for w in core.load().get(f'pick_slot{slot}', []):
+                if w.get('grip') == 'close':
+                    return c.to_rad(w['q'])
+        except Exception:
+            pass
+        return None
+
     def load_ref(self, path):
         path = os.path.expanduser(path or '')
         if not path or not os.path.exists(path):
@@ -411,9 +421,17 @@ class PolicyServer:
                 return done(reason, msg)
             if name == 'place':
                 feedback('place', 0.0, 0)
-                G.place(self.arm, self.q_grasp[slot], p3, p4, stop)
+                q_g, how = self.q_grasp[slot], '쥐었던 자세로'
+                p_grip, p6 = self.grip_point(slot), pts[5] if len(pts) > 5 else None
+                here = self.arm.follower()
+                # 미션이 찍어 둔 6번(들어 올린 점)에 데려다 놓았으면 = 칸 위가 비어 있음 → 처음 만든 좌표처럼 가운데·똑바로 (D49).
+                # 그 밖(들다 멈춤 등, 공구가 아직 칸 안일 수 있음)은 지금처럼 쥐었던 자세로 같은 길을 되돌아감
+                if p_grip is not None and p6 is not None and max(abs(here[m] - p6[m]) for m in c.ARM) <= P3_TOL:
+                    q_g, how = G.center_pose(p_grip, q_g, p3, p4), '좌표대로 가운데·똑바로'
+                say('↩️', f'{slot}번 칸 내려놓기: {how} (깊이 {c.depth(q_g, p3, p4):.2f})')
+                G.place(self.arm, q_g, p3, p4, stop)
                 self.q_grasp.pop(slot, None)
-                return done('ok', '제자리에 넣고 칸 위')
+                return done('ok', f'제자리에 넣고 칸 위 ({how})')
             feedback('retreat', 0.0, 0)                      # 멈춘 뒤 정리 (빈손일 때만 미션이 부름): 그 자리 → 열기 → 칸 위
             G.retreat(self.arm, p3, p4, holding=True, stop=stop)
             self.q_grasp.pop(slot, None)

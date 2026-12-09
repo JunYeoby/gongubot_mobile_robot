@@ -253,6 +253,17 @@ def place(arm, q_grasp, p3, p4, stop=None):
     _go(arm, p3, c.GRIP_OPEN, stop)
 
 
+def center_pose(p_grip, q_grasp, p3, p4):
+    """되돌려 넣을 자세 (D49, 사용자): 찍어 둔 좌표의 쥐는 점(가운데·똑바로) + 높이만 정책이 쥐었던 깊이.
+    정책은 30° 돌아간 공구를 돌아간 채 쥐지만, 넣을 땐 처음 만든 좌표처럼 가운데·똑바로. 높이는 쥐었던 깊이 그대로
+    (손잡이를 더 위에서 쥐었으면 찍어 둔 깊이까지 내리면 공구가 바닥을 누름)."""
+    t = {m: p_grip[m] for m in c.ARM}
+    dd = c.depth(q_grasp, p3, p4) - c.depth(t, p3, p4)
+    for m in c.DOWN:
+        t[m] += dd * (p4[m] - p3[m])
+    return t
+
+
 def wait_stable(read, now=time.time, sleep=time.sleep, min_sec=1.0, max_sec=4.0, spread=4.0, n=5):
     """카메라를 막 켰을 때 노출이 자리 잡을 때까지 (D41). 정책은 안정된 화면으로 배움.
     read() → {'top': 영상, 'wrist': 영상}. min_sec 이 지나고 최근 n 번(0.1초 간격) 밝기 평균의 폭이 카메라마다 spread 안이면 True.
