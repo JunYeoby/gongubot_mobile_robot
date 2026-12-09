@@ -24,3 +24,11 @@ def test_fetch_variants_heard_on_site():
     from mobile_robot_voice.command_rules import parse
     for t in ('드라이버 달라고.', '드라이버죠.', '드라이버 가져다 달라고.', '드라이버 가져.'):   # 끝이 잘린 인식 (12-02)
         assert parse(t) == {'action': 'fetch', 'target': 'driver'}, t
+
+
+def test_ga_joa_is_fetch_misrecognition():
+    """12-09: '망치 가져와' → '망치가 좋아.' 로 6번 받아 적힘 (예시 문장을 넣어도). 공구 이름이 있을 때만 가져오기."""
+    from mobile_robot_voice.command_rules import parse
+    assert parse('망치가 좋아.') == {'action': 'fetch', 'target': 'hammer'}
+    assert parse('드라이버가 좋아.') == {'action': 'fetch', 'target': 'driver'}
+    assert parse('좋아.')['action'] == 'unknown'
