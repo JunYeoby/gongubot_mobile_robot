@@ -19,11 +19,17 @@
   give         들고 있는 자세 → 작업자 쪽으로 내밂                              선택 (손 건네기를 안 쓸 때)
   release      내민 자세 → 그리퍼 열기 → 물러남 → home                          필수
   되돌려 넣기는 저장하지 않는다: give 를 거꾸로 → pick_<tool> 을 거꾸로 (잡은 자리에서 그리퍼가 열려 공구가 칸에 들어감)
+
+모방학습으로 잡기 (D40, 칸에 정책이 있을 때 = policy=True)
+  pick_slot<N> 을 칸 위(3번)까지 → 정책 노드 RunPolicy('grasp') → 쥔 채 위로 빼고 끝남 → pick_slot<N> 7번(들고 있는 자세)부터
+  실패: 빈손·시간 초과 → 한 번 더 → 좌표(pick_slot<N> 3번부터) / 너무 깊음·너무 멂(공구가 밀렸을 수 있음) → 다시 안 함, 칸 위에서 home
+  되돌려 넣기: 들고 있는 자세 → RunPolicy('place', 쥐었던 자세로 내려놓기) → 칸 위에서 home
+  잡는 중 "멈춰" → 그 자리 유지. "됐어" → RunPolicy('retreat', 열고 칸 위) → home
 """
 
 from mobile_robot_common import handover as ho
 
-TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너'}
+TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너', 'hammer': '망치', 'axe': '도끼'}
 DEFAULT_SLOTS = ['driver', 'wrench']          # 칸 번호 = 순서+1 (1번 드라이버, 2번 스패너). 나중엔 팀 시스템의 적재 정보
 
 
@@ -37,6 +43,8 @@ def pick_path(tool, slots, has_path):
 
 # 센서 판단 기준 (2026-11-27 측정: 빈손 닫힘 47.5, 드라이버 쥠 50.5, 흔들림 ±0.01)
 GRASP_MIN = 48.2        # 꽉 쥐기 실측: 빈손 47.5, 드라이버 48.8~50.5. 집은 뒤 그리퍼 위치가 이보다 작으면 빈손
+P3 = 3                  # pick_slot<N> 의 칸 위 점 (모방학습 시작, D29)
+RESUME = 7              # 정책이 쥐고 위로 뺀 뒤 이어 갈 점 (들고 있는 자세 쪽, D29 '7번')
 
 
 class Cancelled(Exception):
@@ -44,7 +52,8 @@ class Cancelled(Exception):
 
 
 class FetchMission:
-    def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None, pick=None, slot=None):
+    def __init__(self, io, tool, take_timeout=30.0, grasp_min=GRASP_MIN, pick_retry=1, hand=None, pick=None, slot=None,
+                 policy=False, policy_retry=1):
         self.io = io
         self.tool = tool
         self.pick = pick or f'pick_{tool}'      # 집기 경로 (칸 기준 pick_slot<N>, pick_path)
@@ -61,6 +70,10 @@ class FetchMission:
         self.target_off = 0.0        # 그 사람 방향 (시작 때 정면 = 0, 둘러보다 찾으면 갱신)
         self.hand_target = None      # 내민 자세 (손 높이 또는 기본 높이). None 이면 고정 give 경로
         self.hand_side = None        # 고른 손 ('l'/'r')
+        self.policy = policy         # 이 칸은 모방학습 정책으로 잡나 (D40)
+        self.policy_retry = policy_retry
+        self.by_policy = False       # 정책으로 쥐었나 → 되돌려 넣기도 정책(쥐었던 자세)으로
+        self.policy_mid = False      # 정책이 잡는 중에 멈췄나 → "됐어" 때 열고 칸 위로
 
     # ---------- 공통 ----------
     def ev(self, icon, text):
@@ -136,18 +149,10 @@ class FetchMission:
         self.state('PICK')
         self.ev('🦾', f'{self.name} 집으러 감' + (f' ({self.slot}번 칸)' if self.slot else ''))
         io.say(f'네, {self.name} 가져다 드릴게요.')
-        for attempt in range(self.pick_retry + 1):
-            if not self.arm(self.pick, after='holding'):
-                io.say(f'{self.name}를 집다가 문제가 생겼어요.')
-                return self.fail()
-            if self.grasped():
-                break
-            # 빈손: 집기 경로를 거꾸로 돌려 home 으로 (그리퍼가 칸 위에서 열리므로 안전)
-            self.arm(self.pick, after='idle', reverse=True)
-            if attempt < self.pick_retry:
-                io.say('잘 못 잡은 것 같아요. 다시 집어 볼게요.')
-        else:
-            io.say(f'{self.name}를 못 집었어요. 공구가 제자리에 있는지 확인해 주세요.')
+        how = self.pick_by_policy() if self.policy else 'coord1'
+        if how == 'FAILED':
+            return self.fail()
+        if how != 'ok' and not self.pick_by_path(start=P3 if how == 'coord' else 1):
             return self.fail()
 
         # 2. 내밀기 (손 건네기: 사람 확인 → 손 한 번 보기 → 몸·거리 한 번 → 한 번에 내밂)
@@ -197,6 +202,68 @@ class FetchMission:
         io.say('필요하면 또 불러 주세요.')
         return 'DONE'
 
+    def pick_by_path(self, start=1):
+        """찍어 둔 좌표 경로로 집기 (예전 방식). start: 정책 실패 뒤 칸 위(3번)에 서 있으면 3번부터."""
+        io = self.io
+        for attempt in range(self.pick_retry + 1):
+            if not self.arm(self.pick, after='holding', **({'start': start} if start > 1 else {})):
+                io.say(f'{self.name}를 집다가 문제가 생겼어요.')
+                return False
+            start = 1
+            if self.grasped():
+                return True
+            # 빈손: 집기 경로를 거꾸로 돌려 home 으로 (그리퍼가 칸 위에서 열리므로 안전)
+            self.arm(self.pick, after='idle', reverse=True)
+            if attempt < self.pick_retry:
+                io.say('잘 못 잡은 것 같아요. 다시 집어 볼게요.')
+        io.say(f'{self.name}를 못 집었어요. 공구가 제자리에 있는지 확인해 주세요.')
+        return False
+
+    def pick_by_policy(self):
+        """모방학습으로 잡기 (D40). 'ok' = 쥐고 들고 있는 자세 / 'coord' = 칸 위(열림)에 서서 좌표로 넘김 / 'FAILED'."""
+        io = self.io
+        for attempt in range(self.policy_retry + 1):
+            if not self.arm(self.pick, after='holding', end=P3):          # home → 칸 위 (그리퍼 열림)
+                io.say(f'{self.name}를 집다가 문제가 생겼어요.')
+                return 'FAILED'
+            self.ev('🧠', f'{self.name} 정책으로 잡기 ({self.slot}번 칸)')
+            self.policy_mid = True
+            r = io.run_policy('grasp', self.tool, self.slot)
+            if r is None:                                                # 정책 노드가 없음: 칸 위에 그대로 → 좌표로
+                self.policy_mid = False
+                self.ev('⚠️', '정책 노드 없음 → 좌표로 집기')
+                return 'coord'
+            if r['reason'] == 'stopped':
+                raise Cancelled()                                        # 그 자리 유지 (policy_mid = True 로 남김)
+            self.check_cancel()
+            self.policy_mid = False
+            if r['success']:
+                self.by_policy = True
+                self.ev('🦾', f'{self.name} 정책으로 집음')
+                if not self.arm(self.pick, after='holding', start=RESUME):   # 위로 뺀 자리 → 들고 있는 자세
+                    io.say(f'{self.name}를 들다가 문제가 생겼어요.')
+                    return 'FAILED'
+                return 'ok'
+            self.ev('⚠️', f'정책 잡기 실패: {r["message"]}')
+            if r['reason'] in ('no_model', 'busy'):                      # 정책을 못 씀: 칸 위에 그대로 → 좌표로
+                return 'coord'
+            if r['reason'] == 'error':                                   # 팔이 어디 있는지 확실하지 않음 → 움직이지 않음
+                io.say('팔이 멈췄어요. "제자리로 가"라고 하시면 정리할게요.')
+                return 'FAILED'
+            if r['reason'] in ('too_deep', 'too_far'):                   # 공구가 밀렸을 수 있음 → 다시 하지 않음 (교차 검증 12-09)
+                io.say(f'{self.name}를 잡다가 멈췄어요. 공구가 제자리에 있는지 확인해 주세요.')
+                self.home_from_p3()
+                return 'FAILED'
+            if attempt < self.policy_retry:                              # 빈손·시간 초과: 칸 위(열림)에서 한 번 더
+                io.say('잘 못 잡은 것 같아요. 다시 잡아 볼게요.')
+        self.ev('↪️', '정책으로 못 잡음 → 좌표로 집기')
+        return 'coord'
+
+    def home_from_p3(self):
+        """칸 위(3번)에서 home 으로: 집기 경로를 거꾸로, 3번 점부터."""
+        n = len(self.io.path_q(self.pick))
+        return self.arm(self.pick, after='idle', reverse=True, start=max(1, n - P3 + 1))
+
     def release(self):
         """내민 자리에서 놓고 home → 몸 되돌리기. 'OK' / 'STOPPED' / 'FAILED'. 팔이 home 에 못 가면 바퀴를 안 돌림."""
         io = self.io
@@ -233,11 +300,29 @@ class FetchMission:
           (give 경로가 없어도 됨. 예전엔 give 거꾸로를 써서 give 가 없으면 내민 채로 실패했음)
         - 안 내밂: 몸 되돌리기 → pick 거꾸로"""
         self.state('PUT_BACK')
+        if self.policy_mid:                          # 정책이 잡는 중에 멈춤: 그 자리 → 열기 → 칸 위 → home (D40)
+            r = self.io.run_policy('retreat', self.tool, self.slot)
+            if not r or not r['success'] or not self.home_from_p3():
+                self.io.say('팔을 정리하지 못했어요. 공구를 손으로 빼 주세요.')
+                return self.fail()
+            self.policy_mid = False
+            self.state('DONE')
+            self.ev('↩️', '잡던 것을 놓고 home')
+            return 'DONE'
         if self.gave == 'give' and not self.arm('give', after='holding', reverse=True):
             return self.fail()
         if self.gave != 'pose':
             self.turn_back()
-        if not self.arm(self.pick, after='idle', reverse=True):
+        if self.by_policy:                           # 정책으로 쥠: 들고 있는 자세 → 쥐었던 자세로 내려놓기 → 칸 위 → home
+            ok = self.arm(self.pick, after='holding', reverse=True, end=1)
+            r = self.io.run_policy('place', self.tool, self.slot) if ok else None
+            if not r or not r['success']:
+                self.io.say('공구를 제자리에 넣지 못했어요. 손으로 빼 주세요.')
+                return self.fail()
+            if not self.home_from_p3():
+                self.io.say('넣다가 문제가 생겼어요.')
+                return self.fail()
+        elif not self.arm(self.pick, after='idle', reverse=True):
             self.io.say('넣다가 문제가 생겼어요.')
             return self.fail()
         if self.gave == 'pose':
@@ -503,10 +588,11 @@ class FetchMission:
         return 'FAILED'
 
 
-def recover(io, tool, gave, yaw=0.0, pick=None):
-    """STOPPED 뒤 "됐어": 공구를 제자리(가져온 칸)에 넣는다. yaw = 멈출 때까지 몸을 돌린 양 (되돌림)."""
-    m = FetchMission(io, tool, pick=pick)
-    m.gave, m.hand_yaw = gave, yaw
+def recover(io, tool, gave, yaw=0.0, pick=None, slot=None, by_policy=False, policy_mid=False):
+    """STOPPED 뒤 "됐어": 공구를 제자리(가져온 칸)에 넣는다. yaw = 멈출 때까지 몸을 돌린 양 (되돌림).
+    by_policy / policy_mid: 정책으로 쥐었나 / 정책이 잡는 중에 멈췄나 (D40)"""
+    m = FetchMission(io, tool, pick=pick, slot=slot)
+    m.gave, m.hand_yaw, m.by_policy, m.policy_mid = gave, yaw, by_policy, policy_mid
     try:
         return m.put_back()
     except Cancelled:

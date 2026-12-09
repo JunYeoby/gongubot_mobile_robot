@@ -216,3 +216,27 @@ def dist(a, b):
 
 def sanitize(x):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else x
+
+
+# ---------- 모방학습 정책에 팔 빌려주기 (D40) ----------
+def slice_path(path, start=1, end=0):
+    """경로의 start 번 점부터 end 번 점까지 (1부터, end 0 = 끝까지). 예: pick_slot2 를 칸 위(3번)까지만 = start 1, end 3."""
+    s = max(0, int(start or 1) - 1)
+    e = int(end or 0)
+    return path[s:e] if e > 0 else path[s:]
+
+
+def lend_refusal(state, busy):
+    """정책 노드에 팔을 빌려줄 수 없는 이유 ('' = 빌려줌). 칸 위(p3)에서 힘을 유지한 채(holding) 서 있을 때만."""
+    if busy:
+        return '아직 움직이는 중'
+    if state == 'moving_policy':
+        return '이미 정책이 팔을 쓰는 중'
+    if state != 'holding':
+        return f'지금({state})은 빌려줄 수 없음: 칸 위에서 힘을 유지한 채(holding)여야 함'
+    return ''
+
+
+def lend_grip_cmd(grip_pos):
+    """돌려받을 때의 그리퍼 기억값: 덜 열려 있으면(공구를 쥠) 꽉(GRIP_FIRM) 그대로, 아니면 연 값."""
+    return GRIP_FIRM if grip_pos < GRIP_OPEN - 4 else GRIP_OPEN

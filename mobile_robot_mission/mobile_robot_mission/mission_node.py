@@ -59,7 +59,7 @@ from .fetch_mission import FetchMission, pick_path, recover
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 
 
-ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # mobile_robot_safety.mux_core 와 같게
+ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'moving_policy', 'tracking')   # mobile_robot_safety.mux_core 와 같게
 
 
 def steer(pos, speed, k=1.0, max_ang=0.3, deadband_deg=3.0, full_stop_deg=35.0):
@@ -97,6 +97,11 @@ class MissionNode(Node):
         p = self.declare_parameter
         self.take_timeout = p('take_timeout', 30.0).value
         self.slots = list(p('slots', ['driver', 'wrench']).value)   # 적재표: N번 칸의 공구 (D28)
+        # 모방학습으로 잡을 칸 (D40): '2' / '1,2' / '' (끔 = 예전처럼 좌표로만). 정책 노드(il_policy_node)가 따로 떠 있어야 함
+        from rcl_interfaces.msg import ParameterDescriptor
+        ps = p('policy_slots', '', ParameterDescriptor(dynamic_typing=True)).value     # launch 가 '2' 를 숫자로 바꿔도 받게
+        self.policy_slots = {int(x) for x in str(ps).replace(' ', '').strip('[]').split(',') if x.isdigit() and int(x) > 0}
+        self.policy_timeout = float(p('policy_timeout', 20.0).value)
         self.port = int(p('arm_port', 5577).value)
         # 팔 연결: lerobot = 예전 arm_server 소켓 / ros2_control = arm_node 의 /arm/run 액션 + 표준 관절 토픽 (D24)
         self.arm_backend = p('arm_backend', 'ros2_control').value
@@ -157,6 +162,14 @@ class MissionNode(Node):
         self.cancel = threading.Event()
         self.confirm = threading.Event()
         self.last_tool, self.last_gave, self.last_yaw, self.last_pick = None, False, 0.0, None
+        self.last_slot, self.last_by_policy, self.last_policy_mid = None, False, False
+        self.ac_policy = None
+        if self.policy_slots:
+            from rclpy.action import ActionClient
+            from mobile_robot_interfaces.action import RunPolicy
+            self.RunPolicy = RunPolicy
+            self.ac_policy = ActionClient(self, RunPolicy, '/policy/run')
+            self.get_logger().info(f'모방학습으로 잡을 칸: {sorted(self.policy_slots)} (/policy/run)')
         self.yaw = None
         if self.arm_backend == 'ros2_control':
             from .arm_ros import RosArm
@@ -578,8 +591,7 @@ class MissionNode(Node):
             if self.cur == 'WAIT_TAKE':
                 self.confirm.set()
             elif self.cur == 'STOPPED' and not self.busy():
-                tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
-                self.start(lambda: recover(self, tool, gave, yaw, pick))
+                self.start(self.recover_last)
             return
 
         if cmd == 'fetch':
@@ -591,14 +603,19 @@ class MissionNode(Node):
                 return
             tool = req.get('tool', '')
             slot, pick = pick_path(tool, self.slots, self.has_path)
+            if req.get('slot') and self.has_path(f'pick_slot{int(req["slot"])}'):   # 팀 시스템(DB)이 칸을 알려 주면 그 칸
+                slot, pick = int(req['slot']), f'pick_slot{int(req["slot"])}'
             m = FetchMission(self, tool, take_timeout=self.take_timeout,
-                             grasp_min=self.grasp_min, hand=self.hand_cfg, pick=pick, slot=slot)
-            self.last_tool, self.last_pick = tool, pick
+                             grasp_min=self.grasp_min, hand=self.hand_cfg, pick=pick, slot=slot,
+                             policy=slot in self.policy_slots)
+            self.last_tool, self.last_pick, self.last_slot = tool, pick, slot
 
             def run():
-                result = m.run()
-                self.last_gave, self.last_yaw = m.gave, m.hand_yaw
-                return result
+                try:
+                    return m.run()
+                finally:
+                    self.last_gave, self.last_yaw = m.gave, m.hand_yaw
+                    self.last_by_policy, self.last_policy_mid = m.by_policy, m.policy_mid
             self.start(run)
             return
 
@@ -607,6 +624,44 @@ class MissionNode(Node):
             return
 
         self.log(f'모르는 요청: {cmd}')
+
+    def recover_last(self):
+        """STOPPED 뒤 정리: 가져오던 공구를 제자리에 (정책으로 쥐었으면 정책으로 내려놓기, D40)."""
+        r = recover(self, self.last_tool, self.last_gave, self.last_yaw, self.last_pick,
+                    slot=self.last_slot, by_policy=self.last_by_policy, policy_mid=self.last_policy_mid)
+        if r == 'DONE':
+            self.last_by_policy = self.last_policy_mid = False
+        return r
+
+    # 모방학습 정책 (RunPolicy 액션, D40)
+    def run_policy(self, name, tool, slot):
+        """정책 노드에 한 번 시키고 끝날 때까지 기다림. {'success','reason','message'} 또는 None(정책 노드 없음).
+        "멈춰"(cancel) 이면 목표를 취소 → 정책 노드가 그 자리에서 힘 유지하고 'stopped' 로 끝냄."""
+        if self.ac_policy is None or not self.ac_policy.wait_for_server(timeout_sec=2.0):
+            return None
+        goal = self.RunPolicy.Goal()
+        goal.policy_name, goal.tool, goal.slot, goal.timeout_sec = name, tool or '', int(slot or 0), self.policy_timeout
+        fut = self.ac_policy.send_goal_async(goal)
+        t_end = time.time() + 3.0
+        while not fut.done() and time.time() < t_end:
+            time.sleep(0.01)
+        if not fut.done() or not fut.result().accepted:
+            return None
+        gh = fut.result()
+        res = gh.get_result_async()
+        sent_cancel, t_end = False, time.time() + self.policy_timeout + 60.0   # 잡기 + 들어 올리기·내려놓기 여유
+        while not res.done():
+            if self.cancel.is_set() and not sent_cancel:
+                gh.cancel_goal_async()
+                sent_cancel = True
+            if time.time() > t_end:
+                gh.cancel_goal_async()
+                return {'success': False, 'reason': 'error', 'message': '정책 노드 응답 없음'}
+            time.sleep(0.05)
+        r = res.result().result
+        if sent_cancel and r.reason not in ('ok',):
+            return {'success': False, 'reason': 'stopped', 'message': r.message}
+        return {'success': r.success, 'reason': r.reason, 'message': r.message}
 
     def go_home(self):
         """"제자리로 가": 공구를 들고 있을 수 있으면 제자리에 넣고 home, 아니면 arm_server 가 찍어 둔 길로 home."""
@@ -619,14 +674,12 @@ class MissionNode(Node):
                 while self.busy():
                     time.sleep(0.1)
                 if self.cur == 'STOPPED':
-                    tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
-                    self.start(lambda: recover(self, tool, gave, yaw, pick))
+                    self.start(self.recover_last)
             threading.Thread(target=after, daemon=True).start()
             return
         if self.cur == 'STOPPED':
             self.say('공구를 제자리에 넣고 돌아갈게요.')
-            tool, gave, yaw, pick = self.last_tool, self.last_gave, self.last_yaw, self.last_pick
-            self.start(lambda: recover(self, tool, gave, yaw, pick))
+            self.start(self.recover_last)
             return
         def home():
             r = self.ros_arm.call('home') if self.ros_arm else send('home', port=self.port)

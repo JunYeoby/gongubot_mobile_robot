@@ -1,0 +1,18 @@
+# 학습한 정책 한 번 실행 (모방학습, D40). 정책 노드(il_policy_node, il_ros venv)가 받아서 도는 동안 팔은 정책 노드만 움직임.
+# 팀 구조 factory_msgs/RunPolicy 제안(policy_name, timeout_sec)에 우리 것(tool, slot) 을 더함.
+#   policy_name  grasp = 칸 위(p3)에서 시작 → 쥠 → 1초 → 위로 빼기 (끝 상태: 쥔 채 칸 위)
+#                place = 이번에 쥐었던 자세로 돌아가 내려놓기 → 열기 → 칸 위(p3) (되돌려 넣기)
+#   slot         1 / 2 : 칸마다 다른 모델 (D39)
+string policy_name
+string tool
+uint8 slot
+float32 timeout_sec 20.0
+---
+bool success
+string reason     # ok / empty / too_deep / too_far / timeout / stopped / no_model / busy / error
+string message    # 사람이 읽는 말
+string model      # 쓴 모델 폴더 (기록용)
+---
+string phase      # start / policy / lift / place / retreat
+float32 elapsed_sec
+int32 step

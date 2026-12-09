@@ -9,6 +9,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/PersonTarget.msg"
   "msg/ArmWaypoint.msg"
   "action/ArmRun.action"
+  "action/RunPolicy.action"
   DEPENDENCIES std_msgs
 )
 

@@ -1,0 +1,112 @@
+"""모방학습 정책으로 잡기·내려놓기 한 번 (D40). il_run_ros.py(실기로 검증, D36·D37)의 루프를 그대로 옮긴 것.
+
+정책 노드(il_policy_node.py)가 부름. 팔·카메라·추론은 밖에서 넣어 줌 → ROS·LeRobot 없이 테스트 가능 (tests/test_il_grasp.py).
+  arm   : il_record_ros.Arm 과 같은 함수 (follower, stream, hold_here, go)
+  cams  : read() → {'top': 영상, 'wrist': 영상}
+  infer : (obs) → 행동 6개 [joint1~5, 그리퍼] (rad)
+  stop  : () → 멈출 이유 문자열 또는 '' (사람의 "멈춰" / 액션 취소)
+
+il_run_ros.py 와 다른 점 (이유)
+  - 끝을 사람이 Enter 로 확인하지 않음 → 그리퍼 위치로 '빈손'을 판단 (D8 의 grasp_min, 미션과 같은 기준)
+  - "멈춰"/취소: 그 자리에서 힘 유지만 (열거나 움직이지 않음, 팔 전체 규칙 '어디서 멈춰도 힘 유지'와 같게)
+  - 그 밖의 안전 멈춤(너무 깊음·너무 멂·시간 초과): il_run_ros 와 같게 그 자리 유지 → 열기 → 위로 → 칸 위(p3)
+"""
+import time
+
+from mobile_robot_arm import il_core as c
+from mobile_robot_arm.joint_units import rad_to_lerobot
+
+RUN_MAX = 20.0          # il_run_ros 와 같음
+FAR = 40 * c.U          # 칸 위(p3)에서 어느 관절이든 이만큼 넘게 멀어지면 멈춤
+LATCH_N = 3             # 정책이 '닫기'를 이만큼 연달아 내면 쥠으로 고정
+AFTER_GRIP = 1.0        # 쥐고 이만큼 뒤 끝 (녹화와 같음)
+SLOW = 0.35             # 내려놓을 때 [rad/s] (il_record_ros.SLOW)
+GRASP_MIN = 48.2        # 그리퍼(LeRobot 단위)가 이 이상 = 공구에 막혀 덜 닫힘 = 쥠 (빈손 47.5, 미션 grasp_min 과 같음)
+
+
+def has_tool(grip_rad, grasp_min=GRASP_MIN):
+    return rad_to_lerobot('gripper', grip_rad) >= grasp_min
+
+
+def retreat(arm, p3, p4, holding):
+    """그 자리 유지 → 열기 → 위로 → 칸 위. il_run_ros 의 안전 멈춤 처리 그대로."""
+    arm.hold_here(c.GRIP_FIRM if holding else c.GRIP_OPEN)
+    here = arm.follower()
+    arm.go(here, c.GRIP_OPEN, tol=0.35)                      # 쥐고 있었으면 그 자리에서 놓기
+    arm.go(c.up_from(here, p3, p4), c.GRIP_OPEN)
+    arm.go(p3, c.GRIP_OPEN)
+
+
+def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
+          now=time.time, sleep=time.sleep):
+    """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
+    reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout(→ 열고 p3) / stopped(그 자리 유지)."""
+    import numpy as np
+    mid = (c.GRIP_OPEN + c.GRIP_FIRM) / 2
+    closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
+    sent, t0, tick = dict(p3), now(), 0
+    closes, latched, q_grasp = 0, None, None
+    target, g = dict(p3), c.GRIP_OPEN
+    why = ''
+    while True:
+        tic = now()
+        if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
+            fq = arm.follower()
+            obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
+            for k, img in cams.read().items():
+                obs[f'observation.images.{k}'] = img
+            act = list(infer(obs))
+            target = {m: act[i] for i, m in enumerate(c.ARM)}
+            if latched is None:
+                want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
+                closes = closes + 1 if want_close else 0
+                if closes >= LATCH_N:
+                    latched, q_grasp = now(), dict(fq)
+            g = c.GRIP_FIRM if latched else c.GRIP_OPEN
+            if feedback:
+                feedback('policy', now() - t0, tick)
+        tick += 1
+        # 안전 검사 (보낼 값 기준, il_run_ros 와 같은 순서)
+        if c.depth(target, p3, p4) > deep:
+            why = 'too_deep'
+        elif max(abs(target[m] - p3[m]) for m in c.ARM) > FAR:
+            why = 'too_far'
+        elif now() - t0 > run_max:
+            why = 'timeout'
+        else:
+            s = stop()
+            if s:
+                why = 'stopped'
+        if why:
+            break
+        sent = c.follow_step(sent, target, c.STEP / c.SUB)
+        arm.stream(sent, g, dt=0.01)
+        if latched and now() - latched > AFTER_GRIP:
+            break
+        sleep(max(0.0, 1.0 / (c.FPS * c.SUB) - (now() - tic)))
+
+    holding = latched is not None
+    if why == 'stopped':
+        arm.hold_here(c.GRIP_FIRM if holding else None)
+        return 'stopped', q_grasp, '멈춤: 그 자리에서 힘 유지'
+    if why:
+        retreat(arm, p3, p4, holding)
+        return why, None, {'too_deep': '너무 깊이 내려가려 함', 'too_far': '칸 위에서 너무 멀리 가려 함',
+                           'timeout': f'{run_max:.0f}초 안에 못 잡음'}[why]
+    here = arm.follower()
+    if not has_tool(here['gripper_joint_1'], grasp_min):        # 꽉 닫혔는데 막힌 게 없음 = 빈손
+        retreat(arm, p3, p4, holding=False)
+        return 'empty', None, f'빈손 (그리퍼 {rad_to_lerobot("gripper", here["gripper_joint_1"]):.1f})'
+    if feedback:
+        feedback('lift', now() - t0, tick)
+    arm.go(c.up_from(here, p3, p4), c.GRIP_FIRM)                 # 쥔 채로 들어 올리기
+    return 'ok', q_grasp, '쥠'
+
+
+def place(arm, q_grasp, p3, p4):
+    """되돌려 넣기: 쥐었던 자세 위 → 쥐었던 자세 → 천천히 열기 → 위로 → 칸 위. il_run_ros 의 '제자리에 내려놓기' 그대로."""
+    arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_FIRM)
+    arm.go(q_grasp, c.GRIP_FIRM, tol=0.35)
+    arm.go(q_grasp, c.GRIP_OPEN, vel=SLOW, tol=0.35)
+    arm.go(c.up_from(q_grasp, p3, p4), c.GRIP_OPEN)
+    arm.go(p3, c.GRIP_OPEN)

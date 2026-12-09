@@ -47,13 +47,14 @@ class RosArm:
     def state(self):
         return self.node.arm_topic or 'offline'
 
-    def run(self, seq, after, reverse=False, start=1, qs=None, grip=None, open_here=False, setup=False):
+    def run(self, seq, after, reverse=False, start=1, qs=None, grip=None, open_here=False, setup=False, end=0):
         """(ok, msg). 받아들여져 움직이기 시작하면 바로 True (끝은 wait)."""
         if not self.ac.wait_for_server(timeout_sec=2.0):
             return False, '팔 노드(/arm/run) 없음'
         goal = self.ArmRun.Goal()
         goal.seq, goal.reverse, goal.start, goal.after, goal.open_here = seq or '', bool(reverse), int(start or 1), after, bool(open_here)
         goal.setup = bool(setup)
+        goal.end = int(end or 0)                          # 0 = 끝까지 (D40: 칸 위 3번까지만)
         for q5, g, slow in to_waypoints(qs or [], grip):
             goal.waypoints.append(self.ArmWaypoint(q=q5, gripper=g, slow=slow))
         self.started = False

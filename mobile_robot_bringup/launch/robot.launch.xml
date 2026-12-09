@@ -22,6 +22,10 @@
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
+  <!-- 모방학습 (D40): policy_slots:=2 (또는 '1,2') = 그 칸은 정책으로 잡음 (정책 노드를 따로 켜야 함).
+       arm_teleop:=true = 녹화 때와 같은 모터 설정. 둘 다 기본은 예전 그대로 (좌표로 집기, 기본 모터 설정) -->
+  <arg name="policy_slots" default="0"/>   <!-- 0 = 안 씀 (빈 문자열은 launch 파라미터로 못 넘김) -->
+  <arg name="arm_teleop" default="false"/>
   <!-- 팔 연결: ros2_control(기본, 12-07 실기 통과 D25) / lerobot(예전 소켓: 보정 도구 give_setup·give_sweep·pull_probe·reach_measure 쓸 때) -->
   <arg name="arm_backend" default="ros2_control"/>
   <!-- 조정값(당김·잡았나·기다리는 시간·카메라 위치)은 config/mobile_robot.yaml. 빌드 없이 시험: params_file:=$HOME/my.yaml -->
@@ -53,6 +57,7 @@
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
       <arg name="backend" value="$(var arm_backend)"/>
+      <arg name="teleop" value="$(var arm_teleop)"/>
       <arg name="output" value="$(var out)"/>
       <arg name="server_output" value="screen"/>
     </include>
@@ -74,6 +79,7 @@
     <param from="$(var params_file)"/>
     <param name="hand_give" value="$(var hand_give)"/>
     <param name="arm_backend" value="$(var arm_backend)"/>
+    <param name="policy_slots" value="$(var policy_slots)"/>
   </node>
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->

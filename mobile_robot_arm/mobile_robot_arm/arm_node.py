@@ -11,6 +11,8 @@
   /arm/state (String, 10Hz)  idle / moving_support / supporting / moving_done / moving_run / holding / stopped / error / offline
   /arm/support, /arm/done, /arm/stop, /arm/home (Trigger)
   /arm/run (mobile_robot_interfaces/ArmRun 액션)  ← 임무 노드 (예전 소켓 'run')
+  /arm/lend (SetBool) + /arm/lend_alive (Bool)    ← 모방학습 정책 노드가 팔을 잠깐 빌림 (D40): 빌려 간 동안 state=moving_policy,
+        다른 명령은 모두 거절. 정책 노드가 2초 넘게 소식이 없으면 stopped (팔은 컨트롤러의 마지막 목표에서 힘 유지)
 동작 규칙은 arm_server 그대로 (arm_core): 쥐기/열기 점에서 멈추고 1초, 스르르 열기, 경계 거부, 찍어 둔 범위 밖 자세 거부,
 부딪힘(컨트롤러의 경로 오차 한계)이면 그 자리에 멈춤(힘 유지), home 이면 힘 OFF.
 """
@@ -32,6 +34,7 @@ from mobile_robot_arm.arm_bridge import SAY, arm_event
 from mobile_robot_arm.arm_sense import JointReader
 
 OFFLINE_SEC = 1.0
+LEND_TIMEOUT = 2.0               # 정책 노드가 /arm/lend_alive 를 이만큼 안 보내면 빌려준 것을 거둠 (D40)
 CODE_OK, CODE_PATH = 0, -4       # FollowJointTrajectory.Result error_code (도착 허용은 컨트롤러가 안 봄 → -5 없음)
 
 
@@ -66,6 +69,10 @@ class ArmNode(Node):
         self.ArmRun = ArmRun
         ActionServer(self, ArmRun, '/arm/run', execute_callback=self.on_run, goal_callback=lambda g: GoalResponse.ACCEPT,
                      cancel_callback=self.on_run_cancel, callback_group=cb)
+        from std_msgs.msg import Bool
+        self.create_service(SetBool, '/arm/lend', self.on_lend, callback_group=cb)
+        self.create_subscription(Bool, '/arm/lend_alive', self.on_lend_alive, 10, callback_group=cb)
+        self.lend_t = 0.0
 
         self.lock = threading.Lock()
         self.stop_evt = threading.Event()
@@ -104,6 +111,10 @@ class ArmNode(Node):
         return self.worker is not None and self.worker.is_alive()
 
     def tick(self):
+        if self.state == 'moving_policy' and time.time() - self.lend_t > LEND_TIMEOUT:
+            self.alert('정책 노드 소식 없음 → 팔은 그 자리에서 힘 유지 (stopped)', 'error')
+            with self.lock:
+                self.finish_lend('stopped', '정책 노드 소식 없음')
         fresh = self.reader.fresh()
         if not fresh and not self.busy() and self.state != 'offline':
             self.resume = 'idle' if self.state == 'idle' else 'stopped'
@@ -419,7 +430,7 @@ class ArmNode(Node):
             path = core.load_path(d, name, req.get('reverse', False), holding=self.state == 'holding')
             if path is None:
                 return None, f'저장된 경로 없음: {name} (tray_teach.py teach {name})'
-            path = path[max(0, int(req.get('start', 1)) - 1):]
+            path = core.slice_path(path, req.get('start', 1), req.get('end', 0))
         bad = core.check_limits(path)
         if bad:
             return None, '경계(pan ±103, 나머지 ±98.5) 밖 자세: ' + ', '.join(bad)
@@ -451,13 +462,44 @@ class ArmNode(Node):
             return res
         return cb
 
+    def on_lend(self, req, res):
+        """모방학습 정책 노드가 팔을 빌림(True) / 돌려줌(False). 빌려 간 동안 이 노드는 팔에 아무것도 보내지 않는다."""
+        with self.lock:
+            if req.data:
+                why = core.lend_refusal(self.state, self.busy())
+                if why:
+                    res.success, res.message = False, why
+                    return res
+                self.kind, self.lend_t = 'policy', time.time()
+                self.set('moving_policy', '정책이 팔을 씀')
+                res.success, res.message = True, '빌려줌'
+                return res
+            if self.state != 'moving_policy':
+                res.success, res.message = True, f'빌려준 상태 아님 ({self.state})'
+                return res
+            self.finish_lend('holding')
+            res.success, res.message = True, '돌려받음'
+            return res
+
+    def on_lend_alive(self, m):
+        if m.data and self.state == 'moving_policy':
+            self.lend_t = time.time()
+
+    def finish_lend(self, state, why=''):
+        """정책이 끝난 자리를 이 노드의 기억(hold_q·grip_cmd)으로: 쥐고 있으면 꽉(GRIP_FIRM) 그대로 이어감."""
+        q = self.reader.pose()
+        if q is not None:
+            self.hold_q = {m: q[m] for m in core.ARM}
+            self.grip_cmd = core.lend_grip_cmd(q['gripper'])
+        self.set(state, why)
+
     def on_run_cancel(self, goal_handle):
         self.stop_evt.set()
         return CancelResponse.ACCEPT
 
     def on_run(self, gh):
         g = gh.request
-        req = {'seq': g.seq, 'reverse': g.reverse, 'start': g.start, 'after': g.after, 'open_here': g.open_here, 'setup': g.setup,
+        req = {'seq': g.seq, 'reverse': g.reverse, 'start': g.start, 'end': g.end, 'after': g.after, 'open_here': g.open_here, 'setup': g.setup,
                'waypoints': [({m: float(v) for m, v in zip(core.ARM, w.q)}, core.sanitize(float(w.gripper)), w.slow)
                              for w in g.waypoints]}
         result = self.ArmRun.Result()

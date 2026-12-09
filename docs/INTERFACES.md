@@ -116,6 +116,9 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/omx/dynamixel_hardware_interface/dxl_state` | dynamixel_interfaces/DynamixelState | 드라이버 → arm_node | 모터별 힘 ON/OFF·오류 (원본은 힘 상태가 늘 false → 우리 패치로 실제 값) | 🟡 |
 | `/arm/run` | 액션 mobile_robot_interfaces/ArmRun | mission_node → arm_node | 저장 경로·계산한 자세·그 자리 열기 (예전 소켓 'run'). 보정 도구도 씀(`arm_link`, `setup` = 보정 범위) | 🟡 |
 | `/arm/home` | 서비스 Trigger | mission_node → arm_node | 찍어 둔 길로 home ("제자리로 가") | 🟡 |
+| `/arm/lend` | 서비스 SetBool | il_policy_node → arm_node | 모방학습 정책이 팔을 빌림(true)·돌려줌(false). 빌린 동안 `/arm/state` = `moving_policy`, 다른 팔 명령은 거절 (D40) | 🔴 시험 중 |
+| `/arm/lend_alive` | Bool | il_policy_node → arm_node | 빌린 동안 0.2초마다. 2초 끊기면 arm_node 가 거둠(stopped, 팔은 힘 유지) | 🔴 시험 중 |
+| `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
 | `/dynamixel_hardware_interface/set_dxl_data`, `reboot_dxl` | 서비스 | — | 우리 패치에선 **거절** (힘이 빠짐) | 🔴 쓰지 말 것 |
 
@@ -166,7 +169,7 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 |---|---|
 | `/mission/state` | `IDLE` `CHECK` `PICK` `FIND_HAND` `FIT_DIST` `GIVE` `WAIT_TAKE` `RELEASE` `TURN_BACK` `PUT_BACK` `DONE` `FAILED` `STOPPED` (흐름 그림: `PRINCIPLES.md` 0-3) |
 | `/follow/state` | `OFF` `NO_TARGET` `APPROACH …` `ARRIVED …` `BLOCKED …` `LOST` `TIMEOUT` `ARM_BUSY <팔 상태>` (뒤에 숫자가 붙을 수 있음: 첫 단어로 판단) |
-| `/arm/state` | `idle` / 움직이는 중: `moving_support` `moving_done` `moving_run` `tracking` / 작업 중: `supporting` `holding` `stopped` `error` `offline` |
+| `/arm/state` | `idle` / 움직이는 중: `moving_support` `moving_done` `moving_run` `moving_policy`(정책이 팔을 씀, D40) `tracking` / 작업 중: `supporting` `holding` `stopped` `error` `offline` |
 
 - 바퀴 잠금과의 관계: 움직이는 중 → 바퀴 전부 막힘, 작업 중 → 다가가기·Nav2 만 막힘 (`mobile_robot_safety/README.md`)
 

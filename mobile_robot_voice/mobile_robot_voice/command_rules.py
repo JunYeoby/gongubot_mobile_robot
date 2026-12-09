@@ -15,7 +15,8 @@ COME_WORDS = ('이리와', '이리오', '일로와', '이리로와', '여기로�
 
 # 공구 이름 → 공구 id (tray_teach 경로 이름 pick_<id> 와 맞춤). 긴 이름부터 검사
 TOOLS = {'십자드라이버': 'driver', '일자드라이버': 'driver', '드라이버': 'driver', '드라이브': 'driver',
-         '스패너': 'wrench', '스페너': 'wrench', '렌치': 'wrench', '랜치': 'wrench', '몽키': 'wrench'}
+         '스패너': 'wrench', '스페너': 'wrench', '렌치': 'wrench', '랜치': 'wrench', '몽키': 'wrench',
+         '망치': 'hammer', '해머': 'hammer', '함마': 'hammer', '도끼': 'axe'}   # 오픈암이 건네는 공구 (D33)
 FETCH_WORDS = ('가져와', '가져다', '가져', '갖다', '가지고와', '줘', '주세요', '줄래', '달라', '주라', '죠')   # '가져' = '드라이버 가져.' 처럼 끝이 잘린 인식 (2026-12-02). '드라이버죠' = '드라이버 줘' 오인식 (2026-12-01)
 
 # Whisper 가 알파벳을 한글로 쓰는 경우 (에이구역 → A구역)
@@ -59,7 +60,7 @@ def parse(text):
     return {'action': 'unknown'}
 
 
-TOOL_KO = {'driver': '드라이버', 'wrench': '스패너'}   # 키 = 명령 해석의 target (경로 이름 pick_<키>)
+TOOL_KO = {'driver': '드라이버', 'wrench': '스패너', 'hammer': '망치', 'axe': '도끼'}   # 키 = 명령 해석의 target (경로 이름 pick_<키>)
 
 
 def intent_text(intent):

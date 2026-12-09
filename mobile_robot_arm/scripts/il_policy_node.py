@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""모방학습 정책 노드 (D40): RunPolicy 액션 서버 /policy/run. 임무 노드가 "잡아"/"넣어" 하고 부름.
+
+  [노트북, il_ros venv] (robot 이 켜진 뒤, 빈 터미널)
+  source ~/venvs/il_ros/bin/activate
+  export PYTHONPATH=~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm:$PYTHONPATH
+  python3 mobile_robot_arm/scripts/il_policy_node.py --slot2 ~/il_models/grasp_v1_good [--slot1 <1번 칸 모델>]
+
+- 칸마다 다른 모델 (D39). 켤 때 전부 읽고 한 번씩 미리 돌려 둠 (첫 추론이 몇 초 걸리는 것 방지).
+- 도는 동안 팔은 이 노드만 움직임: arm_node 에서 /arm/lend 로 빌리고, 0.2초마다 /arm/lend_alive. 끝나면 돌려줌.
+  이 노드가 죽으면 2초 뒤 arm_node 가 거둬 감 (팔은 마지막 목표에서 힘 유지).
+- "멈춰"(/robot/stop_lock) 또는 액션 취소 → 그 자리에서 힘 유지.
+- 팔·카메라·속도 제한은 녹화·시험(il_record_ros, il_run_ros)과 같은 코드. robot 은 arm_teleop:=true 로 켜야 녹화 때와 같은 모터 설정.
+"""
+import argparse
+import os
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import il_grasp as G  # noqa: E402
+import il_record_ros as R  # noqa: E402
+from il_common import Cameras  # noqa: E402
+from il_run_ros import load_policy  # noqa: E402
+
+from mobile_robot_arm import arm_core as core  # noqa: E402
+from mobile_robot_arm import il_core as c  # noqa: E402
+from mobile_robot_arm.joint_units import lerobot_to_rad  # noqa: E402
+
+
+class PolicyServer:
+    def __init__(self, models, device, grip_open):
+        import rclpy
+        from rclpy.action import ActionServer, CancelResponse, GoalResponse
+        from rclpy.callback_groups import ReentrantCallbackGroup
+        from rclpy.executors import MultiThreadedExecutor
+        from std_msgs.msg import Bool
+        from std_srvs.srv import SetBool
+        from mobile_robot_interfaces.action import RunPolicy
+
+        c.GRIP_OPEN = grip_open
+        self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
+        self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
+        self.arm.ready(leader=False)
+        self.cams = Cameras()
+        self.d = core.load()
+        self.models, self.q_grasp, self.busy = {}, {}, False
+        for slot, path in models.items():
+            print(f'  {slot}번 칸 모델 읽는 중: {path}', flush=True)
+            self.models[slot] = load_policy(path, device) + (path,)
+            self.warm(slot)
+
+        self.node = rclpy.create_node('il_policy')
+        cb = ReentrantCallbackGroup()
+        self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
+        self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
+        self.stop_lock = False
+        self.node.create_subscription(Bool, '/robot/stop_lock', self.on_stop, 10, callback_group=cb)
+        ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
+                     goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
+                     callback_group=cb)
+        self.ex = MultiThreadedExecutor(num_threads=4)
+        self.ex.add_node(self.node)
+        print(f'  준비됨: 칸 {sorted(self.models)} → /policy/run', flush=True)
+
+    def on_stop(self, m):
+        self.stop_lock = bool(m.data)
+
+    def infer_fn(self, slot, task):
+        from lerobot.utils.control_utils import predict_action
+        policy, pre, post, dev, _ = self.models[slot]
+
+        def infer(obs):
+            a = predict_action(obs, policy, dev, pre, post, use_amp=False, task=task, robot_type='omx_f_ros2_control')
+            return a.squeeze().cpu().numpy().tolist()
+        return infer
+
+    def warm(self, slot):
+        """지금 자세·영상으로 한 번 돌려 둠 (팔은 안 움직임)."""
+        import numpy as np
+        fq = self.arm.follower()
+        obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
+        for k, img in self.cams.read().items():
+            obs[f'observation.images.{k}'] = img
+        t = time.time()
+        self.infer_fn(slot, 'grasp the hammer')(obs)
+        self.models[slot][0].reset()
+        print(f'  {slot}번 칸 미리 돌림 {time.time() - t:.1f}초', flush=True)
+
+    # ---------- 팔 빌리기 ----------
+    def lend(self, on):
+        if not self.cli_lend.wait_for_service(timeout_sec=2.0):
+            return False, 'arm_node 의 /arm/lend 가 없음'
+        fut = self.cli_lend.call_async(self.SetBool.Request(data=on))
+        t = time.time() + 3.0
+        while not fut.done() and time.time() < t:
+            time.sleep(0.02)
+        if not fut.done():
+            return False, '/arm/lend 응답 없음'
+        return fut.result().success, fut.result().message
+
+    def alive_loop(self, flag):
+        while flag.is_set():
+            self.pub_alive.publish(self.Bool(data=True))
+            time.sleep(0.2)
+
+    # ---------- 액션 ----------
+    def execute(self, gh):
+        g, res = gh.request, self.RunPolicy.Result()
+        name, slot, tool = g.policy_name or 'grasp', int(g.slot), g.tool or 'tool'
+
+        def done(reason, msg):
+            res.success, res.reason, res.message = reason == 'ok', reason, msg
+            res.model = self.models[slot][4] if slot in self.models else ''
+            print(f'  [{name} {slot}번 칸 {tool}] {reason}: {msg}', flush=True)
+            if gh.is_cancel_requested:
+                gh.canceled()
+            elif res.success:
+                gh.succeed()
+            else:
+                gh.abort()
+            return res
+
+        if self.busy:
+            return done('busy', '이미 정책이 도는 중')
+        if slot not in self.models:
+            return done('no_model', f'{slot}번 칸 모델이 없음 (--slot{slot})')
+        if name not in ('grasp', 'place', 'retreat'):
+            return done('error', f'모르는 policy_name: {name}')
+        if name == 'place' and slot not in self.q_grasp:
+            return done('error', '이번에 쥔 자세를 모름 (정책 노드가 다시 켜졌음)')
+        ok, msg = self.lend(True)
+        if not ok:
+            return done('busy', f'팔을 빌리지 못함: {msg}')
+        self.busy, alive = True, threading.Event()
+        alive.set()
+        threading.Thread(target=self.alive_loop, args=(alive,), daemon=True).start()
+        pts = R.slot_path(self.d, slot)
+        p3, p4 = pts[2], pts[3]
+        fb = self.RunPolicy.Feedback()
+
+        def feedback(phase, sec, step):
+            fb.phase, fb.elapsed_sec, fb.step = phase, float(sec), int(step)
+            gh.publish_feedback(fb)
+
+        def stop():
+            if gh.is_cancel_requested:
+                return '취소'
+            return '멈춰' if self.stop_lock else ''
+
+        try:
+            if name == 'grasp':
+                c.DEEP = R.R_DEEP.get(slot, 1.4)
+                self.models[slot][0].reset()
+                reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4, c.DEEP,
+                                         stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX))
+                if reason == 'ok':
+                    self.q_grasp[slot] = q
+                return done(reason, msg)
+            if name == 'place':
+                feedback('place', 0.0, 0)
+                G.place(self.arm, self.q_grasp.pop(slot), p3, p4)
+                return done('ok', '제자리에 넣고 칸 위')
+            feedback('retreat', 0.0, 0)                      # 멈춘 뒤 정리: 그 자리 → 열기 → 위로 → 칸 위
+            G.retreat(self.arm, p3, p4, holding=True)
+            self.q_grasp.pop(slot, None)
+            return done('ok', '열고 칸 위로')
+        except (SystemExit, RuntimeError) as e:              # Arm.go 가 '못 감'·'거절'을 SystemExit 로 알림
+            try:
+                self.arm.hold_here()
+            except Exception:
+                pass
+            return done('error', str(e) or repr(e))
+        finally:
+            alive.clear()
+            self.lend(False)
+            self.busy = False
+
+    def spin(self):
+        try:
+            self.ex.spin()
+        finally:
+            self.cams.close()
+            self.arm.close()
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--slot1', default='', help='1번 칸 모델 폴더 (없으면 1번 칸은 정책 안 씀 → 미션이 좌표로)')
+    ap.add_argument('--slot2', default='', help='2번 칸 모델 폴더')
+    ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 그리퍼 연 값 (il_run_ros 와 같음)')
+    ap.add_argument('--device', default='cuda')
+    a = ap.parse_args()
+    models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
+    if not models:
+        sys.exit('모델이 하나도 없습니다: --slot1 / --slot2')
+    for s, p in models.items():
+        if not os.path.isdir(os.path.expanduser(p)):
+            sys.exit(f'{s}번 칸 모델 폴더가 없음: {p}')
+    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open)).spin()
+
+
+if __name__ == '__main__':
+    main()

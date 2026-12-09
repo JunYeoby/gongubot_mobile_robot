@@ -1,0 +1,106 @@
+"""모방학습 잡기 루프 (scripts/il_grasp.py, D40): 가짜 팔·카메라·정책으로 끝나는 길과 안전 멈춤만."""
+import il_grasp as G
+from mobile_robot_arm import il_core as c
+from mobile_robot_arm.joint_units import lerobot_to_rad
+
+P3 = {'joint1': 0.0, 'joint2': -0.5, 'joint3': 0.5, 'joint4': 0.5, 'joint5': 0.0}
+P4 = {'joint1': 0.0, 'joint2': -0.3, 'joint3': 0.3, 'joint4': 0.6, 'joint5': 0.0}
+
+
+class Arm:
+    def __init__(self, grip_u=50.0):
+        self.q = dict(P3, gripper_joint_1=c.GRIP_OPEN)
+        self.grip_u, self.streams, self.gos, self.holds = grip_u, 0, [], []
+
+    def follower(self):
+        return dict(self.q)
+
+    def stream(self, q, grip, dt):
+        self.streams += 1
+        self.q.update(q)
+        self.q['gripper_joint_1'] = lerobot_to_rad('gripper', self.grip_u) if grip == c.GRIP_FIRM else grip
+
+    def hold_here(self, grip=None):
+        self.holds.append(grip)
+
+    def go(self, q, grip, vel=None, tol=None):
+        self.gos.append((dict(q), grip))
+        self.q.update({m: q[m] for m in c.ARM})
+
+
+class Cams:
+    def read(self):
+        return {'top': 0, 'wrist': 0}
+
+
+class Clock:
+    def __init__(self):
+        self.t = 0.0
+
+    def now(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += max(s, 1.0 / 45)
+
+
+def policy(target, close_after=0):
+    n = {'k': 0}
+
+    def infer(obs):
+        n['k'] += 1
+        g = c.GRIP_FIRM if n['k'] > close_after else c.GRIP_OPEN
+        return [target[m] for m in c.ARM] + [g]
+    return infer
+
+
+def run(arm, infer, stop=lambda: '', run_max=20.0):
+    clk = Clock()
+    return G.grasp(arm, Cams(), infer, P3, P4, 1.4, stop, run_max=run_max, now=clk.now, sleep=clk.sleep)
+
+
+def test_grasp_ok_lifts_with_firm_grip():
+    arm = Arm(grip_u=50.0)                                  # 공구에 막혀 50
+    down = dict(P3, joint2=-0.35, joint3=0.35)
+    reason, q, _ = run(arm, policy(down, close_after=5))
+    assert reason == 'ok' and q is not None
+    assert arm.gos[-1][1] == c.GRIP_FIRM                    # 쥔 채 들어 올림
+    assert c.depth(arm.gos[-1][0], P3, P4) < 1e-6
+
+
+def test_empty_gripper_opens_and_returns_to_p3():
+    arm = Arm(grip_u=47.5)                                  # 빈손 닫힘
+    reason, q, _ = run(arm, policy(P3, close_after=2))
+    assert reason == 'empty' and q is None
+    assert arm.gos[-1] == (P3, c.GRIP_OPEN)
+
+
+def test_too_deep_stops_before_sending_and_retreats():
+    arm = Arm()
+    deep = dict(P3, joint2=0.5, joint3=-0.5)                # 3→4 의 몇 배나 아래
+    reason, _, _ = run(arm, policy(deep, close_after=99))
+    assert reason == 'too_deep' and arm.streams == 0        # 한 번도 보내지 않고 멈춤
+    assert arm.gos[-1] == (P3, c.GRIP_OPEN)
+
+
+def test_too_far_and_timeout():
+    arm = Arm()
+    far = dict(P3, joint1=1.5)
+    assert run(arm, policy(far, close_after=99))[0] == 'too_far'
+    arm = Arm()
+    assert run(arm, policy(P3, close_after=10 ** 6), run_max=1.0)[0] == 'timeout'
+
+
+def test_stop_holds_in_place_without_moving():
+    arm = Arm()
+    reason, _, _ = run(arm, policy(P3, close_after=99), stop=lambda: '멈춰')
+    assert reason == 'stopped' and arm.gos == [] and arm.holds == [None]
+
+
+def test_place_goes_down_to_grasp_pose_then_opens_slowly():
+    arm = Arm()
+    q = dict(P3, joint2=-0.35, joint3=0.35)
+    G.place(arm, q, P3, P4)
+    grips = [g for _, g in arm.gos]
+    assert grips == [c.GRIP_FIRM, c.GRIP_FIRM, c.GRIP_OPEN, c.GRIP_OPEN, c.GRIP_OPEN]
+    assert arm.gos[1][0] == q and arm.gos[-1][0] == P3

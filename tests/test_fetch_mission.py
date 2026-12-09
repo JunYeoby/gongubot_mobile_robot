@@ -337,3 +337,90 @@ def test_slot_table_picks_from_the_tools_slot_and_puts_back_there():
     io = IO()
     recover(io, 'wrench', False, 0.0, 'pick_slot2')
     assert seqs(io)[-1] == 'pick_slot2-rev'
+
+
+# ---------- 모방학습으로 잡기 (D40) ----------
+class IOP(IO):
+    """정책 노드 흉내: 결과를 차례로 돌려줌. 경로 길이 8 (home, p2, 칸 위 3번, …, 7번 들고 있는 자세, 8)."""
+    def __init__(self, results, **k):
+        super().__init__(**k)
+        self.results, self.policy_calls = list(results), []
+
+    def run_policy(self, name, tool, slot):
+        self.policy_calls.append((name, slot))
+        r = self.results.pop(0) if self.results else {'success': True, 'reason': 'ok', 'message': ''}
+        return None if r is None else r
+
+    def arm_run(self, seq, after, reverse=False, **k):
+        self.after = after
+        self.runs.append((seq + ('-rev' if reverse else ''), k.get('start'), k.get('end')))
+        return True, ''
+
+    def path_q(self, n): return [Q(-30)] * 8
+
+
+OK = {'success': True, 'reason': 'ok', 'message': '쥠'}
+
+
+def fail(reason):
+    return {'success': False, 'reason': reason, 'message': reason}
+
+
+def test_policy_grasp_goes_to_p3_then_policy_then_resumes_at_7():
+    io = IOP([OK])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
+    assert io.runs[:2] == [('pick_slot2', None, 3), ('pick_slot2', 7, None)]     # 칸 위까지 → 7번부터
+    assert io.policy_calls == [('grasp', 2)]
+
+
+def test_policy_empty_retries_once_then_coordinate_path_from_p3():
+    io = IOP([fail('empty'), fail('empty')])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
+    assert io.policy_calls == [('grasp', 2), ('grasp', 2)]
+    assert io.runs[:3] == [('pick_slot2', None, 3), ('pick_slot2', None, 3), ('pick_slot2', 3, None)]   # 좌표는 칸 위(3번)부터
+
+
+def test_policy_too_deep_does_not_retry_or_fall_back_and_goes_home_from_p3():
+    """공구가 밀렸을 수 있음 → 다시 잡지도, 좌표로 내려가지도 않음 (교차 검증 12-09)."""
+    io = IOP([fail('too_deep')])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
+    assert io.policy_calls == [('grasp', 2)]
+    assert io.runs == [('pick_slot2', None, 3), ('pick_slot2-rev', 6, None)]       # 8개 경로를 거꾸로 = 칸 위(3번)부터
+    assert io.after == 'idle'
+
+
+def test_policy_error_does_not_move_the_arm():
+    io = IOP([fail('error')])
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'FAILED'
+    assert io.runs == [('pick_slot2', None, 3)]
+
+
+def test_no_policy_node_or_no_model_uses_coordinate_path_from_p3():
+    for r in (None, fail('no_model')):
+        io = IOP([r])
+        assert FetchMission(io, 'hammer', pick='pick_slot1', slot=1, policy=True).run() == 'DONE'
+        assert io.runs[:2] == [('pick_slot1', None, 3), ('pick_slot1', 3, None)]
+
+
+def test_policy_off_is_unchanged():
+    io = IOP([])
+    assert FetchMission(io, 'hammer', pick='pick_slot1', slot=1).run() == 'DONE'
+    assert io.policy_calls == [] and io.runs[0] == ('pick_slot1', None, None)
+
+
+def test_policy_grasp_puts_back_by_policy_place():
+    """안 가져가면: 들고 있는 자세 → 정책으로 쥐었던 자세에 내려놓기 → 칸 위에서 home. 좌표 경로로 내려가지 않음."""
+    io = IOP([OK], got='timeout')
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
+    assert io.policy_calls == [('grasp', 2), ('place', 2)]
+    assert io.runs[-2:] == [('pick_slot2-rev', None, 1), ('pick_slot2-rev', 6, None)]
+
+
+def test_stop_during_policy_then_confirm_retreats_and_goes_home():
+    from mobile_robot_mission.fetch_mission import recover
+    io = IOP([fail('stopped')])
+    m = FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True)
+    assert m.run() == 'STOPPED' and m.policy_mid and not m.by_policy
+    io2 = IOP([OK])
+    assert recover(io2, 'hammer', m.gave, 0.0, 'pick_slot2', slot=2, by_policy=m.by_policy, policy_mid=m.policy_mid) == 'DONE'
+    assert io2.policy_calls == [('retreat', 2)] and io2.runs == [('pick_slot2-rev', 6, None)]
