@@ -553,3 +553,11 @@ flowchart TB
   → 추론·제어 루프(파이썬)와 CPU 다툼. 고침: 전류는 기록하는 순간에만 한 장(wait_for_message, 실행기 밖 노드).
   같이 찾은 버그: 미션 상태를 Reentrant 그룹으로 받아 CHECK/PICK 이 순서 없이 처리 → 카메라를 켰다 껐다 켬. → 상태 구독은 한 줄(MutuallyExclusive).
   다음: 그래도 느리면 il_run_ros(robot 끔)로 정책만 돌려 비교해 robot 부하인지 가름.
+
+## D42 (12-09) 같은 ROS 도메인에 다른 로봇이 섞여 있었음 → 모바일 = 53
+- 증상: 정책 노드 화면에 `/mission/state` 로 조립 셀의 JSON("결합 중단 …")이 들어옴 → 우리 PICK 을 '끝남'으로 읽고 카메라를 껐다 켬.
+  `ros2 topic info /mission/state -v` → 조립 셀의 `mission_node`·`link_node`·`policy_node`.
+- 원인: 노트북 `.bashrc` 의 `ROS_DOMAIN_ID=52` = 팀 구조의 조립 셀 도메인. 같은 이름(`/mission/state` 등)을 쓰는 노드가 서로 섞임.
+  위험: 남의 `/robot/stop_lock`·`/arm/state`·`/mission/request` 를 우리 노드가 받을 수 있었음.
+- 결정: 팀 구조대로 **모바일 = 53** (노트북·빅핑키). 팀이 도메인을 나누자고 한 이유가 실제로 확인됨 (D38 표의 'DDS Domain 분리').
+- 앞선 '추론이 느림'(D40 실기 2차)도 남의 토픽을 받느라였을 가능성 → 53 에서 다시 잼.

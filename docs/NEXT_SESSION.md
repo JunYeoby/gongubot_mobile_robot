@@ -102,6 +102,13 @@ python3 mobile_robot_arm/scripts/il_drop_tool.py --tool cutter                  
 10. 정책 노드를 끄고(터미널 2 Ctrl+C, 팔은 home) "망치 가져와" → '정책 노드 없음 → 좌표로 집기'
 - 1번 칸 모델이 나오면: 정책 노드에 `--slot1 ~/il_models/slot1_40k`, robot 에 `policy_slots:=1,2`.
 
+## 1-2. ROS 도메인 = 53 (12-09, 팀 구조: 50 서버·51 오픈암·52 조립·53 모바일)
+- 노트북 `~/.bashrc` 를 52 → **53** 으로 바꿈 (12-09 14:29). 52 는 조립 셀 도메인이라 조립 셀의 `mission_node`·`link_node`·`policy_node` 가 섞여 들어왔음
+  → 정책 노드가 남의 `/mission/state` 를 읽고 카메라를 껐다 켬, 추론도 느려졌을 가능성 (D42).
+- **빅핑키도 53 으로 바꿔야 함 (아직 52 일 것)**: `[빅핑키] ssh vic1` → `sed -i 's/^export ROS_DOMAIN_ID=52/export ROS_DOMAIN_ID=53/' ~/.bashrc` → `ros2 daemon stop` → 다시 접속 → bringup.
+  확인: `[노트북] ros2 topic list | grep -E "odom|scan"`.
+- 도메인을 바꾼 뒤엔 열려 있던 터미널을 모두 닫고 새로 열기 (예전 값을 들고 있음).
+
 ## 2. 실행 (모방학습 외)
 
 ```bash
