@@ -42,6 +42,7 @@ VARIATIONS = [
 # 오픈암이 건네는 공구 4개 (12-08). 정책 하나가 4개 모두를 잡음 — 어떤 공구인지는 카메라에 보이고, task 글로도 남김
 TOOLS = {'hammer': '망치', 'driver': '드라이버', 'cutter': '커터칼', 'axe': '도끼'}
 AFTER_GRIP = 1.0
+R_DEEP = {1: 1.8, 2: 1.4}   # 칸마다 '너무 깊음' 기준 (1번 칸 경로의 3→4 가 얕게 찍혀 있어 1.4 는 빡빡함, 12-09)
 EP_MAX = 25.0
 SLOW = 0.35            # 혼자 움직일 때 [rad/s]
 LINE = '━' * 52
@@ -310,11 +311,14 @@ def main():
     ap.add_argument('--root', default=os.path.expanduser('~/il_data'))
     ap.add_argument('--no-rest', dest='rest', action='store_false',
                     help='녹화 사이에 p2 로 안 올라가고 칸 위에서 계속 버팀 (빠르지만 어깨 과부하 위험)')
+    ap.add_argument('--deep', type=float, default=None,
+                    help='너무 깊음 기준 = 찍어 둔 칸 위→내려간 점(3→4) 거리의 몇 배 (기본 2번 칸 1.4, 1번 칸 1.8)')
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 벌리는 그리퍼 값 (클수록 넓게)')
     a = ap.parse_args()
     if not a.go_home and not a.tool:
         sys.exit('--tool 을 주세요: ' + ' / '.join(f'{k}({v})' for k, v in TOOLS.items()))
     c.GRIP_OPEN = lerobot_to_rad('gripper', a.open)
+    c.DEEP = a.deep if a.deep else R_DEEP.get(a.slot, 1.4)
 
     d = core.load()
     pts = slot_path(d, a.slot)
@@ -448,7 +452,7 @@ def main():
                 prev = lq
                 tq = c.clutch(p3, l0, lq, c.blend_k(time.time() - t0))   # 처음엔 p3, 1.5초에 걸쳐 리더와 1:1
                 if c.depth(tq, p3, p4) > c.DEEP:
-                    why = '너무 깊이 내려감 (트레이 바닥 보호) → 멈춤'
+                    why = f'너무 깊이 내려감 ({c.depth(tq, p3, p4):.2f}배 > 기준 {c.DEEP}배, 트레이 바닥 보호) → 멈춤'
                     break
                 if latched is None and grip.closed(lq['gripper_joint_1']):
                     latched, gripping, q_grasp = time.time(), True, dict(fq)

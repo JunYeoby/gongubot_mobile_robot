@@ -50,10 +50,13 @@ def main():
     ap.add_argument('--model', required=True, help='체크포인트 폴더 (…/060000 또는 …/pretrained_model)')
     ap.add_argument('--tool', default='hammer', choices=list(R.TOOLS))
     ap.add_argument('--slot', type=int, default=2)
+    ap.add_argument('--deep', type=float, default=None,
+                    help='너무 깊음 기준 = 찍어 둔 칸 위→내려간 점(3→4) 거리의 몇 배 (기본 2번 칸 1.4, 1번 칸 1.8)')
     ap.add_argument('--open', type=float, default=56.0)
     ap.add_argument('--device', default='cuda')
     a = ap.parse_args()
     c.GRIP_OPEN = lerobot_to_rad('gripper', a.open)
+    c.DEEP = a.deep if a.deep else R.R_DEEP.get(a.slot, 1.4)
     mid = (c.GRIP_OPEN + c.GRIP_FIRM) / 2
     closed_is_low = c.GRIP_FIRM < c.GRIP_OPEN
 
