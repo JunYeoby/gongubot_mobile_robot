@@ -75,7 +75,12 @@ class PolicyServer:
             self.warm(slot)
         self.cams_close('미리 돌리기 끝')
         # 기록용 전류는 계속 받지 않고 기록하는 순간에만 한 번 (12-09 실기: 초당 수백 번 오는 토픽을 계속 풀면 추론이 1/7 로 느려짐)
-        self.rec_node = rclpy.create_node('il_policy_rec')  # 실행기에 안 넣음: wait_for_message 로 한 장만
+        self.rec_node = rclpy.create_node('il_policy_rec')  # 실행기에 안 넣음: 기록할 때만 spin_once 로 최신 한 장
+        from control_msgs.msg import DynamicJointState
+        from mobile_robot_arm import topics
+        self.dyn_last = None
+        self.rec_node.create_subscription(DynamicJointState, topics.DYNAMIC_JOINT_STATES,
+                                          lambda m: setattr(self, 'dyn_last', m), 1)   # 깊이 1 = 가장 최근 것만
         cb = ReentrantCallbackGroup()
         self.cli_lend = self.node.create_client(SetBool, '/arm/lend', callback_group=cb)
         self.pub_alive = self.node.create_publisher(Bool, '/arm/lend_alive', 10)
@@ -114,6 +119,7 @@ class PolicyServer:
                 say('❌', f'위·손목 카메라 열기 실패: {e}')
                 self.pub_cam.publish(self.Bool(data=False))
                 return False
+            self.cams_t = time.time()
             say('📷', f'위·손목 카메라 켬 (손 카메라는 놓음) ← {why}')
             return True
 
@@ -209,10 +215,12 @@ class PolicyServer:
             return done('error', f'모르는 policy_name: {name}')
         if name == 'place' and slot not in self.q_grasp:
             return done('error', '이번에 쥔 자세를 모름 (정책 노드가 다시 켜졌음)')
+        t_goal = time.time()
         if name == 'grasp':                                  # 카메라 준비는 팔을 빌리기 전에 (기다리는 동안 팔은 arm_node 가 붙잡고 있음)
             if not self.cams_open('잡기 목표'):
                 return done('error', '위·손목 카메라를 못 켬 → 움직이지 않음')
-            if not G.wait_stable(self.cams.read):
+            # 노출 안정은 '켠 뒤 1초'부터: 미션이 PICK 에서 미리 켜 두면 칸 위에 왔을 땐 이미 지남 (12-09: 목표 시각부터 세서 3초 멈췄음)
+            if not G.wait_stable(self.cams.read, min_sec=max(0.0, 1.0 - (time.time() - self.cams_t))):
                 return done('error', '카메라 화면이 안정되지 않음 (노출) → 움직이지 않음')
         ok, msg = self.lend(True)
         if not ok:
@@ -249,7 +257,7 @@ class PolicyServer:
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
-                       'infer': {}}
+                       'infer': {}, 't_goal': t_goal}
                 say('🧠', f'{slot}번 칸 {TOOL_KO.get(tool, tool)} 정책으로 잡는 중')
 
                 def mark(phase):
@@ -298,15 +306,15 @@ class PolicyServer:
         q = self.arm.follower()
         out = {'q': {m: round(q[m], 4) for m in c.NAMES if m in q},
                'grip_pos': round(rad_to_lerobot('gripper', q['gripper_joint_1']), 2)}
+        out['t'] = round(time.time(), 3)
         if currents:
             try:
-                from control_msgs.msg import DynamicJointState
-                from rclpy.wait_for_message import wait_for_message
-                from mobile_robot_arm import topics
+                import rclpy
                 from mobile_robot_arm.arm_sense import parse_dynamic
-                ok, m = wait_for_message(DynamicJointState, self.rec_node, topics.DYNAMIC_JOINT_STATES, time_to_wait=0.3)
-                if ok:
-                    out['cur'] = parse_dynamic(m.joint_names, m.interface_values)[0]
+                self.dyn_last = None
+                rclpy.spin_once(self.rec_node, timeout_sec=0.05)    # 쌓인 최신 한 장 (구독은 계속 열려 있어 새로 찾는 시간 없음)
+                if self.dyn_last is not None:
+                    out['cur'] = parse_dynamic(self.dyn_last.joint_names, self.dyn_last.interface_values)[0]
             except Exception as e:
                 out['cur_err'] = repr(e)
         return out
@@ -318,6 +326,12 @@ class PolicyServer:
             os.makedirs(d, exist_ok=True)
             with open(os.path.join(d, 'il_grasp.jsonl'), 'a') as f:
                 f.write(json.dumps(rec, ensure_ascii=False) + '\n')
+            ts = {k: rec[k]['t'] for k in ('start', 'grip', 'held', 'lifted') if isinstance(rec.get(k), dict) and 't' in rec[k]}
+            if 'start' in ts:
+                parts = [f'{a}→{b} {ts[b] - ts[a]:.1f}s' for a, b in (('start', 'grip'), ('grip', 'held'), ('held', 'lifted'))
+                         if a in ts and b in ts]
+                say('⏱️', '구간: ' + (', '.join(parts) or '-') + (f', 목표→정책 시작 {ts["start"] - rec["t_goal"]:.1f}s'
+                                                                 if 't_goal' in rec else ''))
             st = rec.get('infer', {})
             g = {k: round(rec[k]['grip_pos'], 1) for k in ('held', 'lifted') if rec.get(k, {}).get('grip_pos') is not None}
             say('📝', f'기록: 추론 평균 {st.get("mean_ms", 0):.0f}ms·최대 {st.get("max_ms", 0):.0f}ms ({st.get("n", 0)}번), 그리퍼 {g or "-"}')
