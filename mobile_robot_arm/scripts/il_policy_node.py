@@ -48,7 +48,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 
 class PolicyServer:
-    def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False):
+    def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -59,6 +59,8 @@ class PolicyServer:
 
         c.GRIP_OPEN = grip_open
         self.speed = speed
+        self.slot_speed = {s: v for s, v in (slot_speed or {}).items() if v}   # 칸마다 재생 배속 (없으면 --speed, D52)
+        self.slot_blend = {s: v for s, v in (slot_blend or {}).items() if v}   # 칸마다 시간 앙상블 계수 (없으면 끔, D52)
         self.empty_ref = self.load_ref(empty_ref)    # 손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
@@ -74,7 +76,9 @@ class PolicyServer:
         self.cams_open('켤 때 모델 미리 돌리기')
         for slot, path in models.items():
             say('📦', f'{slot}번 칸 모델 읽는 중: {path}')
-            self.models[slot] = load_policy(path, device) + (path,)
+            self.models[slot] = load_policy(path, device, self.slot_blend.get(slot, 0.0)) + (path,)
+            say('⚙️', f'{slot}번 칸: 재생 {self.slot_speed.get(slot, self.speed):.2f}배, '
+                      + (f'시간 앙상블 {self.slot_blend[slot]}' if slot in self.slot_blend else '앙상블 끔 (chunk 15개씩)'))
             self.warm(slot)
         self.cams_close('미리 돌리기 끝')
         # 기록용 전류는 계속 받지 않고 기록하는 순간에만 한 번 (12-09 실기: 초당 수백 번 오는 토픽을 계속 풀면 추론이 1/7 로 느려짐)
@@ -359,7 +363,8 @@ class PolicyServer:
                 c.DEEP = R.R_DEEP.get(slot, 1.4)
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
-                       'infer': {}, 't_goal': t_goal, 'speed': self.speed, 'lift_vel': G.LIFT_VEL, 'stalls': []}
+                       'infer': {}, 't_goal': t_goal, 'speed': self.slot_speed.get(slot, self.speed), 'lift_vel': G.LIFT_VEL,
+                       'blend': self.slot_blend.get(slot, 0.0), 'stalls': []}
 
                 def on_stall(kind, sec, detail=''):
                     info = self.stall_info(kind, sec)
@@ -402,7 +407,7 @@ class PolicyServer:
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
-                                             stats=rec['infer'], speed=self.speed,
+                                             stats=rec['infer'], speed=self.slot_speed.get(slot, self.speed),
                                              reset=self.models[slot][0].reset, on_stall=on_stall,
                                              watch=self.watch if self.stall_stacks else None,
                                              empty_check=self.empty_check if self.empty_ref is not None else None)
@@ -552,6 +557,10 @@ def main():
                     help='손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함')
     ap.add_argument('--stall-stacks', action='store_true',
                     help='잡는 루프가 0.3초 넘게 멈추면 모든 스레드 위치를 파일로 (faulthandler). 기본 끔 (D47: 노드가 죽은 것과 관련 의심)')
+    ap.add_argument('--speed1', type=float, default=0.0, help='1번 칸만 재생 배속 (0 = --speed)')
+    ap.add_argument('--speed2', type=float, default=0.0, help='2번 칸만 재생 배속 (0 = --speed)')
+    ap.add_argument('--blend1', type=float, default=0.0, help='1번 칸 시간 앙상블 계수 (0 = 끔, ACT 논문 0.01)')
+    ap.add_argument('--blend2', type=float, default=0.0, help='2번 칸 시간 앙상블 계수 (0 = 끔)')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
@@ -565,7 +574,8 @@ def main():
         import torch
         torch.set_num_threads(a.threads)
         cv2.setNumThreads(1)
-    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks).spin()
+    PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks,
+                 slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2}).spin()
 
 
 if __name__ == '__main__':

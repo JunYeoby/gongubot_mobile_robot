@@ -28,7 +28,9 @@ FAR = 40 * c.U          # 칸 위(p3)에서 어느 관절이든 이만큼 넘게
 LATCH_N = 3             # 정책이 '닫기'를 이만큼 연달아 내면 쥠으로 고정
 
 
-def load_policy(path, device):
+def load_policy(path, device, blend=0.0):
+    """blend > 0: ACT 의 시간 앙상블 (논문 기본 0.01) — 매 번 추론해서 겹치는 chunk 들을 가중 평균 → chunk 경계의 '뚝' 이 줄어듦.
+    다시 학습할 필요 없음 (실행 설정만). 대신 매 번(15 Hz) 추론하고, 반응이 조금 늦어짐 (D52)."""
     import torch
     from lerobot.policies.act.modeling_act import ACTPolicy
     from lerobot.policies.factory import make_pre_post_processors
@@ -36,7 +38,13 @@ def load_policy(path, device):
     pm = os.path.join(path, 'pretrained_model')
     if os.path.isdir(pm):
         path = pm
-    policy = ACTPolicy.from_pretrained(path)
+    if blend > 0:
+        from lerobot.configs.policies import PreTrainedConfig
+        cfg = PreTrainedConfig.from_pretrained(path)
+        cfg.temporal_ensemble_coeff, cfg.n_action_steps = float(blend), 1
+        policy = ACTPolicy.from_pretrained(path, config=cfg)
+    else:
+        policy = ACTPolicy.from_pretrained(path)
     policy.to(device).eval()
     pre, post = make_pre_post_processors(policy.config, pretrained_path=path,
                                          preprocessor_overrides={'device_processor': {'device': str(device)}})
