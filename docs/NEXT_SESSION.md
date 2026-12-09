@@ -1,8 +1,9 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: 2026-12-07 · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-09 10:50** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+**작업 브랜치: `feat/il-ros`** (main 에 아직 안 합침 — 로봇에서 확인 끝, 합쳐도 됨)
 
-새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록 1~22번) 순서로 읽고 시작한다. 원리 공부는 `docs/PRINCIPLES.md`.
+새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
 ---
 
@@ -16,21 +17,57 @@
 - 데이터를 확인하지 않고 단정하지 않기. 큰 설계 변경 전에 브리핑 + **독립 에이전트 2개로 교차 검증**(내 의견 빼고, 선택지 순서 섞어서).
 - 사용자 노트북 로그는 연결된 폴더 `~/handover_logs`, `.../mobile_robot_arm/scripts` 에서 직접 읽을 수 있음.
 - 사용자 바람: **이론보다 손으로 돌려 보며 빨리 완성**. 단계마다 로봇에서 돌아가는 결과로 끝낼 것.
+- 12-08 교훈: 같은 실패 명령을 다시 시키지 말 것(먼저 원인 확인), 증상만 고치지 말고 진짜 원인부터(D32), 사람 동작 최소화.
+- 사용자 목표: **로보틱스 기업과 같은 방향으로 짜고, 그 이유(논리)를 설명할 수 있게.** 포트폴리오용으로 결정 이유는 ENGINEERING_LOG 에.
 
-## 1. 지금 상태 (2026-12-07: 시연 기능 완성, 남은 큰 것 = 모방학습·지도/Nav2)
+## 1. 지금 상태 (2026-12-09)
 | 기능 | 상태 |
 |---|---|
-| 음성 ("핑키야, …") | 됨 |
-| 받쳐줘 / 됐어 (트레이) | 됨 (웨이포인트 재생) |
-| 이리 와 | 됨 (건넴 거리 1.04 m 에서 멈춤, 앞 카메라) |
-| 드라이버 가져와 | 됨 (간소화 D22: 사람 확인 → 손 한 번 보기 → 거리·몸 한 번 → **정면(+100)**으로 한 번 내밂 → 당김 → 놓기 → home) |
-| 멈춰 / 제자리로 가 | 됨 (팔+바퀴 정지 / 복구. 시연엔 안 쓰지만 안전장치로 유지) |
-| 팔 | **ros2_control 기본** (D23~D26). 예전 LeRobot 은 `robot arm_backend:=lerobot` |
-| 보정 도구 | give_sweep·pull_probe·reach_measure 는 팔 연결 자동(ros2_control/예전). give_setup 만 예전 전용 |
-| 공구 → 칸 | 적재표(`slots`: 1번 드라이버, 2번 스패너) → `pick_slot<N>` (D28). 2번 칸 경로 찍는 중 |
-| ○○로 가 (지도·Nav2) | 없음 (아래 3-C) |
+| 음성·받쳐줘/됐어·이리 와·가져와(좌표 방식)·멈춰 | 됨 (main) |
+| 팔 | ros2_control 기본 (D23~D26) |
+| **모방학습 잡기 (ACT)** | **2번 칸: 망치·드라이버·도끼 모두 잘 잡음 (D37)**. 1번 칸은 데이터 추가 후 **재학습 중** |
+| 미션에 모방학습 연결 | 아직 (→ 3-1) |
+| 지도·Nav2·LLM | 아직 (→ 3-3) |
 
-## 2. 실행
+### 모방학습 현황 (feat/il-ros)
+- 공구: 오픈암이 건네는 **망치(hammer)·드라이버(driver)·도끼(axe)**. 커터칼은 안 잡혀서 뺌 (D33). 정책 하나로 3개 모두.
+- 데이터: `~/il_data/grasp_ros` (노트북·서버 같음) = **150개** (2번 칸 75 + 1번 칸 75, 공구당 칸마다 25).
+  예전 것: `grasp_ros_old`(클러치 전 30개, 안 씀).
+- 모델:
+  - **`~/il_models/grasp_v1_good`** (노트북) = 첫 학습 6만 스텝, 2번 칸만 학습 → 2번 칸에서 완벽. 1번 칸에선 2번 칸으로 가려 함(안전장치가 멈춤).
+  - **재학습 중 (12-09 10:40 시작, 14:05쯤 끝)**: 서버 `gpu5090:~/il_outputs/act_grasp_1209_1040`, 150개, 6만 스텝, 1만마다 저장.
+    진행: `ssh gpu5090 "tail -3 ~/il_outputs/train.log"`
+    가져오기: `rsync -a --exclude training_state gpu5090:~/il_outputs/act_grasp_1209_1040/checkpoints/060000 ~/il_models/act_grasp2/`
+    → 두 칸 × 세 공구 × 놓임새 5가지 시험. 잘 되면 `grasp_v2_good` 으로 백업.
+- 서버: `ssh gpu5090` (계정 team_b, 공용 — 팀원 OpenArm 학습과 GPU 공유), venv `~/venv/il` (LeRobot 0.4.4, torch cu128). 학습 스크립트 `~/il_train.sh` (저장소 `mobile_robot_arm/scripts/il_train.sh` 복사본). **여러 줄 붙여넣기 금지: ssh 접속 뒤 한 줄씩** (`source ~/venv/il/bin/activate` 먼저).
+
+### 모방학습 실행 방법 (노트북)
+```bash
+# [노트북] 터미널 A (venv 없이) — 팔로워 home 에서
+ros2 launch mobile_robot_arm_control il_hw.launch.py      # 리더+팔로워, teleop 설정(속도 상한 없음·팔꿈치 게인 LeRobot 값)
+# [노트북] 터미널 B
+source ~/venvs/il_ros/bin/activate                         # 파이썬 3.12 + ROS + LeRobot 0.4.4
+cd ~/vicpinky_ws/src/vicpinky_voice
+export PYTHONPATH=~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm:$PYTHONPATH   # 빌드 없이 il_core 최신
+python3 mobile_robot_arm/scripts/il_record_ros.py --tool hammer --slot 1 -n 25     # 녹화 (q = 끝, home 에서 힘 뺌)
+python3 mobile_robot_arm/scripts/il_run_ros.py --model ~/il_models/grasp_v1_good --tool hammer --slot 2   # 시험
+python3 mobile_robot_arm/scripts/il_record_ros.py --go-home                        # 멈춘 자리 → home
+python3 mobile_robot_arm/scripts/il_drop_tool.py --tool cutter                     # 한 공구 녹화만 빼기(백업 남김)
+```
+- 경로: `~/tray_seq.json` 의 `pick_slot1`·`pick_slot2` (12-09 `pick_driver` → `pick_slot1` 로 이름 바꿈, 백업 `.bak`).
+- 핵심 설계 (이유는 ENGINEERING_LOG):
+  - 잡기 구간만 학습: 칸 위(경로 3번 점 p3)에서 시작 → 쥐고 1초 뒤 끝. 칸 위까지·건네기는 좌표 (D29)
+  - 녹화도 ROS 방식: 리더도 ros2_control(읽기만), 팔로워는 JTC 토픽, 데이터 단위 rad (D30)
+  - 따라가기: 45 Hz·한 주기(0.01 s) 궤적 — JTC 가 측정 위치부터 보간해 굼뜨던 것 (D31·D32)
+  - 시작: 클러치 + 1.5초에 걸쳐 1:1 로 (튀지 않고 끝까지 내려감) (D34·D35)
+  - 안전: 너무 깊음(칸마다 기준, 1번 1.8·2번 1.4배), 칸에서 40단위 넘게 멀어짐, 20초, x 키 → 그 자리 유지 → 열고 위로
+- 알려진 하드웨어 문제:
+  - **어깨(joint2, ID12) 과부하 빨간불**: 칸 위로 뻗은 채 오래 버티면 생김 → 녹화 사이엔 p2 에서 쉼, 공구 높이 이상 누르지 않기. 복구 = 팔 받치고 터미널 A 끄기 → 12V 뺐다 꽂기(home 에 내려놓고) → 다시 launch.
+  - **위 카메라(HCAM01N) 가끔 멈춤/Corrupt JPEG** → USB 뽑았다 다른 포트(본체 직결). 비정상 종료 뒤에 잘 생김.
+  - launch 시 `Torque is enabled, cannot proceed` = 힘이 남은 채 재시작 (안전장치) → 12V 뺐다 꽂기.
+
+## 2. 실행 (모방학습 외)
+
 ```bash
 # [빅핑키] ssh vic1
 ros2 launch vicpinky_bringup bringup.launch.xml
@@ -47,16 +84,53 @@ python3 -m pytest -q tests        # 157개 (GitHub 에 올리면 CI 가 테스�
 - 보정: `~/give_grid.json`(손 y ↔ 팔 자세, **dist = 건넴 거리 D**), `~/tray_seq.json`(경로·give_grid·give_limits). 지금 값 = 12-01 손 매핑 + D 1.04 m(어깨 폭으로 추정). 12-02 보정은 `.bak-today`.
 - 보정을 다시 할 때: `ros2 run mobile_robot_calibration give_sweep` — 머리·어깨가 화면에 보이는 거리에서, 허리 숙이지 말고 팔만.
 
-## 3. 다음 순서 (2026-12-07 갱신)
-끝난 것: twist_mux(D17), 저장소 정리, 카메라 두 대(D20·21), 가져와 간소화(D22), 경계 조사(D11), 팀원 문서, **ros2_control 전환(D23~D25)**, **정면 건네기(D26)**, 정리(보정 도구 연결·로그·문서).
+## 3. 다음 할 일 (2026-12-09, 사용자가 정한 순서)
 
-- **3-A. 2번 칸 경로** (사용자 손 작업): robot 끈 상태에서 `[노트북, il venv] python mobile_robot_arm/scripts/tray_teach.py teach pick_slot2` (home 에서 시작, 잡는 점 `c`, 들어 올린 자세로 끝) → 음성 "스패너 가져와" 확인. 1번 칸은 지금 `pick_driver` 그대로 씀.
-- **3-B. 모방학습 — 12-07 결정: 녹화를 ROS(ros2_control) 방식으로 바꾼다 (로보티즈 Physical AI Tools 방식)** (D29)
-  - 지금 있는 것 (브랜치 `feat/il-record`, 시험 통과·데이터 0개): `il_record.py`(il venv, LeRobot 이 모터에 직접), `il_cam.py`(기준 사진 겹쳐 맞추기), `il_common.py`(카메라 이름 HCAM01N=탑뷰, Innomaker=손목). 흐름·안전 규칙(칸 위 3번 시작, 리더 맞춘 뒤만 따라감, 급변·너무 깊음 멈춤, 쥐고 1초 자동 끝, 쥔 자세에 내려놓기, 배치 5가지 기본/좌30°/우30°/뒤집힘/밀림)은 그대로 옮길 것.
-  - 할 일: ① ROS + LeRobot 이 같이 있는 파이썬 3.12 환경(LeRobot 은 >=3.10, numpy·opencv 가 ROS 와 부딪히지 않게 고정, il venv 대체) ② 리더 OMX-L 을 ros2_control 로(로보티즈 `omx_l_leader_ai` 설정 참고, 이름공간 따로) ③ 녹화 노드: 리더 관절 → 팔로워 컨트롤러로 따라가기 + `/omx/joint_states`·카메라 토픽 → LeRobotDataset(15 fps) ④ 학습(ACT, chunk 30 / n_action_steps 15, 증강 켬, 칸별 정책) ⑤ 실행 노드(같은 환경, JTC 에 짧은 궤적) + 이어 붙이기(쥔 자세 기억 → 위로 빼기 → 7번 → 건네기, 실패 시 재시도 → 좌표 경로 → 알림).
-  - 사용자 할 일은 녹화 때 공구 놓기·리더로 잡기만. 사용자 요청: 터미널 안내는 짧고 분명하게, 사람 동작 최소.
-- **3-C. 지도 + Nav2**: 빅핑키로 지도 그리기 → Nav2 → "○○로 가". 바퀴는 twist_mux 의 nav 입력(우선순위 10)으로.
-- 보류: 그리퍼 버티기 전류 350 mA (IL_PLAN 7절), msg·action 타입화(JSON 글자 토픽), `/robot/status`·이름공간 팀 합의.
+### 3-1. 미션에 모방학습 연결 (다음 세션 첫 작업)
+"망치 가져와" → 적재표로 칸 찾기 → 칸 위(p3) → **정책으로 잡기**(il_run_ros 의 루프를 함수/노드로) → 위로 빼기 → 경로 7번 → 건네기(기존 손 높이 매핑).
+- 실패 처리: 쥠 못 함/안전 멈춤 → 한 번 더 → 좌표 경로(`pick_slot<N>`) → 알림 (SR-20).
+- 적재표 `mobile_robot.yaml slots` 를 오픈암 공구(hammer/driver/axe)로 갱신. 공구 판별은 하지 않음(팀 시스템이 앎, D33).
+- 정책 실행은 il_ros venv (torch) → 노드 분리 필요. 로봇 없이 짤 수 있는 부분부터.
+
+### 3-2. 팀 아키텍처에 맞춘 큰 재구성 (팀 논의, 12-09) — **먼저 브리핑**
+팀에서 기업식 구조로 합치자는 논의가 나옴. 사용자 요청: **이 구조를 보고 "내가 생각하는 것"만 브리핑 → 사용자가 맞는지 확인한 뒤 작업.** (큰 설계 변경이라 독립 에이전트 교차 검증도)
+```
+final-repo-2/
+├── README.md
+├── assets/
+├── docs/                        # SA, 인터페이스 명세, ERD
+├── db/                          # schema.sql, seed.sql, docker-compose.yml (로컬 MySQL)
+├── web/                         # UI (ROS 없음)
+│   ├── common/
+│   ├── monitoring/              # Admin PC 관제 → main_service
+│   ├── voice/                   # Admin PC 음성 → AI 서버
+│   ├── openarm_hmi/             # → openarm_agent link
+│   ├── assembly_hmi/            # → assembly_agent link
+│   └── mobile_hmi/              # → mobile_agent link
+├── ai_service/                  # 음성 → LLM → 명령 (ROS 밖)
+├── factory.repos                # 벤더 드라이버 목록 (vcs import)
+└── ros_ws/src/
+    ├── factory_msgs/            # [C++] 공용 msg/srv/action
+    │   └── bridge/              # 50↔51/52/53 yaml + launch
+    ├── main_service/            # [C++] Domain 50, *_manager 단위
+    ├── openarm_agent/           # [C++] Domain 51
+    ├── openarm_policy/          # [Python]
+    ├── assembly_agent/          # [C++] Domain 52
+    ├── assembly_policy/         # [Python]
+    ├── mobile_agent/            # [C++] Domain 53
+    └── mobile_policy/           # [Python]
+```
+읽은 요점(브리핑 때 확인할 것): 로봇마다 DDS Domain 분리(50 중앙, 51 오픈암, 52 조립, 53 모바일) + domain bridge, 공용 메시지 패키지(factory_msgs), **실시간·상태머신·하드웨어 쪽 agent 는 C++ / 학습 정책은 Python** 분리, 음성·LLM·UI·DB 는 ROS 밖. 우리 모듈 → `mobile_agent`(C++: 미션 상태머신·팔/바퀴 제어·안전) + `mobile_policy`(Python: ACT 잡기, 사람·손 인식?). 지금 JSON 글자 토픽(23곳) → factory_msgs 타입 메시지/액션으로.
+열린 질문: 인식(mediapipe)·음성은 어디로? C++ 로 옮길 범위(전부 vs 상태머신·안전만)? 기존 Python 노드 재사용? 벤더(vicpinky_bringup, open_manipulator, dynamixel_hardware_interface 패치) 는 factory.repos 로.
+
+### 3-3. 학원 지도 → Nav2 → LLM
+- 빅핑키 SLAM: 먼저 `[빅핑키] ros2 pkg list | grep -i -E "vicpinky|nav2_bringup|slam|cartographer"` 결과 확인.
+- 장소 저장 도구, `command_node.do_go` 의 Nav2 NavigateToPose (지금 TODO). 바퀴는 twist_mux nav 입력(10).
+- LLM 의도 파싱 확인: `ollama list` 결과 필요.
+
+### 3-4. 정리
+- `feat/il-ros` → main 합치기 (재학습 결과 확인 뒤).
+- `slots`·문서의 스패너 흔적 정리. 녹화 데이터·모델 백업 위치 정하기.
 
 <details><summary>예전 순서 기록 (12-02)</summary>
 
@@ -120,3 +194,6 @@ python3 -m pytest -q tests        # 157개 (GitHub 에 올리면 CI 가 테스�
 | `mobile_robot_bringup/launch/robot.launch.xml`, `config/mobile_robot.yaml` | 전체 실행, 조정값 |
 | `mobile_robot_tools/event_console.py`, `robot_cli.py`, `handover_recorder.py` | 터미널 사건·준비 점검, robot 명령, 녹화 |
 | `mobile_robot_calibration/give_setup.py`, `give_sweep.py`, `reach_measure.py`, `pull_probe.py` | 보정·측정 |
+| `mobile_robot_arm/scripts/il_record_ros.py`, `il_run_ros.py`, `il_common.py`, `il_drop_tool.py`, `il_train.sh` | 모방학습 녹화·시험·카메라·데이터 정리·학습 |
+| `mobile_robot_arm/mobile_robot_arm/il_core.py` (+ `tests/test_il_core.py`) | 모방학습 순수 계산 (클러치·깊이·속도 제한) |
+| `mobile_robot_arm_control/launch/il_hw.launch.py`, `urdf/leader_arm.urdf.xacro` | 리더+팔로워 ros2_control (teleop 설정) |
