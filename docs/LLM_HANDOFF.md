@@ -13,18 +13,11 @@ LLM 은 **사람이 한 말(문장) → 의도 JSON** 으로 바꿔 주면 됩�
 "핑키야, 망치 좀 가져다줄래?"  →  {"action": "fetch", "target": "hammer"}
 ```
 
-## 2. 지금 흐름과 LLM 이 들어갈 자리
-```mermaid
-flowchart LR
-  MIC[노트북 마이크] --> STT["stt_node<br/>Whisper large-v3-turbo"]
-  STT -->|"/voice/command (호출어 '핑키야' 뗀 문장)"| CMD["command_node"]
-  CMD -->|"지금: 규칙 parse()"| ACT[임무·팔·바퀴]
-  CMD -.->|"추가: 문장"| LLM["5090 LLM (ai_service)"]
-  LLM -.->|"의도 JSON (같은 형식)"| CMD
-```
-- 지금은 `command_node` 가 `/voice/command` 문장을 규칙(`parse()`)으로 해석합니다.
-- LLM 을 붙이면: 문장을 LLM 에 보내고 **정해진 시간 안에 오면 LLM 결과, 안 오거나 형식이 틀리면 규칙 결과**를 씁니다.
-- 메인 시스템이 글자로 시키는 길도 그대로 있습니다: `/voice/command` 에 문장을 보내면 사람이 말한 것과 똑같이 동작합니다.
+## 2. 어디에 쓰이나
+- 전체 구조는 `VOICE_LLM_DESIGN.md` (최종: 마이크 수신기·받아쓰기·LLM·규칙 대체 모두 5090 ai_service 안).
+- 이 문서는 그 안에서 **모바일 명령**을 해석할 때 필요한 것: 출력 형식(3장), 안전 규칙(4장), 현장 받아쓰기 오류(5장), 정답 표(6장).
+- 지금 모바일 노트북에서 도는 마이크·Whisper·규칙 해석(`command_rules.py`)은 **시험용**. 시스템에 들어가면 ai_service 로 옮김 —
+  규칙 해석기는 LLM 이 늦거나 이상할 때 대신하는 용도로 ai_service 안에 그대로 넣으면 됨 (출력 형식이 같음).
 
 ## 3. 출력 형식 (반드시 이것만)
 | action | 뜻 | 추가 필드 | 예 |
@@ -48,7 +41,7 @@ flowchart LR
 2. **애매하면 `unknown`.** 잘못 알아들어 팔이 움직이는 것보다 "다시 말해 주세요"가 낫습니다.
 3. `fetch` 는 **공구 이름이 있을 때만.** "가져와" 만 있으면 unknown ("좋아" 혼자도 unknown).
 4. 숫자·장소를 지어내지 않기. 들은 말에 없는 칸 번호·장소는 null.
-5. 지연: 모바일 쪽은 **약 1초** 안에 답이 오길 기대합니다 (넘으면 규칙으로 처리). 짧은 출력이 유리합니다.
+5. 지연: LLM 답은 **1.5초** 안에 (넘으면 ai_service 가 규칙 해석으로). 짧은 출력이 유리합니다.
 
 ## 5. 받아 적기(STT) 오류 — LLM 이 흡수해 주면 좋은 것 (현장에서 실제로 들린 것)
 규칙 해석기에 이미 넣은 '틀린 받아쓰기' 목록입니다. LLM 프롬프트의 예시로 그대로 쓰면 됩니다.
@@ -89,13 +82,8 @@ flowchart LR
 ```
 전체 목록은 `tests/test_command_rules.py` (규칙 해석기 시험). LLM 결과를 같은 표로 돌려 맞는 비율을 보면 됩니다.
 
-## 7. 연결 방식 (정할 것)
-| 방식 | 지금 되나 | 메모 |
-|---|---|---|
-| A. 모바일 `command_node` 가 5090 에 문장을 보내고 JSON 을 받음 (HTTP, 1초 제한) | 모바일 쪽 코드 추가 필요 (작음) | 마이크·STT 가 노트북에 있어 지연이 가장 짧음. 실패하면 규칙 |
-| B. ai_service 가 결과를 메인 시스템으로 → 메인이 모바일에 명령 | 팀 구조(`ai_service` → `main_service` → agent)와 같음 | 모바일 입구: 지금은 `/voice/command`(문장) · `/mission/request`(JSON), 정식은 factory_msgs 타입으로 바뀔 예정 |
-- 어느 쪽이든 **출력 형식(3장)은 같게.** 이게 고정되면 연결 방식은 나중에 바꿔도 됩니다.
-- 도메인: 모바일 = **ROS_DOMAIN_ID 53** (메인 50). 5090 이 ROS 로 직접 붙는다면 bridge 필요.
+## 7. 연결 방식
+`VOICE_LLM_DESIGN.md` 2장 (ai_service → main_service 로 `VoiceIntent`, 멈춰는 ai_service → `/mobile/stop` 바로). 모바일 도메인 = 53, 메인 = 50.
 
 ## 8. 모바일 담당에게 물어볼 것이 생기면
 - 공구·칸 목록이 바뀌면: `command_rules.py` 의 `TOOLS` 와 이 문서 3장을 같이 바꿈.
