@@ -54,6 +54,7 @@ def approach_event(s):
     kind, rest = (s.split(' ', 1) + [''])[:2]
     table = {'APPROACH': ('🚗', f'손 든 분께 가는 중 ({rest})'), 'BLOCKED': ('🚧', f'앞이 막혀서 멈춤 ({rest})'),
              'ARRIVED': ('🚗', f'도착 ({rest})'), 'NO_TARGET': ('👀', '손 든 사람을 찾는 중'),
+             'TURN_ONLY': ('↪️', f'방향만 맞추는 중 — 라이다로 거리를 못 잼 ({rest})'),
              'LOST': ('👀', '사람을 놓침'), 'TIMEOUT': ('⚠️', '사람을 못 찾아 멈춤'),
              'ARM_BUSY': ('🦾', '팔 작업 중이라 멈춤'),
              'DONE': ('✅', f'도착해서 멈춤 ({rest}, 다시 오려면 "이리 와")'), 'NOT_FOUND': ('⚠️', '손 든 사람을 못 찾아 멈춤')}

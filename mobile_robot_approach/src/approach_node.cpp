@@ -87,6 +87,7 @@ bool approach_event(const std::string & s, std::string & icon, std::string & tex
   else if (kind == "DONE") {icon = "✅"; text = "도착해서 멈춤 (" + rest + ", 다시 오려면 \"이리 와\")";}
   else if (kind == "NOT_FOUND") {icon = "⚠️"; text = "손 든 사람을 못 찾아 멈춤";}
   else if (kind == "NO_TARGET") {icon = "👀"; text = "손 든 사람을 찾는 중";}
+  else if (kind == "TURN_ONLY") {icon = "↪️"; text = "방향만 맞추는 중 — 라이다로 거리를 못 잼 (" + rest + ")";}
   else if (kind == "LOST") {icon = "👀"; text = "사람을 놓침";}
   else if (kind == "TIMEOUT") {icon = "⚠️"; text = "사람을 못 찾아 멈춤";}
   else if (kind == "ARM_BUSY") {icon = "🦾"; text = "팔 작업 중이라 멈춤";}
