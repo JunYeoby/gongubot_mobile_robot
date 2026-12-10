@@ -92,6 +92,7 @@ class ApproachNode(Node):
 
         self.target = None
         self.target_t = 0.0
+        self.enable_t = 0.0                                  # 켠 시각: 이보다 먼저 찍힌 화면의 대상은 안 씀
         self.scan = None
         self.scan_t = 0.0
         self.scan_tf = None
@@ -131,6 +132,11 @@ class ApproachNode(Node):
 
     # ---------- 입력 ----------
     def on_target(self, msg):
+        # 켜기 전에 찍힌 화면의 결과는 버림 (12-10 실기: "멈춰" 뒤 다시 "이리 와" 하면 새로 고르기 전의 예전 대상으로
+        # 한 번 출발 → 놓친 뒤에도 hold 0.8초 동안 반 속도로 감). stamp 가 0 이면(시각 없음) 받은 시각으로
+        stamp = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+        if (stamp or time.time()) < self.enable_t:
+            return
         self.target = msg
         self.target_t = time.time()
 
@@ -172,6 +178,8 @@ class ApproachNode(Node):
             res.message = f'팔 작업 중 ({self.arm_state})'
             return res
         self.enabled = req.data
+        if self.enabled:
+            self.enable_t, self.target = time.time(), None    # 예전 대상 버림 (새로 고른 사람만 따라감)
         if self.enabled:                       # 켤 때마다 D 를 다시 읽음 (보정을 새로 해도 robot 재시작 필요 없음)
             d = load_handover_dist() if self.use_d else None
             self.ctrl.stop_dist = d or self.stop_dist

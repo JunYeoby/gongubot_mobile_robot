@@ -137,6 +137,12 @@ public:
 
     sub_target_ = create_subscription<mobile_robot_interfaces::msg::PersonTarget>(
       "/person/target", 10, [this](mobile_robot_interfaces::msg::PersonTarget::ConstSharedPtr m) {
+        // 켜기 전에 찍힌 화면의 결과는 버림 (12-10 실기: "멈춰" 뒤 다시 "이리 와" 하면 새로 고르기 전의 예전 대상으로
+        // 한 번 출발 → 놓친 뒤에도 hold 0.8초 동안 반 속도로 감). stamp 가 0 이면(시각 없음) 받은 시각으로
+        const double stamp = m->header.stamp.sec + m->header.stamp.nanosec * 1e-9;
+        if ((stamp != 0.0 ? stamp : wall()) < enable_t_) {
+          return;
+        }
         target_ = *m;
         target_t_ = wall();
       });
@@ -226,6 +232,10 @@ private:
       return;
     }
     enabled_ = req.data;
+    if (enabled_) {
+      enable_t_ = wall();   // 예전 대상 버림 (새로 고른 사람만 따라감)
+      target_.reset();
+    }
     if (enabled_) {   // 켤 때마다 D 를 다시 읽음 (보정을 새로 해도 robot 재시작 필요 없음)
       const auto d = use_d_ ? load_handover_dist() : std::nullopt;
       ctrl_->stop_dist = d ? *d : stop_dist_;
@@ -300,7 +310,7 @@ private:
   std::set<std::string> arm_busy_states_;
   std::unique_ptr<ac::SmoothFollower> ctrl_;
   std::optional<mobile_robot_interfaces::msg::PersonTarget> target_;
-  double target_t_{0}, scan_t_{0}, arm_t_{0}, tf_wait_{0};
+  double target_t_{0}, scan_t_{0}, arm_t_{0}, tf_wait_{0}, enable_t_{0};
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;
   std::optional<ac::XYYaw> scan_tf_;
   std::string arm_state_, state_;
