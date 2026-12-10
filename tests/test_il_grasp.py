@@ -303,3 +303,36 @@ def test_lift_is_faster_and_speed_factor_shortens_the_policy_part():
         assert reason == 'ok' and arm.vels[-1] == G.LIFT_VEL
         times[sp] = clk.t
     assert times[1.2] < times[1.0] * 0.95                  # 쥐기 전 구간이 짧아짐 (쥔 뒤 1초는 그대로)
+
+
+def test_policy_trace_records_without_changing_motion():
+    """12-10: trace 를 넘겨도 팔 명령은 같고, 정책 결과마다 한 줄 (시각 + 실제 5 + 목표 5 + 멈춤 수)."""
+    down = dict(P3, joint2=-0.35, joint3=0.35)
+    a1, a2, tr = Arm(), Arm(), []
+    c1, c2 = Clock(), Clock()
+    r1 = G.grasp(a1, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c1.now, sleep=c1.sleep)
+    r2 = G.grasp(a2, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c2.now, sleep=c2.sleep, trace=tr)
+    assert r1[0] == r2[0] == 'ok' and a1.streams == a2.streams and a1.gos == a2.gos
+    assert len(tr) >= 5 and all(len(row) == 1 + 2 * len(c.ARM) + 1 for row in tr)
+    assert tr[0][1 + len(c.ARM) + 1] == round(down['joint2'], 4)     # 목표 열
+
+
+def test_report_smooth_finds_chunk_jump_and_skips_stall_reset():
+    import il_grasp_report as R
+    js = ['joint1', 'joint2', 'joint3', 'joint4', 'joint5']
+
+    def rows(stall_at=None):
+        out, x = [], 0.0
+        for i in range(30):                                  # 15 Hz, 목표가 0.01 rad 씩 고르게 가다 15번째에 0.05 튐
+            x += 0.05 if i == 15 else 0.01
+            s = 1 if stall_at is not None and i >= stall_at else 0
+            out.append([i / 15] + [x] * 5 + [x] * 5 + [s])
+        return out
+    smooth = R.smooth({'policy_trace': {'joints': js, 'rows': rows()}})
+    assert smooth['cmd'][0] > 30 and smooth['cmd'][1] < 1             # 튄 곳만 큼, 가운데는 거의 0
+    skipped = R.smooth({'policy_trace': {'joints': js, 'rows': rows(stall_at=15)}})
+    assert skipped['cmd'][0] < 1                                      # 멈춤으로 비운 자리의 튐은 뺌
+    assert R.smooth({}) is None
+    lines = R.by_slot([{'slot': 2, 'blend': 0.0, 'reason': 'ok', 'start': {'t': 0}, 'grip': {'t': 3},
+                        'policy_trace': {'joints': js, 'rows': rows()}}])
+    assert any('2번 칸 블렌딩 0.0: 1판' in ln for ln in lines)

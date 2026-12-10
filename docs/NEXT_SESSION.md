@@ -1,9 +1,13 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-09 18:05** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-10 10:05** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-10 오전 (D57·D58)
+- D57: 정책 중 관절 기록(policy_trace) + report 🎞️·📊 '속도 튐' → **칸마다 블렌딩 끔·켬 3판씩 비교해 값 고르기** (2번 칸은 `--blend2 0.01` 로 켬).
+- D58: 조립 셀 저장소 비교 → 이름은 팀에 맞춤, 팔 빌려주기·옮기는 방식은 우리 것, parity 시험은 확인 도구로.
 
 ## ★ 12-10 아침 바로 볼 것 (12-09 저녁 상태, D38~D55)
 - **된 것 (실기)**: 1·2번 칸 정책 잡기(1번 `~/il_models/act_grasp_slot1/060000` 블렌딩 0.01 기본, 2번 `~/il_models/act_grasp/060000`),

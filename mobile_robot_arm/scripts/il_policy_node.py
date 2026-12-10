@@ -432,6 +432,7 @@ class PolicyServer:
                     self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
 
                 trace = {'stop': threading.Event(), 'q': []}
+                ptrace = []                                  # 정책이 움직이는 동안 (실제 자세 + 정책 목표, 15 Hz) — 끊김·블렌딩 비교 (12-10)
 
                 def sample():                                # 들어 올리는 동안 관절 자세 20 Hz ('팍' 튀는 원인, D46)
                     t0 = time.time()
@@ -459,13 +460,15 @@ class PolicyServer:
                                              reset=self.models[slot][0].reset, on_stall=on_stall,
                                              watch=self.watch if self.stall_stacks else None,
                                              empty_check=self.empty_check if self.empty_ref is not None else None,
-                                             start={m: here[m] for m in c.ARM})
+                                             start={m: here[m] for m in c.ARM}, trace=ptrace)
                 finally:
                     if self.stall_stacks:
                         self.watch(False)
                     trace['stop'].set()
                     if trace['q']:
                         rec['lift_trace'] = {'joints': list(c.ARM), 'rows': trace['q']}
+                    if ptrace:                               # 열: 시각, 실제 자세 ARM, 정책 목표 ARM, 그때까지 멈춤 수
+                        rec['policy_trace'] = {'joints': list(c.ARM), 'rows': ptrace}
                     rec['reason'] = locals().get('reason', 'error')
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):

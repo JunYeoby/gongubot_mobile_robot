@@ -5,6 +5,7 @@
   python3 il_grasp_report.py 20261209     # 그날
   python3 il_grasp_report.py all          # 전부
 
+칸·블렌딩별 묶음(📊)과 정책 중 '끊김' 숫자(🎞️, policy_trace 가 있는 판, 12-10)는 표 아래에.
 열: 시각, 결과, 배속, start→grip(초), 추론 횟수·최대(ms), 멈춤 수,
     쥐는 순간 좌우(joint1)·회전(joint5) 각도 = 놓임새 짐작용,
     그리퍼 위치(held/lifted, LeRobot 단위), 그리퍼 전류(held/lifted, 원시값) = 빈손 기준용, 가장 깊이(칸 위 0 → 4번 점 1, 기준 넘으면 too_deep)
@@ -61,6 +62,36 @@ def lift(r):
     return ', '.join(f'{names.get(j, j)} 최대 {v:.0f}°/s ({t:.1f}초)' for j, (v, t) in top)
 
 
+def smooth(r):
+    """정책이 움직이는 동안 '끊김' 숫자 (policy_trace, 15 Hz, 12-10). 없으면 None.
+    속도 튐 = 이웃한 두 정책 결과 사이 관절 속도가 얼마나 갑자기 바뀌나 [°/s], 관절 가운데 가장 큰 것.
+    ACT 가 1초마다 새 묶음(chunk)으로 넘어갈 때 앞 계획과 어긋나면 여기서 크게 나옴 → 블렌딩이 줄이는 값.
+    멈춤(정책 비움) 바로 뒤는 뺌 (일부러 끊은 것). 돌려줌: {'cmd': (최대, 가운데), 'real': (최대, 가운데), 'n': 줄 수}"""
+    tr = r.get('policy_trace')
+    if not tr or len(tr.get('rows', [])) < 4:
+        return None
+    rows, k = tr['rows'], len(tr['joints'])
+
+    def jumps(off):
+        out, prev = [], None
+        for a, b in zip(rows, rows[1:]):
+            dt = b[0] - a[0]
+            if dt <= 0 or a[-1] != b[-1]:                       # 멈춤 수가 바뀜 = 정책을 비운 자리
+                prev = None
+                continue
+            v = [math.degrees(b[off + i] - a[off + i]) / dt for i in range(k)]
+            if prev is not None:
+                out.append(max(abs(x - y) for x, y in zip(v, prev)))
+            prev = v
+        return out
+
+    res = {'n': len(rows)}
+    for name, off in (('real', 1), ('cmd', 1 + k)):
+        j = sorted(jumps(off))
+        res[name] = (j[-1], j[len(j) // 2]) if j else (0.0, 0.0)
+    return res
+
+
 def num(v, f='{:5.1f}'):
     return f.format(v) if isinstance(v, (int, float)) else '    -'
 
@@ -104,6 +135,10 @@ def main():
               f'           {num(gp("held"))} {num(gp("lifted"))} |'
               f'          {num(cur("held"), "{:5}")} {num(cur("lifted"), "{:5}")} | '
               f'{num(inf.get("depth_stop", inf.get("depth_max")), "{:4.2f}")} | {jump(r, p6)}')
+        sm = smooth(r)
+        if sm:
+            print(f'    🎞️ {r.get("slot", "?")}번 칸 블렌딩 {r.get("blend", 0)} | 속도 튐 (°/s) 정책 목표 최대 {sm["cmd"][0]:.0f}·가운데 {sm["cmd"][1]:.0f}'
+                  f' | 실제 팔 최대 {sm["real"][0]:.0f}·가운데 {sm["real"][1]:.0f} ({sm["n"]}줄)')
         es = inf.get('empty_score')
         if es is not None or r.get('lift_trace'):
             print(f'    👀 손목 카메라 빈손 닮음 {es if es is not None else "-"} | 들기 {lift(r)}')
@@ -114,6 +149,27 @@ def main():
     sgs = sorted(r['grip']['t'] - r['start']['t'] for r in ok if 't' in (r.get('grip') or {}) and 't' in (r.get('start') or {}))
     if sgs:
         print(f'\n성공 {len(ok)}/{len(rows)}번, start→grip 가장 짧음 {sgs[0]:.1f}s · 가운데 {sgs[len(sgs) // 2]:.1f}s · 가장 김 {sgs[-1]:.1f}s')
+    for line in by_slot(rows):
+        print(line)
+
+
+def by_slot(rows):
+    """칸·블렌딩별 묶음: 판 수, start→grip 가운데, 속도 튐 가운데 (정책 목표·실제 팔). 블렌딩 값 고르기용 (12-10)."""
+    groups = {}
+    for r in rows:
+        groups.setdefault((r.get('slot'), r.get('blend', 0.0)), []).append(r)
+    out = []
+    for (slot, blend), rs in sorted(groups.items(), key=lambda kv: (str(kv[0][0]), kv[0][1] or 0)):
+        sg = sorted(r['grip']['t'] - r['start']['t'] for r in rs
+                    if r.get('reason') == 'ok' and 't' in (r.get('grip') or {}) and 't' in (r.get('start') or {}))
+        sm = [x for x in (smooth(r) for r in rs) if x]
+        mid = lambda xs: sorted(xs)[len(xs) // 2] if xs else None
+        cmd, real = mid([x['cmd'][0] for x in sm]), mid([x['real'][0] for x in sm])
+        out.append(f'📊 {slot}번 칸 블렌딩 {blend}: {len(rs)}판 (성공 {len(sg)}) | start→grip 가운데 {num(mid(sg), "{:.1f}s")} | '
+                   f'속도 튐 최대의 가운데 정책 목표 {num(cmd, "{:.0f}")}°/s · 실제 팔 {num(real, "{:.0f}")}°/s (기록 {len(sm)}판)')
+    if out:
+        out.insert(0, '')
+    return out
 
 
 if __name__ == '__main__':

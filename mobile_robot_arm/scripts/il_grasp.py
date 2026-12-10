@@ -77,12 +77,14 @@ def retreat(arm, p3, p4, holding, stop=None):
 
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0,
-          reset=None, on_stall=None, watch=None, empty_check=None, start=None):
+          reset=None, on_stall=None, watch=None, empty_check=None, start=None, trace=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
            정책은 녹화 속도로 배웠으므로 빠르게 하면 성공률이 떨어질 수 있음 → 시험으로 고름 (12-09).
     stats: 넘기면 추론 시간 기록 {'n', 'mean_ms', 'max_ms', 'stalls'} (느린지 확인용).
+    trace: 넘기면(list) 정책 결과를 쓸 때마다 한 줄 [시각, 실제 자세 ARM…, 정책 목표 ARM…, 멈춤 수] (12-10, 끊김·블렌딩 비교용).
+           이미 읽은 값만 붙임 (새로 읽지 않음) → 팔 동작·루프 시간에 영향 없음.
     reset: 정책의 쌓인 동작을 비우는 함수 (멈췄다 이어 갈 때). on_stall(kind, sec): 멈춤마다 (기록용, 원인 찾기).
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
@@ -170,6 +172,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                         break
                     continue
             target = {m: act[i] for i, m in enumerate(c.ARM)}
+            if trace is not None:
+                trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
+                             + [round(target[m], 4) for m in c.ARM] + [st['stalls']])
             if latched is None:
                 want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
                 closes = closes + 1 if want_close else 0
