@@ -710,7 +710,7 @@ class StoreMission(FetchMission):
     def __init__(self, io, tool, slot, pick, **k):
         super().__init__(io, tool or 'tool', pick=pick, slot=slot, **k)
         self.name = TOOL_NAMES.get(tool, '공구')
-        self.ask_hand = '공구를 넣어 주세요. 집게 사이에 넣어 주시면 잡을게요.'
+        self.ask_hand = f'{self.name} 받을게요. 손을 내밀어 주세요.'   # 가져와줘('… 드릴게요. 손을 내밀어 주세요.')와 같은 짧은 말 (12-10 사용자)
 
     def run(self):
         self.rec(f'start store-{self.slot}')

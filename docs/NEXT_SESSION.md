@@ -1,11 +1,18 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-10 15:40** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-10 19:05** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
-## ★ 12-10 (D57~D79)
+## ★ 12-10 끝 상태 (D57~D81) — 다음 주 바로 볼 것
+- **된 것 (실기)**: C++ ①바퀴 중재 ②정책 실행(policy_executor, 기본 `--executor cpp`) ③이리 와(approach_node, 한 번만 오기) +
+  손 건네기(가져와줘·넣어줘 손 높이 2/2) + 이름으로 넣기("드라이버 1번 칸에 갖다놔"). 위 카메라 정답 사진에 맞춰 고정(2~7px).
+- **다음 주 순서**: ① 아래 카메라 45° 쐐기(`hardware/hand_cam_wedge/`) 붙이기 → give_setup 다시 ② 라이다 둘레 전선 정리
+  ③ 넣어줘 이름 받기 정리 + DB 문서 ④ C++ ④ 팔 노드 ⑤ C++ ⑤ 미션 (2번 칸 블렌딩 비교는 틈틈이)
+- **켜는 법 (터미널 4개)**: [빅핑키] `ros2 launch vicpinky_bringup bringup.launch.xml` (모터 포트 실패면 다시) /
+  [노트북 1] `robot dry_run:=false arm_teleop:=true policy_slots:=1,2 hand_give:=true` / [노트북 2] `ros2 run mobile_robot_policy_executor policy_executor` /
+  [노트북 3] il_ros venv + PYTHONPATH → `HF_HUB_OFFLINE=1 python3 mobile_robot_arm/scripts/il_policy_node.py --slot1 leeswallow/act_grasp_slot1 --slot2 leeswallow/act_grasp_slot2`
 - **손 건네기 실기 (D79)**: 가져와줘·넣어줘 2번씩 DONE. 손 높이 맞춤은 4번 중 1번 (나머지는 손을 못 봐 기본 높이) → 원인 확인 필요.
 - **할 일 (사용자 요청)**: 넣어줘를 공구 이름으로 ("드라이버를 1번 칸에 넣어줘") + 칸 내용은 DB → 팀 DB 설계 때 문서(LLM_HANDOFF·FACTORY_INTERFACES)에 정리.
 - **C++ ③ 끝 (D76, 바닥 실기 ok)**: approach_node C++, 되돌리기 `robot approach:=approach_node_py`. D77: 멈춰 뒤 이리 와 때 예전 대상으로 잠깐 출발 → 고침(실기 ok). D78: 이리 와 = 한 번만 오기 (도착하면 스스로 멈춤, 실기 전). 다음 ④ 팔 노드.
