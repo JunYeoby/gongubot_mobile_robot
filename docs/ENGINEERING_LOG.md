@@ -859,3 +859,11 @@ flowchart TB
   → 둘 다 '정책 프로세스 전체가 잠깐 CPU·파이썬(GIL)을 못 받음' 쪽. GPU 는 한가함(D61). 다음 확인 후보: py-spy 로 멈춘 순간 스레드, 노트북 전원 프로필(powerprofilesctl),
   관절 상태 구독 콜백이 파이썬에서 너무 자주 도는지. 시연은 `--no-debug` 로 (기록이 원인은 아니지만 필요 없는 일을 안 함).
 - 우선순위: 사용자 결정대로 C++ 전환으로 넘어감 (정책 노드는 파이썬 유지라 이 문제와 별개로 진행 가능).
+
+## D67 (12-10 12:20) ACT 끊김 원인 조사: 독립 에이전트 2명 + 전원 확인
+- 두 명 같음: 1순위 = 같은 프로세스 안 파이썬 스레드끼리 GIL 다툼 (ROS 실행기 4+1, 카메라 2, 살아 있음 1) → 추론이 길어지고 sleep 이 늦게 깸을 한 번에 설명.
+  2순위 = 노트북 절전. 개선 순서: ① 확인(py-spy·전원) ② 다투는 스레드 줄이기 ③ JTC 에 짧은 궤적(0.3초 안팎, 모든 점에 깊이·멀어짐 검사, 멈춰는 현재 자세 한 점으로 덮어씀)
+  ④ 추론 별도 프로세스(LeRobot async 구조). RTC 는 diffusion·flow 전용이라 ACT 에 못 씀. 갈림: 파이썬 실시간 우선순위 → D43 대로 안 씀.
+- 출처: LeRobot async inference (huggingface.co/docs/lerobot/main/async, blog async-robot-inference), RTC (arxiv 2506.07339), ACT (arxiv 2304.13705),
+  ros2_control JTC trajectory 문서, py-spy.
+- 전원 확인 (12:15): powerprofilesctl = performance, AC 연결, governor = performance, CPU = Ryzen 7 7735HS (효율 코어 없음) → **2순위(절전) 기각**. GIL 다툼이 남음 → py-spy 로 확인.
