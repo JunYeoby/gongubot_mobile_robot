@@ -867,3 +867,12 @@ flowchart TB
 - 출처: LeRobot async inference (huggingface.co/docs/lerobot/main/async, blog async-robot-inference), RTC (arxiv 2506.07339), ACT (arxiv 2304.13705),
   ros2_control JTC trajectory 문서, py-spy.
 - 전원 확인 (12:15): powerprofilesctl = performance, AC 연결, governor = performance, CPU = Ryzen 7 7735HS (효율 코어 없음) → **2순위(절전) 기각**. GIL 다툼이 남음 → py-spy 로 확인.
+
+## D68 (12-10 12:25) py-spy (GIL 쥔 스레드만, 25초): ROS 실행기가 파이썬을 가장 많이 씀
+- 이번 판은 매끄러웠음 (start→grip 3.0초, 추론 최대 59ms, 0.1초 넘는 간격 1번 0.13초) → 큰 멈춤 순간은 못 잡음.
+- 25초 동안 GIL 을 쥔 시간 (200 Hz 표본): **MainThread(정책 노드 MultiThreadedExecutor spin) 474개 ≈ 2.4초**,
+  **Thread-1(팔 도우미 SingleThreadedExecutor spin, /omx/joint_states 100 Hz) 239개 ≈ 1.2초**, 잡기 루프(ThreadPool, 추론·발행) 75개 ≈ 0.4초, 카메라 1개.
+  실행기 쪽은 대부분 대기 목록 다시 만들기(EventHandler.add_to_wait_set·is_ready, _take_subscription) = rclpy 파이썬 실행기의 기본 비용.
+- 해석: 잡기 루프보다 **ROS 실행기 두 개가 파이썬을 5배 더 오래 쥠** → 루프가 GIL 을 기다리는 구조. 멈춤 순간 자체는 다음 기록에서 확인 필요(가설은 강해짐).
+- 선택지: (가) 빠른 것 — sys.setswitchinterval 줄이기, 정책 노드 실행기 스레드 4→2 (콜백 겹침 확인 필요)
+  (나) JTC 에 짧은 궤적 (원인과 상관없이 파이썬 멈춤에도 팔이 이어 움직임, 1~2일) (다) 추론·카메라를 별도 프로세스 (2~3일).
