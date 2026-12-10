@@ -1,7 +1,7 @@
 # 음성·LLM 기둥 설계 (5090 ai_service) — 팀 공용
 
 > 작성 2026-12-10 · 모바일 모듈 담당 이준엽 · 근거: 독립 에이전트 2명 교차 검증 (선택지 순서 섞음, 결론 Q1~Q6 모두 같음),
-> 팀이 이미 정한 것(작업대마다 노트북+고정 마이크, 서버가 응답 없으면 규칙으로, 공용 메시지 `factory_interfaces`).
+> 팀이 이미 정한 것(서버의 LLM 이 응답 없으면 규칙으로, 공용 메시지 `factory_interfaces`).
 > 모바일 명령 세부(받아쓰기 오류 표·시험 문장)는 `LLM_HANDOFF.md`, 공용 메시지 구조는 `FACTORY_INTERFACES.md`.
 
 > **12-10 11:42 갱신 — 최종 구성: 마이크 수신기는 5090 에 꽂힘.** 지금 모바일 노트북에 꽂힌 마이크(MATA)·노트북 Whisper 는 **시험용**이고,
@@ -18,7 +18,7 @@ flowchart LR
   AI -.->|"멈춰: LLM·main_service 안 거침"| AG
 ```
 - **LLM 은 "무엇을"만** (action·공구·장소). **어느 칸·어느 로봇은 main_service 가 DB·상태로** 정함.
-- **멈춰는 LLM 을 안 거침.** 노트북이 바로 로봇에 보냄.
+- **멈춰는 LLM 을 안 거침.** ai_service 가 받아 적자마자 로봇에 바로 보냄.
 - **LLM 이 느리거나 이상해도 동작.** ai_service 안의 규칙 해석(`command_rules.py`)이 같은 형식을 만듦.
 - **5090 이 통째로 꺼지면 음성은 전부 멈춤** (귀가 서버에 있음) → 하드웨어 정지 수단(12V 차단 등)을 시연에 따로 둠.
 
@@ -86,7 +86,7 @@ float32 confidence
 |---|---|
 | **ai_service (5090 담당 팀원)** | 마이크 수신·호출어·Whisper, 멈춰 먼저 처리, LLM 서빙(Ollama 권장)·스키마 강제·검증, 1.5초 넘으면 규칙, `VoiceIntent`·stop 발행, TTS(또는 각 모듈 스피커로) |
 | **모바일 담당 (넘겨줄 것)** | 지금 시험용으로 노트북에서 도는 호출어·Whisper·규칙 해석 코드(`mobile_robot_voice`: stt_core·command_rules)와 현장 오인식 표(`LLM_HANDOFF.md`)를 ai_service 로 옮길 수 있게 정리 |
-| **main_service 담당** | `VoiceIntent` 받기 → 검증 → DB 로 칸 → 모듈 선택 → `TaskCommand`, `TaskEvent` 모아 상태·DB 갱신, 되물을 땐 노트북에 말할 문장 |
+| **main_service 담당** | `VoiceIntent` 받기 → 검증 → DB 로 칸 → 모듈 선택 → `TaskCommand`, `TaskEvent` 모아 상태·DB 갱신, 되물을 땐 ai_service 에 말할 문장 |
 | **각 모듈 agent** | `TaskCommand` 실행·모르는 type 은 REJECTED, `TaskEvent`·`ModuleState` 발행, `/<module>/stop` 을 어떤 상태에서든 최우선 (팔은 힘 유지) |
 | **공용** | `factory_interfaces` 에 `VoiceIntent.msg` 추가, domain_bridge 에 VoiceIntent·stop 토픽 추가 |
 
@@ -94,7 +94,7 @@ float32 confidence
 ### 5-1. 모바일 (확정, 지금 동작함 — 규칙 해석기 `command_rules.py` 와 같음)
 | 말 (예) | action | 필드 | main_service → TaskCommand.type |
 |---|---|---|---|
-| 멈춰 · 스톱 · 정지 · 그만 | `stop` | — | (TaskCommand 아님: 노트북이 `/mobile/stop` 직접) |
+| 멈춰 · 스톱 · 정지 · 그만 | `stop` | — | (TaskCommand 아님: ai_service 가 `/mobile/stop` 직접) |
 | 드라이버 가져와 · 망치 줘 · 도끼 가져다줘 | `fetch` | tool | `fetch_tool` (칸은 DB) |
 | 이거 1번 칸에 넣어줘 · 2번 칸에 갖다 놔 · 드라이버 넣어 줘 | `store` | slot 또는 tool | `store_tool` (tool 만 말하면 칸은 DB) |
 | 받쳐줘 | `support` | — | `support_tray` |
