@@ -522,6 +522,8 @@ class FetchMission:
         filt = {}
         t_end = io.now() + sec
         extended = False
+        # 왜 못 봤나 세기 (12-10 실기: 4번 중 3번 '내민 손이 안 보임' → 원인을 로그로): 화면 수·사람 없음·다른 방향·내민 손 아님·손목 안 보임·흔들림
+        cnt = dict(frames=0, nobody=0, other_dir=0, not_reaching=0, no_wrist=0, unstable=0)
         grace = (self.hand or {}).get('grace_sec', 2.0)
         while True:
             if io.now() >= t_end:
@@ -531,17 +533,26 @@ class FetchMission:
                     break
             self.check_cancel()
             msg = io.hand_frame()
-            if msg and not self.in_target_dir(msg):        # 다른 사람(그 방향이 아님)의 손엔 건네지 않음
+            cnt['frames'] += 1
+            if not msg or ho.biggest(msg) is None:
+                cnt['nobody'] += 1
+            elif not self.in_target_dir(msg):              # 다른 사람(그 방향이 아님)의 손엔 건네지 않음
+                cnt['other_dir'] += 1
+                msg = None
+            if msg and not self.in_target_dir(msg):
                 msg = None
             side = self.hand_side
             if msg and side is None:
                 p = ho.biggest(msg)
                 side = ho.reaching_side(p) if p else None
                 if side is None:                       # 아직 아무도 손을 안 내밂 → 기다림
+                    cnt['not_reaching'] += 1
                     filt.clear()
                     io.sleep(0.05)
                     continue
             h = ho.offered_hand(msg, ref, side=side) if msg else None
+            if msg and not h:
+                cnt['no_wrist'] += 1
             if h:
                 f = filt.setdefault(h['side'], ho.HandFilter())
                 f.add(io.now(), h['u'], h['v'])
@@ -550,7 +561,9 @@ class FetchMission:
                     self.hand_side = h['side']
                     io.log(f'고른 손: {"왼손" if h["side"] == "l" else "오른손"} (화면 기준)')
                     return st[0], st[1]
+                cnt['unstable'] += 1
             io.sleep(0.05)
+        io.log('손 못 찾음 원인 (확인 횟수, 0.05초마다): ' + ', '.join(f'{k} {v}' for k, v in cnt.items()))
         return None
 
     # ---------- 사람 확인·둘러보기 ----------
