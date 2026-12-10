@@ -5,7 +5,9 @@
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
-## ★ 12-10 (D57~D76)
+## ★ 12-10 (D57~D79)
+- **손 건네기 실기 (D79)**: 가져와줘·넣어줘 2번씩 DONE. 손 높이 맞춤은 4번 중 1번 (나머지는 손을 못 봐 기본 높이) → 원인 확인 필요.
+- **할 일 (사용자 요청)**: 넣어줘를 공구 이름으로 ("드라이버를 1번 칸에 넣어줘") + 칸 내용은 DB → 팀 DB 설계 때 문서(LLM_HANDOFF·FACTORY_INTERFACES)에 정리.
 - **C++ ③ 끝 (D76, 바닥 실기 ok)**: approach_node C++, 되돌리기 `robot approach:=approach_node_py`. D77: 멈춰 뒤 이리 와 때 예전 대상으로 잠깐 출발 → 고침(실기 ok). D78: 이리 와 = 한 번만 오기 (도착하면 스스로 멈춤, 실기 전). 다음 ④ 팔 노드.
 - **C++ ② 끝 (D75, 실기 3판 3.0초대·멈춰 ok, 기본 `--executor cpp`)**: `mobile_robot_policy_executor` (C++ 실행 노드, gtest 로 파이썬 잡기 루프와 25,619 틱 같음) +
   `ActionChunk.msg`·`PolicyExec.action` + 정책 노드 `--executor cpp` (기본 py 그대로). 실기: 팔 받치고 멈춰·유지부터 → 잡기 판 비교(report ⚙️·🎞️).

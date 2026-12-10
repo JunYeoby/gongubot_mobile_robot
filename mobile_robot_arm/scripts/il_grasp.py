@@ -159,7 +159,8 @@ def _exec_loop(ex, arm, read_cams, infer, future, p3, p4, start, deep, stop, run
                 pass                                            # 앞으로 할 동작을 못 꺼내면 지금 동작만 (C++ 는 묶음 끝에서 섬)
         ex.publish(now(), step_dt, acts)
         if trace is not None:
-            trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
+            # 시각 = 관절을 읽은 때 (12-10: 추론 뒤 시각을 쓰면 추론이 튄 다음 줄 간격이 짧아져 '속도 튐'이 부풀었음 — 369°/s 같은 가짜)
+            trace.append([round(t_inf - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
                          + [round(act[i], 4) for i in range(len(c.ARM))] + [st['stalls'], 0.0, round(dt * 1000, 1), 0.0, 0.0])
         if not gripped and ex.latched():
             gripped = True
@@ -305,7 +306,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                         continue
                 target = {m: act[i] for i, m in enumerate(c.ARM)}
                 if trace is not None:
-                    trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
+                    trace.append([round(t_inf - t0, 3)] + [round(fq[m], 4) for m in c.ARM]   # 시각 = 관절 읽은 때
                                  + [round(target[m], 4) for m in c.ARM] + [st['stalls'],
                                  round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1), round(over_mx * 1000, 1)])
                     tick_mx = over_mx = 0.0
