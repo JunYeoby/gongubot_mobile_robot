@@ -8,6 +8,7 @@
 ## ★ 12-10 (D57~D73)
 - **ACT 빠른 조정 마무리 (D69~D73)**: ROS 스레드 2·GIL 1ms, 켤 때 미리 돌리기 45번(첫 잡기 느림 해결, 3.4초), 멈춰 정상.
   남은 끊김은 **D70 (A): 파이썬 = 추론만 → C++ policy_executor 가 큐·안전·JTC 짧은 궤적** 으로. 구조 근거 D71 (ROBOTIS·LeRobot 코드 비교).
+- **C++ ① 완료(코드, D74)**: wheel_guard C++ + gtest parity. 노트북 빌드·실기 확인 대기. 되돌리기 `robot wheel_guard:=wheel_guard_py`.
 - **C++ 전환 순서 (D70)**: ① 바퀴 중재 → ② policy_executor + ActionChunk → ③ 다가가기 → ④ 팔 노드 → ⑤ mission(12/16 뒤 가능, 파이썬 mission 호환 유지).
 - D65: 데이터·모델을 Hub 로 (공개, 계정 leeswallow): 데이터 `leeswallow/gongubot_grasp`, 모델 `leeswallow/act_grasp_slot1`·`act_grasp_slot2`.
   올리기 `il_hub.py`, 학습 `il_train.sh`(Hub 이름으로), 정책 노드 `--slot1 leeswallow/act_grasp_slot1 --slot2 leeswallow/act_grasp_slot2`.

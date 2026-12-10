@@ -36,6 +36,7 @@
   <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
   <arg name="hand_give" default="true"/>
   <arg name="dry_run" default="false"/>
+  <arg name="wheel_guard" default="wheel_guard"/>   <!-- C++ (12-10). 예전 파이썬: wheel_guard_py -->
   <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
        앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
@@ -97,7 +98,8 @@
     <param from="$(find-pkg-share mobile_robot_safety)/config/twist_mux.yaml"/>
     <remap from="cmd_vel_out" to="/cmd_vel"/>
   </node>
-  <node pkg="mobile_robot_safety" exec="wheel_guard" name="wheel_guard" output="$(var out)">
+  <!-- wheel_guard: 12-10 부터 C++ (같은 이름·토픽·파라미터). 되돌리기: robot wheel_guard:=wheel_guard_py -->
+  <node pkg="mobile_robot_safety" exec="$(var wheel_guard)" name="wheel_guard" output="$(var out)">
     <param name="use_arm" value="$(var arm)"/>
   </node>
 

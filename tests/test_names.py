@@ -82,21 +82,38 @@ def test_from_imports_exist():
 
 
 def entry_points(pkg_dir):
+    """실행 파일 이름: 파이썬(setup.py console_scripts) + C++(CMakeLists add_executable, install PROGRAMS scripts/…). 12-10 C++ 전환."""
     s = (pkg_dir / 'setup.py').read_text() if (pkg_dir / 'setup.py').exists() else ''
-    return set(re.findall(r"'(\w+) = ", s))
+    names = set(re.findall(r"'(\w+) = ", s))
+    cm = (pkg_dir / 'CMakeLists.txt').read_text() if (pkg_dir / 'CMakeLists.txt').exists() else ''
+    names |= set(re.findall(r'add_executable\((\w+)', cm))
+    for block in re.findall(r'install\(PROGRAMS([^)]*)\)', cm):
+        names |= {pathlib.Path(f).name for f in re.findall(r'(scripts/[\w.]+)', block)}
+    return names
+
+
+def launch_execs(text):
+    """(패키지, 실행 이름). exec="$(var x)" 면 같은 파일의 <arg name="x" default="…"> 로 풂."""
+    args = dict(re.findall(r'<arg name="(\w+)" default="([^"]*)"', text))
+    out = []
+    for pkg, exe in re.findall(r'pkg="([^"]+)" exec="([^"]+)"', text):
+        m = re.fullmatch(r'\$\(var (\w+)\)', exe)
+        out.append((pkg, args.get(m.group(1), exe) if m else exe))
+    return out
 
 
 def test_launch_execs_exist():
     ours = {p.name: entry_points(p) for p in PKGS}
     bad = []
     for lf in ROOT.glob('mobile_robot*/launch/*.xml'):
-        for pkg, exe in re.findall(r'pkg="([^"]+)" exec="([^"]+)"', lf.read_text()):
+        for pkg, exe in launch_execs(lf.read_text()):
             if pkg.startswith('mobile_robot') and exe not in ours.get(pkg, set()):
                 bad.append(f'{lf.name}: {pkg} {exe}')
         for pkg in re.findall(r'find-pkg-share (\w+)', lf.read_text()):
             if pkg.startswith('mobile_robot') and pkg not in ours:
                 bad.append(f'{lf.name}: find-pkg-share {pkg}')
     assert not bad, bad
+    assert 'wheel_guard_py' in ours['mobile_robot_safety']          # 되돌리기용 파이썬도 설치됨 (12-10)
 
 
 def test_package_layout():

@@ -923,3 +923,16 @@ flowchart TB
 - "멈춰" (ROS 스레드 2개): 잡으러 내려가던 중(깊이 0.40) 바로 'stopped — 그 자리에서 힘 유지', 바퀴 잠금 → "됐어" → 정리(열고 칸 위) ok → home. 스레드를 줄여도 멈춤 경로 정상.
 - 끌 때 Ctrl+C 에 팔 도우미 실행기 스레드의 RCLError('context is not valid') 긴 오류가 찍힘 → 그 문구일 때만 숨김 (다른 RCLError 는 그대로).
 - ACT 남은 것: 둘째 판부터 가끔 0.2~1초 잃는 멈춤 → D70 (A) C++ 정책 실행기에서 해결.
+
+## D74 (12-10 13:30) C++ 전환 ①: wheel_guard → C++ (판단 로직은 ROS 없는 라이브러리 + 파이썬 정답 비교)
+- 구조 (D70 순서 ①, 조립 셀 팀원의 arm_core + parity 와 같은 방식):
+  `mobile_robot_safety` 를 ament_cmake 로 — `mux_core` (C++ 라이브러리, ROS 없음: arm_locks·Mux·Brake·blocked_text·load_config),
+  `wheel_guard` (C++ 노드, 실행 이름·토픽·파라미터·QoS 예전과 같음 → launch 그대로), 파이썬 패키지도 같이 설치 (정답·다른 테스트·되돌리기 `wheel_guard_py`).
+- 같은지 확인 (parity): 파이썬 mux_core 가 정답 → `tests/mux_golden.py` 가 실제 설정으로 시나리오 2개
+  (아무 순서 600 + 실제처럼 20 Hz 잠금 1500) 를 돌려 `test/mux_golden.json` → gtest `test_mux_core` 가 같은 순서로 넣어
+  **2,100번 판단(통과 입력·막힌 이유·막힌 목록·브레이크·알림 문장)과 팔 잠금 52가지가 한 글자도 같음** (이 작업 공간에서 g++·yaml-cpp·gtest 로 확인).
+  pytest `test_mux_golden` 은 정답 파일이 지금 파이썬과 같은지 (파이썬만 바꾸고 안 다시 만들면 걸림). 안전 규칙 몇 개는 gtest 에 직접도 (파일이 잘못돼도 잡히게).
+- 정답 만들다 찾은 것: 두 시나리오가 같은 Entry 객체를 같이 써서 시각이 새어 나감 → C++ 가 아니라 생성기 버그 (시나리오마다 새로 읽음). 실제 노드는 Mux 하나라 해당 없음.
+- ROS 노드는 이 작업 공간에 ROS 가 없어 **쓰는 API 만 흉내 낸 가짜 헤더로 컴파일**(경고 0) → 실제 빌드·실행은 노트북에서.
+- launch: `wheel_guard:=wheel_guard`(C++, 기본) / `wheel_guard_py`(되돌리기). test_names 가 C++ 실행 이름(CMakeLists)·`$(var …)` 도 읽게 고침. 테스트 220 통과.
+- 노트북에서 할 것: 이 패키지만 예전 파이썬 빌드 흔적(build·install) 지우고 다시 빌드 → `colcon test` 로 gtest → robot 켜서 잠금·멈춤·막힘 알림 확인.

@@ -1,5 +1,10 @@
 # mobile_robot_safety — 바퀴 명령 교통정리 (표준 `twist_mux` + `wheel_guard`)
 
+> **12-10: wheel_guard 는 C++** (`src/wheel_guard_node.cpp`, 판단 로직 `src/mux_core.cpp` = ROS 없는 라이브러리).
+> 토픽·파라미터·동작은 예전 파이썬과 같음. 파이썬(`mobile_robot_safety/mux_core.py`)은 **정답**으로 남김:
+> `python3 tests/mux_golden.py` → `test/mux_golden.json` → `colcon test` 의 gtest `test_mux_core` 가 C++ 결과와 비교 (2,100번 판단이 한 글자도 같아야 통과).
+> 되돌리기: `robot wheel_guard:=wheel_guard_py` (예전 파이썬 노드).
+
 여러 노드가 보내는 바퀴 명령 중 **하나만** `/cmd_vel`로 보낸다. 고르는 건 표준 **twist_mux**, 이 패키지는 그 옆에서 잠금·브레이크·알림을 맡는다.
 
 ```
