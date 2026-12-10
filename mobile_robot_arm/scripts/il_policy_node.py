@@ -51,7 +51,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 class PolicyServer:
     def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None,
-                 top_ref='', debug=True):
+                 top_ref='', debug=True, ros_threads=2):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -69,6 +69,7 @@ class PolicyServer:
         # debug (12-10, 업계에서 흔한 이름): True = 개발·시험용 진단 기록 전부 / False = 시연용, 잡는 루프 밖의 진단은 끔.
         # 안전 동작(멈춤 세기·정책 비우기·빈손 판단·깊이·위 카메라 확인)은 둘 다 같음. 다른 것은 기록뿐.
         self.debug = debug
+        say('⚙️', f'ROS 스레드 {max(2, int(ros_threads))}개, GIL 차례 {sys.getswitchinterval() * 1000:.1f}ms')
         say('⚙️', '모드: 디버그 (진단 기록 전부: 관절·멈춤 원인·사진·전류)' if debug
             else '모드: 시연 (진단 기록 끔: 관절·멈춤 원인·사진·전류. 안전 동작은 같음)')
         self.top_last = None
@@ -124,7 +125,9 @@ class PolicyServer:
         ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
                      goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
                      callback_group=cb)
-        self.ex = MultiThreadedExecutor(num_threads=4)
+        # 실행기 스레드 (12-10 D69): 4 → 2. py-spy 로 보니 실행기가 잡기 루프보다 GIL 을 5배 오래 쥠 (D68).
+        # 2개면 잡기(execute) 하나 + 나머지(멈춰·팔 상태·빌리기 응답·목표 받기) 하나. 두 번째 목표는 시작하자마자 busy 로 돌려보냄
+        self.ex = MultiThreadedExecutor(num_threads=max(2, int(ros_threads)))
         self.ex.add_node(self.node)
         say('✅', f'정책 노드 준비됨: 칸 {sorted(self.models)}, 재생 {self.speed:.2f}배, 들기 {G.LIFT_VEL} rad/s '
                   f'(미션이 부르면 잡음, 끄기: Ctrl+C)')
@@ -658,6 +661,9 @@ def main():
     ap.add_argument('--blend1', type=float, default=0.01, help='1번 칸 시간 앙상블 계수 (기본 0.01 = 12-09 실기로 고정, 0 = 끔)')
     ap.add_argument('--blend2', type=float, default=0.0, help='2번 칸 시간 앙상블 계수 (0 = 끔)')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
+    ap.add_argument('--ros-threads', type=int, default=2, help='ROS 실행기 스레드 수 (예전 4, 최소 2, D69)')
+    ap.add_argument('--gil-switch-ms', type=float, default=1.0,
+                    help='파이썬 스레드 차례 넘기는 간격 ms (파이썬 기본 5). 잡기 루프가 GIL 을 덜 기다리게 (0 = 손대지 않음, D69)')
     ap.add_argument('--debug', action=argparse.BooleanOptionalAction, default=True,
                     help='진단 기록 전부 (관절 15 Hz·멈춤 원인·사진·전류). 시연은 --no-debug (안전 동작은 같음, 12-10)')
     a = ap.parse_args()
@@ -668,6 +674,8 @@ def main():
     for s, p in models.items():
         if not model_ok(p):                                  # 로컬 폴더 또는 Hub 이름 (12-10: leeswallow/act_grasp_slot1)
             sys.exit(f'{s}번 칸 모델이 없음 (폴더도 Hub 이름도 아님): {p}')
+    if a.gil_switch_ms > 0:                                  # 다른 스레드가 GIL 을 오래 쥐지 않게 (D69)
+        sys.setswitchinterval(a.gil_switch_ms / 1000.0)
     if a.threads > 0:                                        # 카메라 스레드·torch CPU 스레드가 코어를 다투지 않게 (D44)
         import cv2
         import torch
@@ -675,7 +683,7 @@ def main():
         cv2.setNumThreads(1)
     PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks,
                  slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2},
-                 top_ref=a.top_ref, debug=a.debug).spin()
+                 top_ref=a.top_ref, debug=a.debug, ros_threads=a.ros_threads).spin()
 
 
 if __name__ == '__main__':
