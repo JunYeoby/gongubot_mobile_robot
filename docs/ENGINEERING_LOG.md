@@ -936,3 +936,6 @@ flowchart TB
 - ROS 노드는 이 작업 공간에 ROS 가 없어 **쓰는 API 만 흉내 낸 가짜 헤더로 컴파일**(경고 0) → 실제 빌드·실행은 노트북에서.
 - launch: `wheel_guard:=wheel_guard`(C++, 기본) / `wheel_guard_py`(되돌리기). test_names 가 C++ 실행 이름(CMakeLists)·`$(var …)` 도 읽게 고침. 테스트 220 통과.
 - 노트북에서 할 것: 이 패키지만 예전 파이썬 빌드 흔적(build·install) 지우고 다시 빌드 → `colcon test` 로 gtest → robot 켜서 잠금·멈춤·막힘 알림 확인.
+- 12-10 13:22 노트북 실기: 빌드 성공, colcon test `test_mux_core` 4개 통과 (노트북에서도 파이썬 정답과 같음), 실행 파일 ELF(C++) 확인,
+  `/wheel_lock/stop` 20.000 Hz (흔들림 0.05ms), 0 명령 → `teleop` 통과·twist_mux `/cmd_vel` 출력, "멈춰" → `- stop_lock(teleop)`·🛑, "제자리로" → `teleop`.
+  **C++ 전환 ① 끝.**
