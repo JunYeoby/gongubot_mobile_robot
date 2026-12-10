@@ -899,3 +899,12 @@ flowchart TB
   3. 순서: 둘 다 ① 바퀴 중재(C++ 뼈대·gtest·비교 틀) 다음 ② 정책 실행기(또는 팔+실행기). mission 은 5일 안에 어렵다고 봄 → 파이썬 mission 이 C++ 노드를 쓰도록 호환 유지.
 - 우리 깊이 제한은 관절값(3→4번 점) 사이 계산 → C++ 로 옮길 때 FK/IK 필요 없음 (한 명이 위험으로 든 것은 해당 없음).
 - 결정 대기 (사용자): 순서 ① 바퀴 중재 → ② policy_executor(C++) + ActionChunk → ③ 다가가기 → ④ 팔 노드 → ⑤ mission(12/16 뒤 가능).
+
+## D71 (12-10 13:15) 우리 방향 = 기업·오픈소스 구조인가: 실제 코드로 비교
+- ROBOTIS physical_ai_tools (우리 팔 OMX 제조사, github.com/ROBOTIS-GIT/physical_ai_tools): 파이썬 노드 하나가 fps 타이머로 `select_action`(한 스텝) →
+  한 점짜리 JointTrajectory 를 `/leader/joint_trajectory` 에 보냄 (omx_f_config.yaml). 안전 층·큐 없음 → **지금 우리 방식(한 점씩, 파이썬 루프)과 같은 계열**.
+  원격 추론(server_inference.py, zmq)은 있음. 인터페이스 패키지 physical_ai_interfaces 따로, 행동은 BT(physical_ai_bt).
+- LeRobot 0.4.4 async_inference (policy_server.py gRPC 프로세스 + robot_client.py): 동작 큐(action_queue), 같은 시각 동작 합치기(_aggregate_action_queues,
+  기본 = 최신), chunk_size_threshold 로 미리 다음 관측 보냄 → 실행이 추론을 안 기다림 → **D70 계획 (A) 와 같은 구조** (우리는 실행 쪽이 C++ + 안전 검사까지).
+- 그 밖 (D62·D63): 공용/안쪽 메시지 나누기 = Autoware·Open-RMF, 학습 기술 + 스크립트 기술 = stretch_ai·SayCan, 제어는 C++ ros2_control = 업계 표준.
+- 결론: 지금 = ROBOTIS 예제 수준, 계획 (A) = LeRobot async 구조 + 제어·안전을 C++ 로 (ros2_control 이 GSoC 2026 에서 가려는 방향). 방향은 맞음.
