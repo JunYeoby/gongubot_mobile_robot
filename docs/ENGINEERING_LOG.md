@@ -837,3 +837,17 @@ flowchart TB
 - 같이: trace 에 '늦게 깬 sleep ms' 열 — D61 의 '추론·카메라·틱 다 정상인데 0.2~0.35초 멈춤' 이 sleep 이 늦게 깬 것인지 직접 잼. report ⏳ 줄에 표시.
 - 비교법: 같은 칸(1번, 블렌딩 켬) 3판씩 debug / no-debug → start→grip·멈춤 수 비교. 차이가 크면 진단 기록이 원인, 비슷하면 늦게 깬 sleep(스레드·GIL) 쪽.
 - 테스트 +1 (늦게 깬 sleep 기록), 전체 218 통과.
+
+## D65 (12-10 12:10) 데이터·모델을 허깅페이스 Hub 로 (LeRobot 기본 방식), 공개
+- 사용자: 지금은 로컬 파일(노트북 ~/il_data → 서버 rsync, 모델은 서버 → 노트북 rsync). LeRobot 기본은 Hub 에 올리고 이름으로 받기.
+- 확인: 학습 도구(lerobot-train)는 그대로, 다른 것은 데이터·모델이 어디 있나뿐. 학습 설정은 체크포인트마다 `train_config.json` 으로 이미 저장됨
+  (예전 LeRobot 은 Hydra yaml, 지금은 draccus JSON — 사용자가 말한 'yaml'). Hub 모델 저장소에도 이 파일이 같이 올라감.
+- 크기: 데이터 약 145MB (영상 135MB, 150 에피소드), 모델 하나 206MB → 올리는 데 몇 분.
+- 결정 (사용자): 계정 `leeswallow`, **공개** (포트폴리오 링크). 이름: 데이터 `leeswallow/gongubot_grasp`, 모델 `leeswallow/act_grasp_slot1`·`act_grasp_slot2`.
+- 바꿈:
+  1. `il_hub.py`: 데이터 = LeRobotDataset.push_to_hub (images/ 빼고, LeRobot 버전 태그 → lerobot-train 이 이름으로 받음),
+     모델 = 체크포인트 pretrained_model 그대로 + 모델 카드(칸·에피소드·스텝).
+  2. `il_train.sh`: 데이터는 Hub 이름으로 받고(`DATA_SRC=local` 이면 예전처럼), 본 학습이 끝나면 `leeswallow/act_grasp[_TAG]` 로 올림 (`PUSH_HUB=0` 이면 안 올림).
+  3. 정책 노드: `--slot1/--slot2` 에 로컬 폴더 또는 Hub 이름 (`il_common.model_ok`). 모델 읽는 `load_policy` 는 원래 Hub 이름도 받음 (from_pretrained).
+- 시연: 한 번 받으면 ~/.cache/huggingface 에 캐시 → `HF_HUB_OFFLINE=1` 로 켜면 인터넷이 끊겨도 됨.
+- 영향 확인: 모델 위치 검사를 쓰는 곳 = 정책 노드 main 한 곳. 같은 가중치라 동작 변화 없음. 테스트 +1, 전체 219 통과.

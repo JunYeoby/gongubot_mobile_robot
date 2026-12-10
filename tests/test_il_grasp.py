@@ -370,3 +370,12 @@ def test_trace_records_late_wakeup_from_sleep():
     G.grasp(Arm(), Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4, lambda: '',
             now=clk.now, sleep=clk.sleep, trace=tr)
     assert tr[-1][-1] >= 199                                 # ms
+
+
+def test_model_location_local_folder_or_hub_name(tmp_path):
+    """12-10: 정책 모델은 로컬 폴더 또는 Hub 이름 (leeswallow/act_grasp_slot1)."""
+    from il_common import is_hub_id, model_ok
+    assert is_hub_id('leeswallow/act_grasp_slot1')
+    for p in ('~/il_models/act_grasp/060000', '/home/yeob/x', './a/b', 'noslash', 'a/b/c', '/a', 'a/'):
+        assert not is_hub_id(p), p
+    assert model_ok(str(tmp_path)) and model_ok('leeswallow/act_grasp_slot2') and not model_ok('~/없는/폴더/여기')

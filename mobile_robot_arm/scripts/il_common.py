@@ -6,6 +6,17 @@ import time
 CAMS = {'top': 'HCAM01N', 'wrist': 'Innomaker-U20CAM'}          # 이름으로 찾음 (/dev/video 번호는 바뀔 수 있음)
 
 
+def is_hub_id(p):
+    """허깅페이스 Hub 이름인가 ('leeswallow/act_grasp_slot1'). 로컬 경로(/, ~, . 로 시작)는 아님 (12-10)."""
+    p = (p or '').strip()
+    return p.count('/') == 1 and not p.startswith(('/', '~', '.')) and all(p.split('/'))
+
+
+def model_ok(p):
+    """정책 모델 위치가 쓸 만한가: 로컬 폴더가 있거나 Hub 이름. Hub 은 받을 때 확인 (한 번 받으면 캐시, 시연은 HF_HUB_OFFLINE=1)."""
+    return os.path.isdir(os.path.expanduser(p)) or is_hub_id(p)
+
+
 def cam_path(name):
     """이름에 name 이 들어간 카메라의 영상 장치(index 0) → /dev/videoN. 없으면 None."""
     for d in sorted(glob.glob('/sys/class/video4linux/video*'), key=lambda p: int(p.rsplit('video', 1)[1])):

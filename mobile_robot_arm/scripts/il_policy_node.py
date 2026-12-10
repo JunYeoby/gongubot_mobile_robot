@@ -641,8 +641,8 @@ def main():
             sys.__excepthook__(args.exc_type, args.exc_value, args.exc_traceback)
     threading.excepthook = quiet_shutdown
     ap = argparse.ArgumentParser()
-    ap.add_argument('--slot1', default='', help='1번 칸 모델 폴더 (없으면 1번 칸은 정책 안 씀 → 미션이 좌표로)')
-    ap.add_argument('--slot2', default='', help='2번 칸 모델 폴더')
+    ap.add_argument('--slot1', default='', help='1번 칸 모델: 폴더 또는 Hub 이름 leeswallow/act_grasp_slot1 (없으면 1번 칸은 좌표로)')
+    ap.add_argument('--slot2', default='', help='2번 칸 모델: 폴더 또는 Hub 이름 leeswallow/act_grasp_slot2')
     ap.add_argument('--open', type=float, default=56.0, help='칸 위에서 그리퍼 연 값 (il_run_ros 와 같음)')
     ap.add_argument('--device', default='cuda')
     ap.add_argument('--speed', type=float, default=1.2,
@@ -664,9 +664,10 @@ def main():
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
     if not models:
         sys.exit('모델이 하나도 없습니다: --slot1 / --slot2')
+    from il_common import model_ok
     for s, p in models.items():
-        if not os.path.isdir(os.path.expanduser(p)):
-            sys.exit(f'{s}번 칸 모델 폴더가 없음: {p}')
+        if not model_ok(p):                                  # 로컬 폴더 또는 Hub 이름 (12-10: leeswallow/act_grasp_slot1)
+            sys.exit(f'{s}번 칸 모델이 없음 (폴더도 Hub 이름도 아님): {p}')
     if a.threads > 0:                                        # 카메라 스레드·torch CPU 스레드가 코어를 다투지 않게 (D44)
         import cv2
         import torch
