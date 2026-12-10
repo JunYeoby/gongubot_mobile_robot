@@ -795,3 +795,18 @@ flowchart TB
   다만 멈춤 때 진단(nvidia-smi 를 새 프로세스로 부름)이 다음 멈춤을 부를 수는 있음 → 시연 땐 진단·관절 기록을 끄는 옵션으로, 켬/끔 비교로 확인.
 - LLM: 팀원(5090)용 `docs/LLM_HANDOFF.md` — 출력 = 규칙 해석기 parse() 와 같은 의도 JSON, 안전 규칙(멈춰 우선·애매하면 unknown·칸 짐작 금지·1초),
   현장 STT 오인식 표, 시험 문장 정답 표 (parse() 로 실제 확인), 연결 방식 A/B.
+
+## D62 (12-10 11:10) factory_msgs 구조: 독립 에이전트 2명 교차 검증 (선택지 순서 섞음, 내 의견 뺌)
+- 질문: 팀원 안 = "세 에이전트가 쓰는 factory_msgs 하나 + 앞의 namespace 로 구분". 사용자 생각 = 이름으로 나누고 그 안의 타입은 로봇별로?
+- 선택지: (A) 공용 하나에 로봇별 타입·안쪽 타입까지 (B) 공용 하나엔 경계 타입만, 로봇은 토픽 namespace + robot_id, 안쪽은 각 로봇 패키지
+  (C) 공용 없음, 로봇마다 패키지 (D) 공용 저장소를 관심사별 여러 패키지로.
+- 결과 (두 명 같음): **B.** 안쪽 액션(RunPolicy·ArmRun, ArmMove·PolicyRun·DetectSlots)은 **각 로봇 패키지**.
+  서버→로봇 작업은 **범용 Task(type) + 자주 쓰는 값은 정식 필드(tool·slot·person_id) + 드문 것만 params_json** (하이브리드).
+  D 는 메시지가 20~30개를 넘으면 그때 쪼갬.
+- 근거: Autoware 인터페이스 3층 (외부 AD API `autoware_adapi_msgs` / 컴포넌트 사이 `autoware_msgs` / 안쪽 `autoware_internal_msgs`),
+  Open-RMF (서버는 범용 작업 봉투 category+description, 로봇별 의미는 fleet adapter 가 해석, `rmf_internal_msgs` 는 기능별 패키지),
+  VDA 5050 (actionType + actionParameters), Nav2·MoveIt·ros2_control 은 로봇 **안쪽** typed action.
+- A 기각: 안쪽 필드 하나 바꿔도 세 로봇·서버 전부 다시 빌드 (Jazzy 는 타입 해시가 다르면 안 붙음). C 기각: 로봇 늘 때마다 서버 의존·분기·모니터링 3벌.
+- 갈린 점: 한 명은 서버→로봇을 액션(ExecuteTask), 한 명은 **토픽(request/status) + 서비스(cancel)** — domain_bridge 의 액션 중계가 확인 안 됨. → 확인 필요.
+- 같이 지킬 것: 노드 코드에 절대 토픽 이름("/mission/...") 금지 → launch 에서 namespace, robot_id 필드도 남김(DB·브리지 실수 대비),
+  모르는 type 은 바로 REJECTED, 같은 task_id 재전송은 한 번만 실행, factory_msgs 는 필드 '추가만' 규칙, 브리지는 factory_msgs 타입만 넘김.
