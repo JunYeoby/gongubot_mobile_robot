@@ -89,7 +89,7 @@ def smooth(r):
     gaps = [(b[0] - a[0], b) for a, b in zip(rows, rows[1:])]
     if gaps:                                                    # 가장 긴 간격 (정상 = 1/(15×배속) ≈ 0.056초) + 그 줄의 카메라·추론·틱 (12-10 뒤 기록만)
         gap, row = max(gaps, key=lambda x: x[0])
-        res['gap'] = (gap, row[2 + 2 * k:5 + 2 * k] if len(row) >= 5 + 2 * k else [])
+        res['gap'] = (gap, row[2 + 2 * k:6 + 2 * k] if len(row) >= 5 + 2 * k else [])   # 카메라·추론·틱 (+ 늦게 깬 sleep, 12-10 오후부터)
     for name, off in (('real', 1), ('cmd', 1 + k)):
         j = sorted(jumps(off))
         res[name] = (j[-1], j[len(j) // 2]) if j else (0.0, 0.0)
@@ -145,7 +145,8 @@ def main():
                   f' | 실제 팔 최대 {sm["real"][0]:.0f}·가운데 {sm["real"][1]:.0f} ({sm["n"]}줄)')
             gap, parts = sm.get('gap', (0, []))
             if gap:
-                why = f' ← 카메라 {parts[0]:.0f}ms·추론 {parts[1]:.0f}ms·가장 긴 틱 {parts[2]:.0f}ms' if parts else ''
+                why = (f' ← 카메라 {parts[0]:.0f}ms·추론 {parts[1]:.0f}ms·가장 긴 틱 {parts[2]:.0f}ms'
+                       + (f'·늦게 깬 sleep {parts[3]:.0f}ms' if len(parts) > 3 else '')) if parts else ''
                 print(f'    ⏳ 정책 결과 사이 가장 긴 간격 {gap:.2f}초{why}')
         if r.get('top_shift'):
             ts = r['top_shift']

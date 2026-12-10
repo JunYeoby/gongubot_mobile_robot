@@ -51,7 +51,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 class PolicyServer:
     def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None,
-                 top_ref=''):
+                 top_ref='', debug=True):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -66,6 +66,11 @@ class PolicyServer:
         self.slot_blend = {s: v for s, v in (slot_blend or {}).items() if v}   # 칸마다 시간 앙상블 계수 (없으면 끔, D52)
         self.empty_ref = self.load_ref(empty_ref)    # 손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함
         self.top_ref = self.load_top_ref(top_ref)    # 위 카메라 정답 사진 (12-10). 없으면 어긋남 확인 안 함
+        # debug (12-10, 업계에서 흔한 이름): True = 개발·시험용 진단 기록 전부 / False = 시연용, 잡는 루프 밖의 진단은 끔.
+        # 안전 동작(멈춤 세기·정책 비우기·빈손 판단·깊이·위 카메라 확인)은 둘 다 같음. 다른 것은 기록뿐.
+        self.debug = debug
+        say('⚙️', '모드: 디버그 (진단 기록 전부: 관절·멈춤 원인·사진·전류)' if debug
+            else '모드: 시연 (진단 기록 끔: 관절·멈춤 원인·사진·전류. 안전 동작은 같음)')
         self.top_last = None
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
@@ -444,6 +449,11 @@ class PolicyServer:
                        'infer': {}, 't_goal': t_goal, 'speed': self.slot_speed.get(slot, self.speed), 'lift_vel': G.LIFT_VEL,
                        'blend': self.slot_blend.get(slot, 0.0), 'stalls': [], 'top_shift': self.top_last}
 
+                def on_stall_demo(kind, sec, detail=''):     # 시연: 원인 조사(/proc·nvidia-smi) 없이 한 줄만, 기록만 하는 작은 지연은 조용히
+                    rec['stalls'].append({'kind': kind, 'sec': round(sec, 3), 'detail': detail})
+                    if kind in ('camera', 'infer'):
+                        say('⏸️', f'{"카메라" if kind == "camera" else "추론"} {sec * 1000:.0f}ms 늦음 → 정책 비우고 이어 감')
+
                 def on_stall(kind, sec, detail=''):
                     info = self.stall_info(kind, sec)
                     info['detail'] = detail
@@ -462,7 +472,7 @@ class PolicyServer:
                     self.stack_mark(f'=== 잡기 시작: {slot}번 칸 {tool} (아래 스택은 루프가 0.3초 넘게 멈춘 순간)')
 
                 trace = {'stop': threading.Event(), 'q': []}
-                ptrace = []                                  # 정책이 움직이는 동안 (실제 자세 + 정책 목표, 15 Hz) — 끊김·블렌딩 비교 (12-10)
+                ptrace = [] if self.debug else None          # 정책이 움직이는 동안 (실제 자세 + 정책 목표, 15 Hz) — 끊김·블렌딩 비교 (12-10), debug 만
 
                 def sample():                                # 들어 올리는 동안 관절 자세 20 Hz ('팍' 튀는 원인, D46)
                     t0 = time.time()
@@ -475,19 +485,19 @@ class PolicyServer:
                         time.sleep(0.05)
 
                 def mark(phase):
-                    if phase == 'held':
+                    if phase == 'held' and self.debug:      # 들기 관절 20 Hz 기록은 debug 만
                         threading.Thread(target=sample, daemon=True).start()
                     if phase == 'lifted':
                         time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
                         trace['stop'].set()
-                    rec[phase] = self.snapshot(currents=phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만 (안 기다림)
-                    if phase in ('start', 'held', 'lifted'):         # start = 정책이 처음 본 장면 (12-10: 못 잡은 판을 사진으로 비교)
+                    rec[phase] = self.snapshot(currents=self.debug and phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만. 전류는 debug 만
+                    if self.debug and phase in ('start', 'held', 'lifted'):         # start = 정책이 처음 본 장면 (12-10: 못 잡은 판을 사진으로 비교)
                         rec[phase]['img'] = self.save_imgs(rec['time'], phase)
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
                                              c.DEEP, stop, feedback, run_max=float(g.timeout_sec or G.RUN_MAX), mark=mark,
                                              stats=rec['infer'], speed=self.slot_speed.get(slot, self.speed),
-                                             reset=self.models[slot][0].reset, on_stall=on_stall,
+                                             reset=self.models[slot][0].reset, on_stall=on_stall if self.debug else on_stall_demo,
                                              watch=self.watch if self.stall_stacks else None,
                                              empty_check=self.empty_check if self.empty_ref is not None else None,
                                              start={m: here[m] for m in c.ARM}, trace=ptrace)
@@ -500,7 +510,7 @@ class PolicyServer:
                     if ptrace:                               # 열: 시각, 실제 자세 ARM, 정책 목표 ARM, 그때까지 멈춤 수
                         rec['policy_trace'] = {'joints': list(c.ARM), 'rows': ptrace}
                     rec['reason'] = locals().get('reason', 'error')
-                    if rec['reason'] != 'ok':                # 못 잡은 판: 끝난 뒤 장면도 (공구가 밀렸나, 12-10)
+                    if rec['reason'] != 'ok' and self.debug:  # 못 잡은 판: 끝난 뒤 장면도 (공구가 밀렸나, 12-10)
                         rec['end_img'] = self.save_imgs(rec['time'], 'end')
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
@@ -648,6 +658,8 @@ def main():
     ap.add_argument('--blend1', type=float, default=0.01, help='1번 칸 시간 앙상블 계수 (기본 0.01 = 12-09 실기로 고정, 0 = 끔)')
     ap.add_argument('--blend2', type=float, default=0.0, help='2번 칸 시간 앙상블 계수 (0 = 끔)')
     ap.add_argument('--threads', type=int, default=2, help='torch CPU 스레드 수 (0 = 손대지 않음). 기본 2 (D44)')
+    ap.add_argument('--debug', action=argparse.BooleanOptionalAction, default=True,
+                    help='진단 기록 전부 (관절 15 Hz·멈춤 원인·사진·전류). 시연은 --no-debug (안전 동작은 같음, 12-10)')
     a = ap.parse_args()
     models = {s: p for s, p in ((1, a.slot1), (2, a.slot2)) if p}
     if not models:
@@ -662,7 +674,7 @@ def main():
         cv2.setNumThreads(1)
     PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks,
                  slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2},
-                 top_ref=a.top_ref).spin()
+                 top_ref=a.top_ref, debug=a.debug).spin()
 
 
 if __name__ == '__main__':

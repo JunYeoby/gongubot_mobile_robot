@@ -105,7 +105,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
            정책은 녹화 속도로 배웠으므로 빠르게 하면 성공률이 떨어질 수 있음 → 시험으로 고름 (12-09).
     stats: 넘기면 추론 시간 기록 {'n', 'mean_ms', 'max_ms', 'stalls'} (느린지 확인용).
     trace: 넘기면(list) 정책 결과를 쓸 때마다 한 줄 [시각, 실제 자세 ARM…, 정책 목표 ARM…, 멈춤 수,
-           카메라 읽기 ms, 추론 ms, 앞 줄 이후 가장 긴 틱 ms] (12-10, 끊김·블렌딩 비교 + 루프가 어디서 멈췄나).
+           카메라 읽기 ms, 추론 ms, 앞 줄 이후 가장 긴 틱 ms, 앞 줄 이후 가장 늦게 깬 sleep ms]
+           (12-10, 끊김·블렌딩 비교 + 루프가 어디서 멈췄나: 일하는 시간 vs 쉬었다 늦게 깨어남).
            이미 잰 값만 붙임 (새로 읽지 않음) → 팔 동작·루프 시간에 영향 없음.
     reset: 정책의 쌓인 동작을 비우는 함수 (멈췄다 이어 갈 때). on_stall(kind, sec): 멈춤마다 (기록용, 원인 찾기).
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
@@ -129,7 +130,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     why, stop_src, slow_t = '', '', 0.0
     st = stats if stats is not None else {}
     st.update(n=0, mean_ms=0.0, max_ms=0.0, stalls=0)
-    tick_mx = 0.0                                               # 앞 정책 결과 이후 가장 오래 걸린 틱 (trace 용, 12-10)
+    tick_mx = over_mx = 0.0                                     # 앞 정책 결과 이후 가장 오래 걸린 틱 / 가장 늦게 깬 sleep (trace 용, 12-10)
 
     def stalled(kind, sec, detail='', count=True):
         if on_stall:
@@ -200,8 +201,8 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
             if trace is not None:
                 trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
                              + [round(target[m], 4) for m in c.ARM] + [st['stalls'],
-                             round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1)])
-                tick_mx = 0.0
+                             round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1), round(over_mx * 1000, 1)])
+                tick_mx = over_mx = 0.0
             if latched is None:
                 want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
                 closes = closes + 1 if want_close else 0
@@ -239,7 +240,10 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         if latched and now() - latched > AFTER_GRIP:
             break
         tick_mx = max(tick_mx, now() - tic)
-        sleep(max(0.0, period - (now() - tic)))
+        want = max(0.0, period - (now() - tic))
+        t_sl = now()
+        sleep(want)
+        over_mx = max(over_mx, now() - t_sl - want)           # 쉬라고 한 것보다 늦게 깬 시간 (다른 스레드가 파이썬을 쥐고 있으면 커짐)
     if watch:
         watch(False)                                            # 루프 끝: 아래 들기·정리 동작은 오래 걸려도 정상
 

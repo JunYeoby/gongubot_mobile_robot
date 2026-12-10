@@ -313,7 +313,7 @@ def test_policy_trace_records_without_changing_motion():
     r1 = G.grasp(a1, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c1.now, sleep=c1.sleep)
     r2 = G.grasp(a2, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c2.now, sleep=c2.sleep, trace=tr)
     assert r1[0] == r2[0] == 'ok' and a1.streams == a2.streams and a1.gos == a2.gos
-    assert len(tr) >= 5 and all(len(row) == 1 + 2 * len(c.ARM) + 4 for row in tr)
+    assert len(tr) >= 5 and all(len(row) == 1 + 2 * len(c.ARM) + 5 for row in tr)
     assert tr[0][1 + len(c.ARM) + 1] == round(down['joint2'], 4)     # 목표 열
 
 
@@ -358,4 +358,15 @@ def test_trace_rows_carry_timing_columns():
     G.grasp(Arm(), Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4, lambda: '',
             now=clk.now, sleep=clk.sleep, trace=tr)
     k = len(c.ARM)
-    assert all(len(r) == 1 + 2 * k + 4 for r in tr)       # 멈춤 수 + 카메라·추론·가장 긴 틱
+    assert all(len(r) == 1 + 2 * k + 5 for r in tr)       # 멈춤 수 + 카메라·추론·가장 긴 틱·늦게 깬 sleep
+
+
+def test_trace_records_late_wakeup_from_sleep():
+    """12-10: 쉬라고 한 것보다 늦게 깨면 (다른 스레드가 파이썬을 쥠) 마지막 열에 남음."""
+    class LateClock(Clock):
+        def sleep(self, s):
+            self.t += max(s, 0.001) + 0.2                   # 매번 0.2초 늦게 깸
+    tr, clk = [], LateClock()
+    G.grasp(Arm(), Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4, lambda: '',
+            now=clk.now, sleep=clk.sleep, trace=tr)
+    assert tr[-1][-1] >= 199                                 # ms

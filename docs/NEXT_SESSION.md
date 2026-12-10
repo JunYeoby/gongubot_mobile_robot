@@ -1,11 +1,13 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-10 10:55** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-10 12:00** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
-## ★ 12-10 오전 (D57~D61)
+## ★ 12-10 (D57~D64)
+- D64: 정책 노드 `--debug`(기본, 진단 전부) / `--no-debug`(시연, 안전 동작 같음). 켬·끔 3판씩 비교 → 느림 원인 판단 → 그다음 C++ 전환.
+- D62·D63: 팀 문서 `FACTORY_INTERFACES.md`·`VOICE_LLM_DESIGN.md`(최종: 마이크 수신기 5090, 안 2)·`LLM_HANDOFF.md` 팀원에게 전달.
 - D61: 놓임새 가설 기각 (넣어줘로 넣은 것도 ACT 가 잡음). ACT 느림 = 잠깐 멈춤(깨어나는 지연이 큼) → 시연용 '가볍게' 옵션 + 켬/끔 비교 예정.
   LLM 팀원용 명세 `docs/LLM_HANDOFF.md`.
 - D60: 넣어줘로 좌표로 넣은 드라이버를 ACT 가 두 번 못 잡음(시간 초과 → 좌표로 집음, 설계대로). 가설 = 좌표 자리는 배운 적 없는 장면.
