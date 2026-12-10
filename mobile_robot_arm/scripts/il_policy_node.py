@@ -347,17 +347,24 @@ class PolicyServer:
             return a.squeeze().cpu().numpy().tolist()
         return infer
 
-    def warm(self, slot):
-        """지금 자세·영상으로 한 번 돌려 둠 (팔은 안 움직임)."""
+    def warm(self, slot, rounds=45):
+        """켤 때 정책을 실제 잡기처럼 여러 번 돌려 둠 (팔은 안 움직임, 명령도 안 보냄).
+        12-10 D72: 켠 뒤 **첫 잡기만** 유독 느림 (8.9·6.4·6.0초, 시간 초과도 첫 판) → 한 번만 돌리면 GPU·cuDNN·메모리 준비가 덜 됨.
+        45번 = 앙상블 칸은 매번 추론 45번, 묶음 칸(15개씩)은 추론 3번. 매번 새 화면으로 (카메라·전처리 길도 같이 데움)."""
         import numpy as np
-        fq = self.arm.follower()
-        obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
-        for k, img in self.cams.read().items():
-            obs[f'observation.images.{k}'] = img
-        t = time.time()
-        self.infer_fn(slot, 'grasp the hammer')(obs)
-        self.models[slot][0].reset()
-        say('📦', f'{slot}번 칸 미리 돌림 {time.time() - t:.1f}초')
+        infer = self.infer_fn(slot, 'grasp the hammer')
+        t0, times = time.time(), []
+        for _ in range(rounds):
+            fq = self.arm.follower()
+            obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
+            for k, img in self.cams.read().items():
+                obs[f'observation.images.{k}'] = img
+            t = time.time()
+            infer(obs)
+            times.append(time.time() - t)
+        self.models[slot][0].reset()                    # 미리 돌린 동작은 버림 (잡기는 새로 시작)
+        last = sorted(times[-15:])
+        say('📦', f'{slot}번 칸 미리 돌림 {rounds}번 {time.time() - t0:.1f}초 (마지막 15번 최대 {last[-1] * 1000:.0f}ms)')
 
     # ---------- 팔 빌리기 ----------
     def lend(self, on):
@@ -466,7 +473,7 @@ class PolicyServer:
                     what = {'camera': f'카메라 끊김 ({detail.replace("카메라 끊김: ", "")} 묵음, {sec * 1000:.0f}ms 기다림)',
                             'infer': f'추론 지연 {sec * 1000:.0f}ms'}.get(kind)
                     if what is None:                     # 조금 느린 추론: 기록만, 화면은 짧게
-                        say('🐢', f'추론 {sec * 1000:.0f}ms (기록만)')
+                        say('🐢', f'{"카메라" if kind.startswith("camera") else "추론"} {sec * 1000:.0f}ms (기록만)')   # 12-10: 카메라 짧은 지연도 '추론'으로 찍히던 것
                         return
                     say('⏸️', f'{what} → 정책 비우고 이어 감 (음성 인식 {"중" if info["voice_busy"] else "안 함"}, '
                               f'GC {info["gc_ms_2s"]}ms, 부하 {" ".join(info["loadavg"])})')
