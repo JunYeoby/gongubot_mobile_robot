@@ -1,5 +1,5 @@
 // 아래 카메라(손 카메라) 클립 경첩 고정 쐐기 — 공구봇 12-10
-// 클립의 두 판(앞판·뒷판) 사이 안쪽 각도에 끼워 경첩이 못 움직이게 함. 케이블타이 2개로 판과 같이 묶음.
+// 클립의 두 판(앞판·뒷판) 사이 안쪽 각도에 끼워 경첩이 못 움직이게 함. 순간접착제로 두 판에 붙임 (케이블타이 구멍은 tie_holes 로 켬).
 // 쓰는 법: 아래 값만 재서 바꾼 뒤 F6(렌더) → STL 내보내기.
 //   angle    : 두 판이 벌어진 각도 [도] (카메라를 원하는 각도에 둔 상태에서 각도기·휴대폰 각도계로 잼)
 //   width    : 클립 판의 폭 [mm] (경첩 축 방향)
@@ -16,6 +16,7 @@ tie_w   = 5.2;   // 케이블타이 폭 4.8mm 용 구멍 [mm]
 tie_h   = 2.4;   // 케이블타이 두께 구멍 [mm]
 tie_in  = 2.2;   // 면에서 구멍까지 살 두께 [mm]
 chamfer = 0.8;
+tie_holes = false; // 케이블타이 구멍 (12-10: 순간접착제로 붙이므로 끔)
 
 module tri2d() {
   polygon([[0,0], [leg,0], [leg*cos(angle), leg*sin(angle)]]);
@@ -30,7 +31,7 @@ module tie_hole(a, d) {
 difference() {
   linear_extrude(height = width) tri2d();
   translate([0,0,-1]) cylinder(r = hinge_r + clear, h = width + 2, $fn = 64);   // 경첩 축 자리
-  for (d = [leg*0.47, leg*0.72]) {   // 45° 처럼 좁으면 구멍끼리·빗면과 살이 얇아지지 않게
+  if (tie_holes) for (d = [leg*0.47, leg*0.72]) {   // 45° 처럼 좁으면 구멍끼리·빗면과 살이 얇아지지 않게
     tie_hole(0, d);
     tie_hole(angle, d);
   }
