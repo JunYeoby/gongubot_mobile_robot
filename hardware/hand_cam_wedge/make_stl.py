@@ -4,13 +4,16 @@ import sys
 
 import numpy as np
 import trimesh
-from manifold3d import CrossSection, Manifold
+from manifold3d import CrossSection, JoinType, Manifold
 
 
-def wedge(angle=45, width=34, leg=32, hinge_r=4.5, clear=1.2, tie_w=5.2, tie_h=2.4, tie_in=2.2, tie_holes=False):
+def wedge(angle=45, width=34, leg=32, hinge_r=4.5, clear=1.2, tie_w=5.2, tie_h=2.4, tie_in=2.2, tie_holes=False, frame=3.0):
     a = math.radians(angle)
     tri = CrossSection([[(0, 0), (leg, 0), (leg * math.cos(a), leg * math.sin(a))]])
     body = tri.extrude(width)
+    if frame > 0:   # 속 비우기 (12-10: 빨리·필라멘트 적게): 세 변만 frame 두께로 남기고 가운데를 뚫음
+        inner = tri.offset(-frame, join_type=JoinType.Miter)
+        body = body - inner.extrude(width + 2).translate((0, 0, -1))
     hole = Manifold.cylinder(width + 2, hinge_r + clear, hinge_r + clear, 96).translate((0, 0, -1))
     body = body - hole
     for d in ((leg * 0.47, leg * 0.72) if tie_holes else ()):

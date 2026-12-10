@@ -16,6 +16,7 @@ tie_w   = 5.2;   // 케이블타이 폭 4.8mm 용 구멍 [mm]
 tie_h   = 2.4;   // 케이블타이 두께 구멍 [mm]
 tie_in  = 2.2;   // 면에서 구멍까지 살 두께 [mm]
 chamfer = 0.8;
+frame   = 3.0;   // 속 비우기: 세 변 두께 [mm] (0 = 꽉 찬 쐐기). 빨리·필라멘트 적게
 tie_holes = false; // 케이블타이 구멍 (12-10: 순간접착제로 붙이므로 끔)
 
 module tri2d() {
@@ -30,6 +31,7 @@ module tie_hole(a, d) {
 
 difference() {
   linear_extrude(height = width) tri2d();
+  if (frame > 0) translate([0,0,-1]) linear_extrude(height = width + 2) offset(delta = -frame) tri2d();
   translate([0,0,-1]) cylinder(r = hinge_r + clear, h = width + 2, $fn = 64);   // 경첩 축 자리
   if (tie_holes) for (d = [leg*0.47, leg*0.72]) {   // 45° 처럼 좁으면 구멍끼리·빗면과 살이 얇아지지 않게
     tie_hole(0, d);
