@@ -9,7 +9,7 @@
 - **된 것 (실기)**: C++ ①바퀴 중재 ②정책 실행(policy_executor, 기본 `--executor cpp`) ③이리 와(approach_node, 한 번만 오기) +
   손 건네기(가져와줘·넣어줘 손 높이 2/2) + 이름으로 넣기("드라이버 1번 칸에 갖다놔"). 위 카메라 정답 사진에 맞춰 고정(2~7px).
 - **⚠️ 다음 주 최우선 = 정밀 도킹 (mm)**: 오픈암 좌(·우) = slot1·2 에 공구를 좌표로 실음, 조립 작업대 옆 = 새 트레이(10×14 cm, OMX 오른쪽)에 완성품을 좌표로 놓음 → `docs/PRECISION_DOCKING.md`. 새 세션 시작 프롬프트 = `docs/NEXT_SESSION_PROMPT.md`.
-- **다음 주 순서 (도킹과 함께)**: ① 아래 카메라 45° 쐐기 붙이기 → 그 카메라에 보이는 자리에 도킹 마커를 만들어 붙임(`hardware/hand_cam_wedge/`) 붙이기 → give_setup 다시 ② 라이다 둘레 전선 정리
+- **다음 주 순서 (도킹과 함께)**: ① 아래 카메라 45° 쐐기(`hardware/hand_cam_wedge/`) 붙이기 → give_setup 다시 + 그 카메라에 보이는 자리에 도킹 마커를 만들어 붙임 ② 라이다 둘레 전선 정리
   ③ 넣어줘 이름 받기 정리 + DB 문서 ④ C++ ④ 팔 노드 ⑤ C++ ⑤ 미션 (2번 칸 블렌딩 비교는 틈틈이)
 - **켜는 법 (터미널 4개)**: [빅핑키] `ros2 launch vicpinky_bringup bringup.launch.xml` (모터 포트 실패면 다시) /
   [노트북 1] `robot dry_run:=false arm_teleop:=true policy_slots:=1,2 hand_give:=true` / [노트북 2] `ros2 run mobile_robot_policy_executor policy_executor` /
