@@ -575,3 +575,64 @@ def test_store_give_uses_taught_slow_flags_like_fetch():
     io = IOG([OK, OK], [])                                  # 못 읽음 → 예전 그대로
     StoreMission(io, '', 1, 'pick_slot1').run()
     assert [w['slow'] for w in io.qs_all[1]] == [False] * 7 + [True]
+
+
+# ---------- 임무 기록 (12-10) ----------
+class IOR(IOS):
+    """임무 기록 받기: mission_record·slot_put 을 메모리에."""
+    def __init__(self, res, **k):
+        super().__init__(res, **k)
+        self.records, self.slots_put = [], {2: {'how': 'coord'}}
+
+    def mission_record(self, rec):
+        self.records.append(rec)
+
+    def slot_put(self, slot):
+        return self.slots_put.get(slot)
+
+    def set_slot_put(self, slot, how):
+        self.slots_put[slot] = {'how': how}
+
+
+def test_record_fetch_policy_timeout_then_coordinate_and_given_out():
+    io = IOR([fail('timeout'), fail('timeout')])
+    io.runs = []
+    assert FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run() == 'DONE'
+    r = io.records[-1]
+    assert r['kind'] == 'fetch' and r['slot_before'] == {'how': 'coord'}            # 넣어줘로 좌표로 넣은 칸이었음
+    assert r['pick'] == 'coord_after_policy' and r['policy'] == ['timeout', 'timeout']
+    assert r['put'] == 'given_out' and io.slots_put[2]['how'] == 'given_out' and r['result'] == 'DONE'
+    assert any('좌표로' in e[2] for e in r['events'])
+
+
+def test_record_fetch_by_policy_put_back_and_store_by_coords():
+    from mobile_robot_mission.fetch_mission import StoreMission
+    io = IOR([OK, OK], got='timeout')                     # 정책으로 쥠 → 안 가져감 → place 로 되돌려 넣음
+    FetchMission(io, 'hammer', pick='pick_slot2', slot=2, policy=True).run()
+    assert io.records[-1]['pick'] == 'policy' and io.records[-1]['put'] == 'policy_place'
+    io = IOR([OK, OK])
+    assert StoreMission(io, 'driver', 1, 'pick_slot1').run() == 'DONE'
+    assert io.records[-1]['kind'] == 'store' and io.records[-1]['put'] == 'coord' and io.slots_put[1]['how'] == 'coord'
+
+
+def test_record_failure_in_io_does_not_break_mission():
+    class Broken(IOS):
+        def mission_record(self, rec):
+            raise OSError('disk')
+
+        def set_slot_put(self, slot, how):
+            raise OSError('disk')
+    from mobile_robot_mission.fetch_mission import StoreMission
+    assert StoreMission(Broken([OK, OK]), 'driver', 1, 'pick_slot1').run() == 'DONE'
+
+
+def test_mission_record_files(tmp_path):
+    from mobile_robot_mission import mission_record as M
+    M.set_slot_put(1, 'coord', root=str(tmp_path))
+    M.set_slot_put(2, 'given_out', root=str(tmp_path))
+    assert M.slot_put(1, root=str(tmp_path))['how'] == 'coord' and M.slot_put(3, root=str(tmp_path)) is None
+    M.write({'kind': 'fetch', 'slot': 1}, root=str(tmp_path))
+    import glob
+    import json
+    f = glob.glob(str(tmp_path / '*' / 'mission.jsonl'))
+    assert len(f) == 1 and json.loads(open(f[0]).read())['slot'] == 1

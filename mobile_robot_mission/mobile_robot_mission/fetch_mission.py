@@ -28,6 +28,8 @@
   잡는 중 "멈춰" → 그 자리 유지. "됐어" → 쥐고 있으면 place, 빈손이면 RunPolicy('retreat', 열고 칸 위) → home
 """
 
+import time
+
 from mobile_robot_common import handover as ho
 
 TOOL_NAMES = {'driver': '드라이버', 'wrench': '스패너', 'hammer': '망치', 'axe': '도끼'}
@@ -80,13 +82,43 @@ class FetchMission:
         self.by_policy = False       # 정책으로 쥐었나 → 되돌려 넣기도 정책(쥐었던 자세)으로
         self.policy_mid = False      # 정책이 잡는 중에 빈손으로 멈췄나 → "됐어" 때 열고 칸 위로
         self.near_slot = False       # 쥔 채 칸 근처에서 멈췄나 → 되돌려 넣을 때 들고 있는 자세로 가지 않고 바로 place
+        # 임무 기록 (12-10): ACT 로 잡았나·좌표로 잡았나, 어떻게 넣었나, 그 칸에 공구가 어떻게 놓여 있었나 → mission.jsonl
+        self.log_rec = {'kind': 'fetch', 'tool': tool, 'slot': slot, 'pick': None, 'policy': [], 'put': None, 'events': []}
 
     # ---------- 공통 ----------
     def ev(self, icon, text):
         """터미널 한 줄 사건 (io 에 event 가 없으면 조용히 넘어감: 테스트용 가짜 io)."""
+        self.log_rec['events'].append([time.strftime('%H:%M:%S'), icon, text])
         f = getattr(self.io, 'event', None)
         if f:
             f(icon, text)
+
+    def slot_put(self, how):
+        """이 칸에 공구가 어떻게 놓였나 기록 (mission_record.slot_put 의 how). io 에 없으면 넘어감 (테스트용 가짜 io)."""
+        self.log_rec['put'] = self.log_rec['put'] or how
+        f = getattr(self.io, 'set_slot_put', None)
+        if f and self.slot:
+            try:
+                f(self.slot, how)
+            except Exception:
+                pass                                 # 기록 실패는 임무에 영향 없음
+
+    def begin_rec(self, kind):
+        self.log_rec.update(kind=kind, t0=time.strftime('%Y-%m-%d %H:%M:%S'))
+        f = getattr(self.io, 'slot_put', None)
+        try:
+            self.log_rec['slot_before'] = f(self.slot) if f and self.slot else None
+        except Exception:
+            self.log_rec['slot_before'] = None
+
+    def end_rec(self, result):
+        self.log_rec['result'] = result
+        f = getattr(self.io, 'mission_record', None)
+        if f:
+            try:
+                f(self.log_rec)
+            except Exception:
+                pass
 
     def state(self, s):
         self.io.set_state(s)
@@ -112,14 +144,19 @@ class FetchMission:
     def run(self):
         """끝나면 'DONE' / 'FAILED' / 'STOPPED' 를 돌려준다. 하는 동안 녹화 (녹화 노드가 켜져 있으면)."""
         self.rec(f'start fetch-{self.tool}')
+        self.begin_rec('fetch')
+        result = 'ERROR'
         try:
-            return self._run()
+            result = self._run()
+            return result
         except Cancelled:
             self.state('STOPPED')
             self.io.say('멈췄어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
-            return 'STOPPED'
+            result = 'STOPPED'
+            return result
         finally:
             self.rec('stop')
+            self.end_rec(result)
 
     def rec(self, cmd):
         f = getattr(self.io, 'record', None)
@@ -161,6 +198,7 @@ class FetchMission:
         self.ev('🦾', f'{self.name} 집으러 감' + (f' ({self.slot}번 칸)' if self.slot else ''))
         io.say(f'네, {self.name} 가져다 드릴게요.')
         how = self.pick_by_policy() if self.policy else 'coord1'
+        self.log_rec['pick'] = {'ok': 'policy', 'coord': 'coord_after_policy', 'coord1': 'coord'}.get(how, 'failed')
         if how == 'FAILED':
             return self.fail()
         if how != 'ok' and not self.pick_by_path(start=P3 if how == 'coord' else 1):
@@ -208,6 +246,7 @@ class FetchMission:
         r = self.release()
         if r != 'OK':
             return r
+        self.slot_put('given_out')                    # 사람이 가져감: 다음에 이 칸에 있으면 손으로 놓은 것
         self.state('DONE')
         self.ev('🏁', '건네기 끝')
         io.say('필요하면 또 불러 주세요.')
@@ -241,6 +280,7 @@ class FetchMission:
             self.ev('🧠', f'{self.name} 정책으로 잡기 ({self.slot}번 칸)')
             self.policy_mid = True
             r = io.run_policy('grasp', self.tool, self.slot)
+            self.log_rec['policy'].append(r['reason'] if r else 'no_node')
             if r is None:                                                # 정책 노드가 없음: 칸 위에 그대로 → 좌표로
                 self.policy_mid = False
                 self.ev('⚠️', '정책 노드 없음 → 좌표로 집기')
@@ -359,6 +399,7 @@ class FetchMission:
                 self.io.say('팔을 정리하지 못했어요. 공구를 손으로 빼 주세요.')
                 return self.fail()
             self.policy_mid = False
+            self.slot_put('policy_retreat')          # 잡던 중 놓고 물러남: 공구가 밀렸을 수 있음
             self.state('DONE')
             self.ev('↩️', '잡던 것을 놓고 home')
             return 'DONE'
@@ -374,12 +415,15 @@ class FetchMission:
                 self.io.say('공구를 제자리에 넣지 못했어요. 손으로 빼 주세요.')
                 return self.fail()
             self.by_policy = self.near_slot = False  # 이미 넣었음 (아래에서 멈춰도 다시 place 하지 않게)
+            self.slot_put('policy_place')            # 쥐었던 자세 + 손목만 일자 (D51)
             if not self.home_from_p3():
                 self.io.say('넣다가 문제가 생겼어요.')
                 return self.fail()
         elif not self.arm(self.pick, after='idle', reverse=True):
             self.io.say('넣다가 문제가 생겼어요.')
             return self.fail()
+        else:
+            self.slot_put('coord')                   # 찍어 둔 좌표 경로 그대로 (가운데·일자)
         if self.gave == 'pose':
             self.turn_back()
         self.state('DONE')
@@ -657,14 +701,19 @@ class StoreMission(FetchMission):
 
     def run(self):
         self.rec(f'start store-{self.slot}')
+        self.begin_rec('store')
+        result = 'ERROR'
         try:
-            return self._run()
+            result = self._run()
+            return result
         except Cancelled:
             self.state('STOPPED')
             self.io.say('멈췄어요.')
-            return 'STOPPED'
+            result = 'STOPPED'
+            return result
         finally:
             self.rec('stop')
+            self.end_rec(result)
 
     def _run(self):
         io = self.io
@@ -773,8 +822,14 @@ def recover(io, tool, gave, yaw=0.0, pick=None, slot=None, by_policy=False, poli
     by_policy / policy_mid: 정책으로 쥐었나 / 정책이 잡는 중에 멈췄나 (D40)"""
     m = FetchMission(io, tool, pick=pick, slot=slot)
     m.gave, m.hand_yaw, m.by_policy, m.policy_mid, m.near_slot = gave, yaw, by_policy, policy_mid, near_slot
+    m.begin_rec('recover')
+    result = 'ERROR'
     try:
-        return m.put_back()
+        result = m.put_back()
+        return result
     except Cancelled:
         m.state('STOPPED')
-        return 'STOPPED'
+        result = 'STOPPED'
+        return result
+    finally:
+        m.end_rec(result)

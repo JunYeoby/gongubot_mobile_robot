@@ -55,6 +55,7 @@ from mobile_robot_common import geometry as geo
 from mobile_robot_common import handover
 from mobile_robot_common.diag import diag_logger
 from .fetch_mission import FetchMission, StoreMission, pick_path, recover
+from . import mission_record
 
 SEQ_FILE = os.path.expanduser('~/tray_seq.json')
 
@@ -193,6 +194,16 @@ class MissionNode(Node):
 
     def log(self, text):
         self.get_logger().info(text)                 # 자세한 기록은 파일로 (터미널엔 event 만)
+
+    # 임무 기록 (12-10, mission_record): FetchMission 이 부름. 실패해도 임무에 영향 없음 (부르는 쪽이 예외를 삼킴)
+    def mission_record(self, rec):
+        mission_record.write(rec)
+
+    def slot_put(self, slot):
+        return mission_record.slot_put(slot)
+
+    def set_slot_put(self, slot, how):
+        mission_record.set_slot_put(slot, how)
 
     def event(self, icon, text):
         """터미널 한 줄 사건 (event_console 이 찍음)."""

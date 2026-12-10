@@ -162,6 +162,35 @@ def main():
         print(f'\n성공 {len(ok)}/{len(rows)}번, start→grip 가장 짧음 {sgs[0]:.1f}s · 가운데 {sgs[len(sgs) // 2]:.1f}s · 가장 김 {sgs[-1]:.1f}s')
     for line in by_slot(rows):
         print(line)
+    ms = missions(sys.argv[1] if len(sys.argv) > 1 else '')
+    if ms:
+        print('')
+        for line in ms:
+            print(line)
+
+
+PUT_KO = {'coord': '좌표로 넣음', 'policy_place': '쥐었던 자리로 넣음', 'given_out': '사람이 가져감(→손으로 놓음)',
+          'policy_retreat': '잡다 멈춰 놓음'}
+PICK_KO = {'policy': 'ACT 로 잡음', 'coord': '좌표로 잡음', 'coord_after_policy': 'ACT 실패 → 좌표', 'failed': '못 잡음'}
+
+
+def missions(arg):
+    """임무 기록(mission.jsonl, 12-10): 임무마다 한 줄. 잡기 전 그 칸이 어떻게 놓여 있었나 → ACT 로 잡았나."""
+    out = []
+    for p in [f.replace('il_grasp.jsonl', 'mission.jsonl') for f in files(arg)]:
+        if not os.path.exists(p):
+            continue
+        for line in open(p, encoding='utf-8'):
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            before = (m.get('slot_before') or {}).get('how')
+            out.append(f'🗂️ {m.get("t0", "")[-8:]} {m.get("kind")} {m.get("tool")} {m.get("slot")}번 칸 | 그 전: {PUT_KO.get(before, before or "모름")}'
+                       f' | {PICK_KO.get(m.get("pick"), m.get("pick") or "-")}'
+                       + (f' (정책 {"·".join(m["policy"])})' if m.get('policy') else '')
+                       + f' | 넣기: {PUT_KO.get(m.get("put"), m.get("put") or "-")} | {m.get("result")}')
+    return out
 
 
 def by_slot(rows):

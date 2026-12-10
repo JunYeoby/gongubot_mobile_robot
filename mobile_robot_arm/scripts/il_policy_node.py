@@ -481,7 +481,7 @@ class PolicyServer:
                         time.sleep(0.3)                      # 들어 올린 뒤 부하가 자리 잡게 (팔은 힘 유지 중)
                         trace['stop'].set()
                     rec[phase] = self.snapshot(currents=phase != 'grip')   # 쥐는 순간은 루프 안이라 자세만 (안 기다림)
-                    if phase in ('held', 'lifted'):
+                    if phase in ('start', 'held', 'lifted'):         # start = 정책이 처음 본 장면 (12-10: 못 잡은 판을 사진으로 비교)
                         rec[phase]['img'] = self.save_imgs(rec['time'], phase)
                 try:
                     reason, q, msg = G.grasp(self.arm, self.cams, self.infer_fn(slot, f'grasp the {tool}'), p3, p4,
@@ -500,6 +500,8 @@ class PolicyServer:
                     if ptrace:                               # 열: 시각, 실제 자세 ARM, 정책 목표 ARM, 그때까지 멈춤 수
                         rec['policy_trace'] = {'joints': list(c.ARM), 'rows': ptrace}
                     rec['reason'] = locals().get('reason', 'error')
+                    if rec['reason'] != 'ok':                # 못 잡은 판: 끝난 뒤 장면도 (공구가 밀렸나, 12-10)
+                        rec['end_img'] = self.save_imgs(rec['time'], 'end')
                     self.save_record(rec)
                 if reason in ('ok', 'stopped_holding'):
                     self.q_grasp[slot] = q
