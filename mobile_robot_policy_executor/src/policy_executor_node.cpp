@@ -348,6 +348,7 @@ int main(int argc, char ** argv)
   rclcpp::executors::MultiThreadedExecutor ex(rclcpp::ExecutorOptions(), 2);
   ex.add_node(node);
   ex.spin();
+  say("✅", "종료 완료");   // 파이썬 노드들과 같게 끝난 줄 (Ctrl+C 때 rclcpp 의 signal_handler 줄 다음)
   rclcpp::shutdown();
   return 0;
 }

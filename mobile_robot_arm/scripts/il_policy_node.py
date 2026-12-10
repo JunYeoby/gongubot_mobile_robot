@@ -51,7 +51,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 class PolicyServer:
     def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None,
-                 top_ref='', debug=True, ros_threads=2, executor='py'):
+                 top_ref='', debug=True, ros_threads=2, executor='cpp'):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -691,8 +691,8 @@ def main():
     ap.add_argument('--ros-threads', type=int, default=2, help='ROS 실행기 스레드 수 (예전 4, 최소 2, D69)')
     ap.add_argument('--gil-switch-ms', type=float, default=1.0,
                     help='파이썬 스레드 차례 넘기는 간격 ms (파이썬 기본 5). 잡기 루프가 GIL 을 덜 기다리게 (0 = 손대지 않음, D69)')
-    ap.add_argument('--executor', choices=['py', 'cpp'], default='py',
-                    help='팔에 보내는 쪽: py = 이 노드 (예전 그대로) / cpp = C++ policy_executor (먼저 켜 둠, 12-10 C++ 전환 ②)')
+    ap.add_argument('--executor', choices=['py', 'cpp'], default='cpp',
+                    help='팔에 보내는 쪽: cpp = C++ policy_executor (기본, 먼저 켜 둠, D75 실기 확인) / py = 이 노드 (예전 방식, 되돌리기)')
     ap.add_argument('--debug', action=argparse.BooleanOptionalAction, default=True,
                     help='진단 기록 전부 (관절 15 Hz·멈춤 원인·사진·전류). 시연은 --no-debug (안전 동작은 같음, 12-10)')
     a = ap.parse_args()

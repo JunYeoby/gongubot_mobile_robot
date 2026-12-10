@@ -6,7 +6,7 @@
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
 ## ★ 12-10 (D57~D75)
-- **C++ ② 코드 끝, 실기 전 (D75)**: `mobile_robot_policy_executor` (C++ 실행 노드, gtest 로 파이썬 잡기 루프와 25,619 틱 같음) +
+- **C++ ② 끝 (D75, 실기 3판 3.0초대·멈춰 ok, 기본 `--executor cpp`)**: `mobile_robot_policy_executor` (C++ 실행 노드, gtest 로 파이썬 잡기 루프와 25,619 틱 같음) +
   `ActionChunk.msg`·`PolicyExec.action` + 정책 노드 `--executor cpp` (기본 py 그대로). 실기: 팔 받치고 멈춰·유지부터 → 잡기 판 비교(report ⚙️·🎞️).
 - **ACT 빠른 조정 마무리 (D69~D73)**: ROS 스레드 2·GIL 1ms, 켤 때 미리 돌리기 45번(첫 잡기 느림 해결, 3.4초), 멈춰 정상.
   남은 끊김은 **D70 (A): 파이썬 = 추론만 → C++ policy_executor 가 큐·안전·JTC 짧은 궤적** 으로. 구조 근거 D71 (ROBOTIS·LeRobot 코드 비교).
