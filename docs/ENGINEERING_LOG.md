@@ -814,3 +814,12 @@ flowchart TB
   공통 3개 = 우리 B 안의 경계 타입과 같음. 모듈 전용도 **서버·다른 모듈이 읽는 것이면** 공용에 둬도 B 와 맞음 (RMF 도 rmf_door_msgs·rmf_lift_msgs 처럼 장치별 타입을 공용 저장소에 둠).
   기준 한 줄: "로봇 밖에서 누가 읽나?" 읽으면 공용, 로봇 안에서만 쓰면(RunPolicy·ArmMove) 각 로봇 패키지. 확인할 것: MobilePose 는 표준 PoseStamped + module_id 로 충분한지,
   작업 결과·취소(task_id)가 TaskEvent 에 들어가는지, 공통 메시지에 module_id 필드가 있는지.
+
+## D63 (12-10 11:40) 음성·LLM 기둥(5090 ai_service) 팀 설계: 독립 에이전트 2명 교차 검증
+- 결론 (두 명 Q1~Q6 같음): STT 는 작업대 노트북(문장만 5090 으로) / LLM 결과는 main_service 하나에만 → DB 로 칸·로봇 결정 → TaskCommand /
+  "멈춰"는 노트북 규칙이 먼저 잡아 로봇에 바로 (LLM·서버 안 거침, 음성 멈춰 ≠ 비상정지) / LLM 출력은 JSON 스키마 강제 + 두 번 검증 /
+  LLM 은 "무엇을"만, 칸·로봇은 main_service / 1.5초 넘으면 규칙. 서빙은 Ollama 권장(데모, 학습과 GPU 나눠 쓰기).
+- 근거: Home Assistant·Alexa (호출어는 기기), SayCan (LLM 은 후보, 실행 가능 여부는 로봇 쪽), ROSA, vLLM·Ollama·llama.cpp 구조화 출력, ISO 13850.
+- 갈린 점: VoiceIntent 를 노트북이 발행(ai_service 는 HTTP 만) vs ai_service 가 rclpy 로 발행 → 문서 기본안 = 노트북 (5090 이 죽어도 규칙 결과가 같은 길).
+- 다른 세션의 설계 메모는 저장소·팀 저장소·노트북 문서·아티팩트에서 못 찾음 (Confluence 는 검색 크레딧 소진).
+- 문서: `docs/VOICE_LLM_DESIGN.md` (팀 공용, 모바일 명령 총정리 5장), 모바일 세부는 `LLM_HANDOFF.md`.

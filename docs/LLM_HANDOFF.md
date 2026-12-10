@@ -1,6 +1,7 @@
 # 5090 LLM ↔ 모바일 로봇: 음성 명령 연결 명세 (팀원·팀원 AI 용)
 
 > 작성 2026-12-10 · 모바일 모듈 담당 이준엽 (`JunYeoby/gongubot_mobile_robot`, 브랜치 `feat/il-mission`)
+> **팀 전체 구조(5090 에서 세 모듈로 뿌리는 기둥)는 `VOICE_LLM_DESIGN.md`. 이 문서는 모바일 명령 세부.**
 > **이 문서 하나만 읽고 LLM 쪽을 짤 수 있게** 썼습니다. 근거 코드: `mobile_robot_voice/mobile_robot_voice/command_rules.py`,
 > 시험 문장: `tests/test_command_rules.py`, 토픽 전체: `docs/INTERFACES.md`.
 
