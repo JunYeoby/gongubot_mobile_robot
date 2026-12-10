@@ -810,3 +810,7 @@ flowchart TB
 - 갈린 점: 한 명은 서버→로봇을 액션(ExecuteTask), 한 명은 **토픽(request/status) + 서비스(cancel)** — domain_bridge 의 액션 중계가 확인 안 됨. → 확인 필요.
 - 같이 지킬 것: 노드 코드에 절대 토픽 이름("/mission/...") 금지 → launch 에서 namespace, robot_id 필드도 남김(DB·브리지 실수 대비),
   모르는 type 은 바로 REJECTED, 같은 task_id 재전송은 한 번만 실행, factory_msgs 는 필드 '추가만' 규칙, 브리지는 factory_msgs 타입만 넘김.
+- 12-10 11:10 팀원 안 (`factory_interfaces/msg`: 공통 ModuleState·TaskCommand·TaskEvent + 모듈 전용 AssemblyTrayState·MobilePose·OpenarmToolState) 비교:
+  공통 3개 = 우리 B 안의 경계 타입과 같음. 모듈 전용도 **서버·다른 모듈이 읽는 것이면** 공용에 둬도 B 와 맞음 (RMF 도 rmf_door_msgs·rmf_lift_msgs 처럼 장치별 타입을 공용 저장소에 둠).
+  기준 한 줄: "로봇 밖에서 누가 읽나?" 읽으면 공용, 로봇 안에서만 쓰면(RunPolicy·ArmMove) 각 로봇 패키지. 확인할 것: MobilePose 는 표준 PoseStamped + module_id 로 충분한지,
+  작업 결과·취소(task_id)가 TaskEvent 에 들어가는지, 공통 메시지에 module_id 필드가 있는지.
