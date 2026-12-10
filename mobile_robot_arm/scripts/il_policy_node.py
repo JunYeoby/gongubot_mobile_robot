@@ -647,8 +647,13 @@ class PolicyServer:
 
 def main():
     def quiet_shutdown(args):                                # Ctrl+C 때 다른 스레드의 실행기가 내는 긴 오류는 숨김
-        if args.exc_type.__name__ not in ('ExternalShutdownException', 'KeyboardInterrupt'):
-            sys.__excepthook__(args.exc_type, args.exc_value, args.exc_traceback)
+        if args.exc_type.__name__ in ('ExternalShutdownException', 'KeyboardInterrupt'):
+            return
+        # 12-10: Ctrl+C 로 ROS 가 먼저 닫히면 팔 도우미 실행기 스레드가 'context is not valid' (RCLError) 를 냄 → 끄는 중의 소음.
+        # 그 문구일 때만 숨김 (다른 RCLError 는 그대로 보임)
+        if args.exc_type.__name__ == 'RCLError' and 'context is not valid' in str(args.exc_value):
+            return
+        sys.__excepthook__(args.exc_type, args.exc_value, args.exc_traceback)
     threading.excepthook = quiet_shutdown
     ap = argparse.ArgumentParser()
     ap.add_argument('--slot1', default='', help='1번 칸 모델: 폴더 또는 Hub 이름 leeswallow/act_grasp_slot1 (없으면 1번 칸은 좌표로)')

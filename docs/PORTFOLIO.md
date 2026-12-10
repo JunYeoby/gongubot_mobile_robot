@@ -100,6 +100,8 @@ ROS 2 Jazzy, ros2_control(JointTrajectoryController, Dynamixel), LeRobot 0.4.4 A
 - 임무 기록: 임무마다 'ACT 로 잡았나·좌표로 잡았나·그 칸이 그 전에 어떻게 놓였나' (D60) → 실패를 '놓임새' 같은 원인과 묶어 봄.
 - 데이터·모델 공개 (LeRobot 기본 방식, D65): 데이터 https://huggingface.co/datasets/leeswallow/gongubot_grasp ,
   모델 https://huggingface.co/leeswallow/act_grasp_slot1 · https://huggingface.co/leeswallow/act_grasp_slot2
+- ACT 끊김을 재서 원인을 좁힘: 기록으로 '추론 튐 vs sleep 늦게 깸', py-spy 로 ROS 실행기가 GIL 을 5배 더 쥠, '켠 뒤 첫 잡기만 느림' → 미리 돌리기로 해결 (D59~D73).
+  남은 것은 LeRobot async 구조 + C++ 안전 층으로 (D70·D71).
 - 진단 기록은 `--debug`/`--no-debug` 로 나눔 (안전 동작은 같게, 기록이 느림의 원인인지 켬·끔 비교, D64).
 - 팀 정리: 인터페이스 이름은 팀(조립 셀)에 맞추고, 모듈 안쪽(팔 빌려주기·옮기는 방식)은 우리 방식 + 그쪽의 파이썬↔C++ 숫자 비교 시험을 확인 도구로 (D58).
 
