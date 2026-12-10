@@ -7,11 +7,11 @@
 //   hinge_r  : 경첩 축(둥근 부분) 반지름 [mm] + 여유는 clear 로
 // 출력: PLA/PETG, 노즐 0.4, 층 0.2, 벽 3줄, 채움 40% 이상, 서포트 없음 (삼각형 면을 바닥에)
 
-angle   = 75;    // [도]
+angle   = 45;    // [도]
 width   = 34;    // [mm]
-leg     = 38;    // [mm]
-hinge_r = 4;     // [mm]
-clear   = 1.0;   // 경첩 축 둘레 여유 [mm]
+leg     = 32;    // [mm]
+hinge_r = 4.5;    // [mm]
+clear   = 1.2;   // 경첩 축 둘레 여유 [mm]
 tie_w   = 5.2;   // 케이블타이 폭 4.8mm 용 구멍 [mm]
 tie_h   = 2.4;   // 케이블타이 두께 구멍 [mm]
 tie_in  = 2.2;   // 면에서 구멍까지 살 두께 [mm]
@@ -30,7 +30,7 @@ module tie_hole(a, d) {
 difference() {
   linear_extrude(height = width) tri2d();
   translate([0,0,-1]) cylinder(r = hinge_r + clear, h = width + 2, $fn = 64);   // 경첩 축 자리
-  for (d = [leg*0.45, leg*0.8]) {
+  for (d = [leg*0.47, leg*0.72]) {   // 45° 처럼 좁으면 구멍끼리·빗면과 살이 얇아지지 않게
     tie_hole(0, d);
     tie_hole(angle, d);
   }

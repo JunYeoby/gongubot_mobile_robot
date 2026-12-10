@@ -12,7 +12,7 @@
 
 ## 파일
 - `hinge_wedge.scad` : 치수를 바꿀 수 있는 원본 (OpenSCAD). 재서 값만 바꾸고 F6 → STL 내보내기
-- `hinge_wedge_60deg.stl`·`75deg`·`90deg` : 기본 치수(폭 34, 길이 38, 경첩 반지름 4 mm)로 미리 뽑은 것
+- **`hinge_wedge_45deg.stl` : 이걸 뽑으면 됨** (12-10 사용자 치수: 각도 45°, 판 3.5cm → 폭 34·길이 32 mm, 경첩 축 반지름 4.5 mm + 여유 1.2 mm)
 - `make_stl.py` : 같은 모양을 파이썬으로 (OpenSCAD 없이 STL 만들 때)
 
 ## 재야 할 것 (출력 전에 꼭)

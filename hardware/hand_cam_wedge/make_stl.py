@@ -7,13 +7,13 @@ import trimesh
 from manifold3d import CrossSection, Manifold
 
 
-def wedge(angle=75, width=34, leg=38, hinge_r=4, clear=1.0, tie_w=5.2, tie_h=2.4, tie_in=2.2):
+def wedge(angle=45, width=34, leg=32, hinge_r=4.5, clear=1.2, tie_w=5.2, tie_h=2.4, tie_in=2.2):
     a = math.radians(angle)
     tri = CrossSection([[(0, 0), (leg, 0), (leg * math.cos(a), leg * math.sin(a))]])
     body = tri.extrude(width)
     hole = Manifold.cylinder(width + 2, hinge_r + clear, hinge_r + clear, 96).translate((0, 0, -1))
     body = body - hole
-    for d in (leg * 0.45, leg * 0.8):
+    for d in (leg * 0.47, leg * 0.72):
         # 아래 판 면(0°): 면 위쪽 tie_in 안쪽
         c = Manifold.cube((tie_w, tie_h, width + 2)).translate((d - tie_w / 2, tie_in, -1))
         body = body - c
@@ -31,6 +31,6 @@ def save(m, path):
 
 
 if __name__ == '__main__':
-    for ang in (60, 75, 90):
+    for ang in (45,):
         t = save(wedge(angle=ang), f'hinge_wedge_{ang}deg.stl')
         print(ang, 'watertight', t.is_watertight, 'vol cm3', round(t.volume / 1000, 1), 'bbox', np.round(t.extents, 1))
