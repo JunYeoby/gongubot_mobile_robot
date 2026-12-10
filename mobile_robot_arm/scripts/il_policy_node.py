@@ -51,7 +51,7 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 class PolicyServer:
     def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None,
-                 top_ref='', debug=True, ros_threads=2):
+                 top_ref='', debug=True, ros_threads=2, executor='py'):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -122,6 +122,14 @@ class PolicyServer:
         # 미션 상태는 한 줄로 순서대로 (여러 스레드가 동시에 받으면 늦게 처리된 CHECK 가 PICK 을 덮어써 카메라를 껐다 켰음, 12-09)
         self.node.create_subscription(String, '/mission/state', self.on_mission, latched,
                                       callback_group=MutuallyExclusiveCallbackGroup())
+        # 실행 방식 (12-10, C++ 전환 ②): py = 지금처럼 이 노드가 45 Hz 로 팔에 보냄 / cpp = 추론만 하고 C++ policy_executor 가 보냄
+        self.exec_mode, self.cpp = executor, None
+        if executor == 'cpp':
+            from il_exec_ros import CppExecutor
+            self.cpp = CppExecutor(self.node, cb)
+            say('⚙️', '실행: C++ policy_executor (파이썬은 추론·묶음 보내기만)')
+        else:
+            say('⚙️', '실행: 파이썬 (이 노드가 팔에 보냄)')
         ActionServer(self.node, RunPolicy, '/policy/run', execute_callback=self.execute,
                      goal_callback=lambda g: GoalResponse.ACCEPT, cancel_callback=lambda g: CancelResponse.ACCEPT,
                      callback_group=cb)
@@ -347,6 +355,11 @@ class PolicyServer:
             return a.squeeze().cpu().numpy().tolist()
         return infer
 
+    def future(self, slot):
+        from il_exec_ros import future_fn
+        policy, pre, post, dev, _ = self.models[slot]
+        return future_fn(policy, post)
+
     def warm(self, slot, rounds=45):
         """켤 때 정책을 실제 잡기처럼 여러 번 돌려 둠 (팔은 안 움직임, 명령도 안 보냄).
         12-10 D72: 켠 뒤 **첫 잡기만** 유독 느림 (8.9·6.4·6.0초, 시간 초과도 첫 판) → 한 번만 돌리면 GPU·cuDNN·메모리 준비가 덜 됨.
@@ -457,7 +470,8 @@ class PolicyServer:
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
                        'infer': {}, 't_goal': t_goal, 'speed': self.slot_speed.get(slot, self.speed), 'lift_vel': G.LIFT_VEL,
-                       'blend': self.slot_blend.get(slot, 0.0), 'stalls': [], 'top_shift': self.top_last}
+                       'blend': self.slot_blend.get(slot, 0.0), 'stalls': [], 'top_shift': self.top_last,
+                       'executor': self.exec_mode}
 
                 def on_stall_demo(kind, sec, detail=''):     # 시연: 원인 조사(/proc·nvidia-smi) 없이 한 줄만, 기록만 하는 작은 지연은 조용히
                     rec['stalls'].append({'kind': kind, 'sec': round(sec, 3), 'detail': detail})
@@ -510,7 +524,8 @@ class PolicyServer:
                                              reset=self.models[slot][0].reset, on_stall=on_stall if self.debug else on_stall_demo,
                                              watch=self.watch if self.stall_stacks else None,
                                              empty_check=self.empty_check if self.empty_ref is not None else None,
-                                             start={m: here[m] for m in c.ARM}, trace=ptrace)
+                                             start={m: here[m] for m in c.ARM}, trace=ptrace,
+                                             executor=self.cpp, future=self.future(slot) if self.cpp else None)
                 finally:
                     if self.stall_stacks:
                         self.watch(False)
@@ -676,6 +691,8 @@ def main():
     ap.add_argument('--ros-threads', type=int, default=2, help='ROS 실행기 스레드 수 (예전 4, 최소 2, D69)')
     ap.add_argument('--gil-switch-ms', type=float, default=1.0,
                     help='파이썬 스레드 차례 넘기는 간격 ms (파이썬 기본 5). 잡기 루프가 GIL 을 덜 기다리게 (0 = 손대지 않음, D69)')
+    ap.add_argument('--executor', choices=['py', 'cpp'], default='py',
+                    help='팔에 보내는 쪽: py = 이 노드 (예전 그대로) / cpp = C++ policy_executor (먼저 켜 둠, 12-10 C++ 전환 ②)')
     ap.add_argument('--debug', action=argparse.BooleanOptionalAction, default=True,
                     help='진단 기록 전부 (관절 15 Hz·멈춤 원인·사진·전류). 시연은 --no-debug (안전 동작은 같음, 12-10)')
     a = ap.parse_args()
@@ -695,7 +712,7 @@ def main():
         cv2.setNumThreads(1)
     PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks,
                  slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2},
-                 top_ref=a.top_ref, debug=a.debug, ros_threads=a.ros_threads).spin()
+                 top_ref=a.top_ref, debug=a.debug, ros_threads=a.ros_threads, executor=a.executor).spin()
 
 
 if __name__ == '__main__':

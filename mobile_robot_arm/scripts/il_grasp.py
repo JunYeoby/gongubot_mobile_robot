@@ -96,9 +96,106 @@ def retreat(arm, p3, p4, holding, stop=None):
     _go(arm, p3, c.GRIP_OPEN, stop)
 
 
+def exec_goal(p3, p4, start, deep, run_max, speed):
+    """C++ policy_executor 목표 (PolicyExec.action). 숫자는 모두 이 파일·il_core 의 것 → 파이썬 루프와 같은 규칙."""
+    return {'p3': [p3[m] for m in c.ARM], 'p4': [p4[m] for m in c.ARM], 'start': [start[m] for m in c.ARM],
+            'deep': deep, 'deep_stop': DEEP_STOP, 'far': FAR, 'run_max': run_max, 'speed': speed,
+            'grip_open': c.GRIP_OPEN, 'grip_firm': c.GRIP_FIRM, 'step': c.STEP, 'sub': c.SUB, 'fps': float(c.FPS),
+            'latch_n': LATCH_N, 'after_grip': AFTER_GRIP, 'grace': GRACE}
+
+
+def _exec_loop(ex, arm, read_cams, infer, future, p3, p4, start, deep, stop, run_max, speed, st, stalled, note, feedback,
+               trace, now, sleep, t0):
+    """C++ 실행 모드의 파이썬 쪽 (12-10, C++ 전환 ②): 정책 한 스텝마다 화면 → 추론 → 묶음 보내기.
+    팔에 보내는 건 C++ 만. 여기서 멈춰·카메라 끊김·느린 추론은 지금과 같게 판단하고, 그만둘 땐 C++ 목표를 취소.
+    돌려줌: (why, stop_src, latched(쥠이면 True·아니면 None), q_grasp, slow_t, 스텝 수). why '' = 쥐고 1초 지남(정상)."""
+    import numpy as np
+    step_dt = 1.0 / (c.FPS * speed)
+    ok, msg = ex.start(exec_goal(p3, p4, start, deep, run_max, speed))
+    if not ok:
+        raise RuntimeError(f'C++ 실행 노드가 목표를 안 받음: {msg}')
+    why, stop_src, slow_t, k, gripped = '', '', 0.0, 0, False
+
+    def cancel(reason, src=''):
+        ex.cancel()
+        return reason, src
+    while True:
+        tic = now()
+        r = ex.result()
+        if r is not None:
+            break
+        s = stop()
+        if s:
+            why, stop_src = cancel('stopped', s)
+            break
+        imgs, s = read_cams()
+        if s:
+            why, stop_src = cancel('stopped', s)
+            break
+        fq = arm.follower()
+        obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
+        for key, img in imgs.items():
+            obs[f'observation.images.{key}'] = img
+        t_inf = now()
+        act = list(infer(obs))
+        dt = now() - t_inf
+        st['mean_ms'] = (st['mean_ms'] * st['n'] + dt * 1000) / (st['n'] + 1)
+        st['n'] += 1
+        st['max_ms'] = max(st['max_ms'], dt * 1000)
+        if st['n'] > 1 and LOG_INFER < dt <= SLOW_INFER:
+            stalled('infer_minor', dt, count=False)
+        if st['n'] > 1 and dt > SLOW_INFER:                   # 늦은 화면으로 만든 동작은 안 보냄 (C++ 는 받아 둔 다음 동작을 이어 감)
+            slow_t = max(slow_t, dt)
+            stalled('infer', dt)
+            if slow_t > GRACE or st['stalls'] > MAX_STALLS:
+                why, _ = cancel('slow')
+                break
+            continue
+        acts = [act]
+        if future:
+            try:
+                acts += [list(a) for a in future()]
+            except Exception:
+                pass                                            # 앞으로 할 동작을 못 꺼내면 지금 동작만 (C++ 는 묶음 끝에서 섬)
+        ex.publish(now(), step_dt, acts)
+        if trace is not None:
+            trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
+                         + [round(act[i], 4) for i in range(len(c.ARM))] + [st['stalls'], 0.0, round(dt * 1000, 1), 0.0, 0.0])
+        if not gripped and ex.latched():
+            gripped = True
+            note('grip')
+        if feedback:
+            feedback('policy', now() - t0, k)
+        k += 1
+        sleep(max(0.0, step_dt - (now() - tic)))
+    r = ex.wait_result(2.0) if why else r                       # 취소했으면 C++ 가 그 자리 유지하고 끝낼 때까지
+    r = r or {}
+    latched = True if r.get('latched') else None
+    q = r.get('q_grasp') or []
+    q_grasp = {m: q[i] for i, m in enumerate(c.ARM)} if len(q) == 5 else None
+    st['exec'] = {x: r.get(x) for x in ('reason', 'n_actions', 'chunks', 'future_used', 'clamped', 'tick_max_ms', 'late_max_ms')}
+    st['depth_max'] = r.get('depth_max', 0.0)
+    if r.get('clamped'):
+        st['clamped'] = r['clamped']
+    if not why:
+        cr = r.get('reason', 'error')
+        if cr == 'held':
+            why = ''
+        elif cr == 'stopped':
+            why, stop_src = 'stopped', stop_src or r.get('message', '') or 'C++'
+        elif cr in ('too_deep', 'too_far', 'timeout', 'slow'):
+            why = cr
+            if cr == 'too_deep':
+                st['depth_stop'] = round(r.get('depth_stop', 0.0), 3)
+        else:
+            raise RuntimeError(f'C++ 실행 오류: {r.get("message", cr)}')
+    return why, stop_src, latched, q_grasp, slow_t, k
+
+
 def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, grasp_min=GRASP_MIN,
           now=time.time, sleep=time.sleep, check_empty=False, mark=None, stats=None, speed=1.0,
-          reset=None, on_stall=None, watch=None, empty_check=None, start=None, trace=None):
+          reset=None, on_stall=None, watch=None, empty_check=None, start=None, trace=None,
+          executor=None, future=None):
     """칸 위(p3)에서 시작해 잡고 위로 빼기. (reason, q_grasp, 말).
     mark(phase): 기록용 (start=칸 위, grip=쥐기 시작, held=쥐고 1초 뒤, lifted=들어 올린 뒤). 팔 동작에는 영향 없음.
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
@@ -109,6 +206,10 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
            (12-10, 끊김·블렌딩 비교 + 루프가 어디서 멈췄나: 일하는 시간 vs 쉬었다 늦게 깨어남).
            이미 잰 값만 붙임 (새로 읽지 않음) → 팔 동작·루프 시간에 영향 없음.
     reset: 정책의 쌓인 동작을 비우는 함수 (멈췄다 이어 갈 때). on_stall(kind, sec): 멈춤마다 (기록용, 원인 찾기).
+    executor: 넘기면 (12-10, C++ 전환 ②) 45 Hz 따라가기·안전 검사·쥠 고정은 C++ policy_executor 가 함.
+              여기서는 15 Hz(배속 곱)로 화면 → 추론 → 묶음 보내기만. 들기·빈손 확인·정리는 아래 그대로.
+              모양: start(목표 dict) → (ok, 말), publish(t0, dt, 동작들), result() → None(도는 중)/dict, latched(), cancel().
+    future: () → 지금 동작 뒤로 정책이 이미 계산해 둔 동작들 (C++ 가 파이썬이 늦을 때 이어 씀). 없으면 지금 동작만.
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
     import numpy as np
@@ -163,87 +264,92 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
                 if s:
                     return None, s
                 sleep(0.02)
-    while True:
-        tic = now()
-        if watch:
-            watch(True)                                         # 원인 찾기: 이 루프가 0.3초 넘게 안 돌면 모든 스레드 위치를 파일로 (D44)
-        if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
-            t_cam = now()
-            imgs, s = read_cams()
-            t_cam = now() - t_cam
-            if s:
-                why, stop_src = 'stopped', s
+    if executor is not None:
+        why, stop_src, latched, q_grasp, slow_t, tick = _exec_loop(
+            executor, arm, read_cams, infer, future, p3, p4, dict(start or p3), deep, stop, run_max, speed, st, stalled, note, feedback,
+            trace, now, sleep, t0)
+    else:
+        while True:
+            tic = now()
+            if watch:
+                watch(True)                                         # 원인 찾기: 이 루프가 0.3초 넘게 안 돌면 모든 스레드 위치를 파일로 (D44)
+            if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
+                t_cam = now()
+                imgs, s = read_cams()
+                t_cam = now() - t_cam
+                if s:
+                    why, stop_src = 'stopped', s
+                    break
+                fq = arm.follower()                                 # 화면을 받은 뒤의 자세 (기다렸으면 그 사이 자세)
+                obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
+                for k, img in imgs.items():
+                    obs[f'observation.images.{k}'] = img
+                t_inf = now()
+                act = list(infer(obs))
+                dt = now() - t_inf
+                st['mean_ms'] = (st['mean_ms'] * st['n'] + dt * 1000) / (st['n'] + 1)
+                st['n'] += 1
+                st['max_ms'] = max(st['max_ms'], dt * 1000)
+                if st['n'] > 1 and LOG_INFER < dt <= SLOW_INFER:
+                    stalled('infer_minor', dt, count=False)
+                if st['n'] > 1 and dt > SLOW_INFER:                 # 첫 추론은 GPU 준비로 느릴 수 있어 빼고 봄
+                    slow_t = max(slow_t, dt)
+                    stalled('infer', dt)
+                    if dt <= GRACE and st['stalls'] <= MAX_STALLS:
+                        # 이 결과(늦은 화면으로 만든 동작)는 버림: 목표 = 마지막으로 보낸 자세(그 자리 유지), 바로 새 화면으로 다시 추론
+                        target = dict(sent)
+                        s = stop()
+                        if s:
+                            why, stop_src = 'stopped', s
+                            break
+                        continue
+                target = {m: act[i] for i, m in enumerate(c.ARM)}
+                if trace is not None:
+                    trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
+                                 + [round(target[m], 4) for m in c.ARM] + [st['stalls'],
+                                 round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1), round(over_mx * 1000, 1)])
+                    tick_mx = over_mx = 0.0
+                if latched is None:
+                    want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
+                    closes = closes + 1 if want_close else 0
+                    if closes >= LATCH_N:
+                        latched, q_grasp = now(), dict(fq)
+                        note('grip')
+                g = c.GRIP_FIRM if latched else c.GRIP_OPEN
+                if feedback:
+                    feedback('policy', now() - t0, tick)
+            tick += 1
+            # 안전 검사 (보낼 값 기준, il_run_ros 와 같은 순서)
+            dep = c.depth(target, p3, p4)
+            st['depth_max'] = max(st.get('depth_max', 0.0), dep)
+            if dep > deep + DEEP_STOP:                              # 시연과 동떨어지게 깊음 = 정책이 이상함 → 멈춤
+                why, st['depth_stop'] = 'too_deep', round(dep, 3)
+            elif dep > deep:                                        # 시연 최대 근처: 멈추지 않고 기준 깊이까지만 (내려가기 방향으로만 되돌림)
+                target = dict(target)
+                for m in c.DOWN:
+                    target[m] -= (dep - deep) * (p4[m] - p3[m])
+                st['clamped'] = st.get('clamped', 0) + 1
+            elif max(abs(target[m] - p3[m]) for m in c.ARM) > FAR:
+                why = 'too_far'
+            elif now() - t0 > run_max:
+                why = 'timeout'
+            elif slow_t > GRACE or st['stalls'] > MAX_STALLS:
+                why = 'slow'
+            else:
+                s = stop()
+                if s:
+                    why, stop_src = 'stopped', s
+            if why:
                 break
-            fq = arm.follower()                                 # 화면을 받은 뒤의 자세 (기다렸으면 그 사이 자세)
-            obs = {'observation.state': np.array([fq[m] for m in c.NAMES], np.float32)}
-            for k, img in imgs.items():
-                obs[f'observation.images.{k}'] = img
-            t_inf = now()
-            act = list(infer(obs))
-            dt = now() - t_inf
-            st['mean_ms'] = (st['mean_ms'] * st['n'] + dt * 1000) / (st['n'] + 1)
-            st['n'] += 1
-            st['max_ms'] = max(st['max_ms'], dt * 1000)
-            if st['n'] > 1 and LOG_INFER < dt <= SLOW_INFER:
-                stalled('infer_minor', dt, count=False)
-            if st['n'] > 1 and dt > SLOW_INFER:                 # 첫 추론은 GPU 준비로 느릴 수 있어 빼고 봄
-                slow_t = max(slow_t, dt)
-                stalled('infer', dt)
-                if dt <= GRACE and st['stalls'] <= MAX_STALLS:
-                    # 이 결과(늦은 화면으로 만든 동작)는 버림: 목표 = 마지막으로 보낸 자세(그 자리 유지), 바로 새 화면으로 다시 추론
-                    target = dict(sent)
-                    s = stop()
-                    if s:
-                        why, stop_src = 'stopped', s
-                        break
-                    continue
-            target = {m: act[i] for i, m in enumerate(c.ARM)}
-            if trace is not None:
-                trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
-                             + [round(target[m], 4) for m in c.ARM] + [st['stalls'],
-                             round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1), round(over_mx * 1000, 1)])
-                tick_mx = over_mx = 0.0
-            if latched is None:
-                want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
-                closes = closes + 1 if want_close else 0
-                if closes >= LATCH_N:
-                    latched, q_grasp = now(), dict(fq)
-                    note('grip')
-            g = c.GRIP_FIRM if latched else c.GRIP_OPEN
-            if feedback:
-                feedback('policy', now() - t0, tick)
-        tick += 1
-        # 안전 검사 (보낼 값 기준, il_run_ros 와 같은 순서)
-        dep = c.depth(target, p3, p4)
-        st['depth_max'] = max(st.get('depth_max', 0.0), dep)
-        if dep > deep + DEEP_STOP:                              # 시연과 동떨어지게 깊음 = 정책이 이상함 → 멈춤
-            why, st['depth_stop'] = 'too_deep', round(dep, 3)
-        elif dep > deep:                                        # 시연 최대 근처: 멈추지 않고 기준 깊이까지만 (내려가기 방향으로만 되돌림)
-            target = dict(target)
-            for m in c.DOWN:
-                target[m] -= (dep - deep) * (p4[m] - p3[m])
-            st['clamped'] = st.get('clamped', 0) + 1
-        elif max(abs(target[m] - p3[m]) for m in c.ARM) > FAR:
-            why = 'too_far'
-        elif now() - t0 > run_max:
-            why = 'timeout'
-        elif slow_t > GRACE or st['stalls'] > MAX_STALLS:
-            why = 'slow'
-        else:
-            s = stop()
-            if s:
-                why, stop_src = 'stopped', s
-        if why:
-            break
-        sent = c.follow_step(sent, target, c.STEP / c.SUB)
-        arm.stream(sent, g, dt=0.01)
-        if latched and now() - latched > AFTER_GRIP:
-            break
-        tick_mx = max(tick_mx, now() - tic)
-        want = max(0.0, period - (now() - tic))
-        t_sl = now()
-        sleep(want)
-        over_mx = max(over_mx, now() - t_sl - want)           # 쉬라고 한 것보다 늦게 깬 시간 (다른 스레드가 파이썬을 쥐고 있으면 커짐)
+            sent = c.follow_step(sent, target, c.STEP / c.SUB)
+            arm.stream(sent, g, dt=0.01)
+            if latched and now() - latched > AFTER_GRIP:
+                break
+            tick_mx = max(tick_mx, now() - tic)
+            want = max(0.0, period - (now() - tic))
+            t_sl = now()
+            sleep(want)
+            over_mx = max(over_mx, now() - t_sl - want)           # 쉬라고 한 것보다 늦게 깬 시간 (다른 스레드가 파이썬을 쥐고 있으면 커짐)
     if watch:
         watch(False)                                            # 루프 끝: 아래 들기·정리 동작은 오래 걸려도 정상
 

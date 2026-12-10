@@ -379,3 +379,103 @@ def test_model_location_local_folder_or_hub_name(tmp_path):
     for p in ('~/il_models/act_grasp/060000', '/home/yeob/x', './a/b', 'noslash', 'a/b/c', '/a', 'a/'):
         assert not is_hub_id(p), p
     assert model_ok(str(tmp_path)) and model_ok('leeswallow/act_grasp_slot2') and not model_ok('~/없는/폴더/여기')
+
+
+# ---------- C++ 실행 모드 (12-10, C++ 전환 ②): 파이썬은 추론·묶음 보내기만, 끝난 이유로 들기·정리 ----------
+class FakeExec:
+    """C++ policy_executor 대신: 묶음을 n 개 받으면 reason 으로 끝남. 취소하면 stopped."""
+    def __init__(self, reason='held', after=6, q=None):
+        self.reason, self.after, self.q = reason, after, q
+        self.goal, self.chunks, self.canceled = None, [], False
+
+    def start(self, goal):
+        self.goal = goal
+        return True, ''
+
+    def publish(self, t0, dt, acts):
+        self.chunks.append((t0, dt, acts))
+
+    def latched(self):
+        return self.reason == 'held' and len(self.chunks) >= 3
+
+    def _r(self, reason):
+        return {'reason': reason, 'latched': self.latched(), 'q_grasp': self.q if self.latched() else [],
+                'n_actions': len(self.chunks), 'chunks': len(self.chunks), 'depth_stop': 1.9}
+
+    def result(self):
+        return self._r(self.reason) if len(self.chunks) >= self.after else None
+
+    def cancel(self):
+        self.canceled = True
+
+    def wait_result(self, sec):
+        return self._r('stopped')
+
+
+def run_exec(arm, ex, stop=lambda: '', future=None, speed=1.0):
+    clk = Clock()
+    return G.grasp(arm, Cams(), policy(P3, close_after=2), P3, P4, 1.4, stop, now=clk.now, sleep=clk.sleep,
+                   executor=ex, future=future, speed=speed, start=dict(P3)), clk
+
+
+def test_exec_held_lifts_like_python_path_and_sends_same_rules():
+    arm = Arm(grip_u=50.0)
+    q = [P3[m] + 0.01 for m in c.ARM]
+    ex = FakeExec('held', q=q)
+    (reason, qg, _), _ = run_exec(arm, ex, future=lambda: [[0.1] * 6, [0.2] * 6])
+    assert reason == 'ok' and qg == {m: q[i] for i, m in enumerate(c.ARM)}
+    assert arm.streams == 0                                 # 팔에 점을 보내는 건 C++ 만
+    assert arm.gos[-1][1] == c.GRIP_FIRM                    # 들기는 파이썬이 그대로
+    g = ex.goal
+    assert g['deep'] == 1.4 and g['deep_stop'] == G.DEEP_STOP and g['far'] == G.FAR and g['latch_n'] == G.LATCH_N
+    assert g['step'] == c.STEP and g['sub'] == c.SUB and g['grip_firm'] == c.GRIP_FIRM and len(g['p3']) == 5
+    t0, dt, acts = ex.chunks[0]
+    assert abs(dt - 1 / c.FPS) < 1e-12 and len(acts) == 3 and len(acts[0]) == 6   # 지금 동작 + 앞으로 할 동작
+
+
+def test_exec_chunk_interval_follows_speed():
+    ex = FakeExec('held')
+    (_, _, _), clk = run_exec(Arm(), ex, speed=1.2)
+    assert abs(ex.chunks[0][1] - 1 / (c.FPS * 1.2)) < 1e-12
+    assert abs((ex.chunks[1][0] - ex.chunks[0][0]) - 1 / (c.FPS * 1.2)) < 1e-6
+
+
+def test_exec_safety_stop_retreats_to_p3():
+    arm = Arm()
+    (reason, q, msg), _ = run_exec(arm, FakeExec('too_deep'))
+    assert reason == 'too_deep' and q is None and '1.90' in msg
+    assert arm.gos[-1] == (P3, c.GRIP_OPEN)
+
+
+def test_exec_stop_cancels_cpp_and_holds():
+    arm = Arm()
+    ex = FakeExec('held', after=10 ** 9)
+    n = {'k': 0}
+
+    def stop():
+        n['k'] += 1
+        return '멈춰' if n['k'] > 4 else ''
+    (reason, _, _), _ = run_exec(arm, ex, stop=stop)
+    assert ex.canceled and reason.startswith('stopped') and arm.gos == []
+    assert arm.holds                                        # 그 자리 유지 (열지 않음)
+
+
+def test_exec_bad_future_still_sends_current_action():
+    def bad():
+        raise RuntimeError('no queue')
+    ex = FakeExec('held')
+    run_exec(Arm(), ex, future=bad)
+    assert all(len(a) == 1 for _, _, a in ex.chunks)
+
+
+def test_exec_start_refused_raises_without_moving():
+    class Refuse(FakeExec):
+        def start(self, goal):
+            return False, 'busy'
+    arm = Arm()
+    try:
+        run_exec(arm, Refuse())
+        assert False
+    except RuntimeError as e:
+        assert 'busy' in str(e)
+    assert arm.gos == [] and arm.streams == 0

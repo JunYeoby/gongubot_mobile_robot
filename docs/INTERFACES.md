@@ -120,6 +120,8 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/arm/lend` | 서비스 SetBool | il_policy_node → arm_node | 모방학습 정책이 팔을 빌림(true)·돌려줌(false). 빌린 동안 `/arm/state` = `moving_policy`, 다른 팔 명령은 거절 (D40) | 🔴 시험 중 |
 | `/arm/lend_alive` | Bool | il_policy_node → arm_node | 빌린 동안 0.2초마다. 2초 끊기면 arm_node 가 거둠(stopped, 팔은 힘 유지) | 🔴 시험 중 |
 | `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat), 넣어줘 받기(receive: 손목 카메라로 공구 기다림)·쥐었나 확인(check). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
+| `/arm/policy_exec` | 액션 mobile_robot_interfaces/PolicyExec | il_policy_node(--executor cpp) → policy_executor(C++) | 잡기 따라가기를 C++ 에 맡김: 45 Hz(배속 곱)로 지금 동작을 따라가며 깊이·멂·시간·멈춰 검사, 쥠 고정. 결과 held/too_deep/too_far/timeout/slow/stopped (12-10, C++ 전환 ②) | 🔴 시험 중 |
+| `/arm/policy_chunk` | mobile_robot_interfaces/ActionChunk | il_policy_node → policy_executor | 정책 스텝마다 지금 동작 + 앞으로 할 동작(stamp + i·dt). 파이썬이 늦어도 C++ 가 제때 이어 감, 1초 넘게 없으면 slow | 🔴 시험 중 |
 | `/policy/camera_on` | Bool (TRANSIENT_LOCAL) | il_policy_node → hand_camera_node | true = 정책 노드가 위·손목 카메라를 씀 → 손 카메라는 장치를 놓음(USB 비움). 보내는 쪽이 없어지면 다시 엶 (D41) | 🔴 시험 중 |
 | `/voice/busy` | Bool | stt_node → il_policy_node | 음성 인식이 받아 적는 동안 true (GPU 를 씀). 정책이 멈춘 원인 기록용 (12-09) | 🔴 시험 중 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |

@@ -939,3 +939,20 @@ flowchart TB
 - 12-10 13:22 노트북 실기: 빌드 성공, colcon test `test_mux_core` 4개 통과 (노트북에서도 파이썬 정답과 같음), 실행 파일 ELF(C++) 확인,
   `/wheel_lock/stop` 20.000 Hz (흔들림 0.05ms), 0 명령 → `teleop` 통과·twist_mux `/cmd_vel` 출력, "멈춰" → `- stop_lock(teleop)`·🛑, "제자리로" → `teleop`.
   **C++ 전환 ① 끝.**
+
+## D75 (12-10 14:10) C++ 전환 ②: policy_executor + ActionChunk (파이썬 = 추론만, D70 (A))
+- 나눔: **파이썬 정책 노드** = 화면 → 추론(시간 앙상블 포함) → 정책 스텝마다 `ActionChunk`(지금 동작 + 이미 계산해 둔 앞으로 할 동작 최대 14개) 보내기.
+  **C++ `policy_executor`** = 45 Hz(배속 곱)로 지금 시각의 동작을 따라가며 파이썬과 같은 안전 검사(깊이 자르기·너무 깊음·너무 멂·시간 초과)·쥠 고정(닫기 3번 연달아)·한 틱 이동 제한 후 JTC 토픽에 한 점.
+  들기·빈손 확인·정리·내려놓기는 파이썬 그대로 (팔 길 같음). 팔 빌리기(/arm/lend·alive)도 파이썬 그대로.
+- 파이썬이 늦을 때: 예전 = 그 자리에서 멈칫 / 이제 = C++ 가 받아 둔 '앞으로 할 동작'을 제때 이어 감 (LeRobot 비동기 추론의 동작 큐와 같은 생각, D71).
+  묶음 끝이면 마지막 목표에서 섬, **1초 넘게 새 묶음이 없으면 slow** → 그 자리 유지 (파이썬 정책 노드가 죽어도 팔은 C++ 가 멈춤).
+- C++ 가 따로 보는 멈춤 (파이썬과 겹침 = 한쪽이 멈춰도 팔은 멈춤): `/robot/stop_lock` 직접 구독, 액션 취소, `/arm/state` ≠ moving_policy(arm_node 가 거둬 감),
+  관절 값 0.5초 끊김. 멈추면 **그 자리 유지 한 점만** (힘은 절대 안 뺌). 시작 전 실제 자세가 start 와 0.3 rad 넘게 다르면 움직이지 않음.
+- 같은지 확인: 파이썬 il_grasp.grasp 가 정답 → `tests/grasp_golden.py` 가 300 상황(쥠·깊이 자르기·너무 깊음·너무 멂·시간 초과·멈춰·배속 0.5~2.0·닫기 섞임) →
+  `test/grasp_golden.json` → gtest `test_grasp_core` 가 같은 틱 시각·같은 동작(길이 1 묶음)을 넣어 **25,619 틱의 보낸 자세·그리퍼·끝난 이유·쥔 자세가 모두 같음** (1e-9).
+  + 앞으로 할 동작 제때 재생·묶음 끝에서 섬·1초 뒤 slow, 옛 묶음 무시, 멈춰 때 안 보냄, 한 틱 이동 ≤ step/sub (정책이 튀어도).
+- 파이썬: `il_policy_node --executor py|cpp` (기본 py = 예전 그대로, 실기 확인 뒤 cpp 로). `il_grasp.grasp(executor=…, future=…)` 가짜 실행기로 6개 시험 (보내는 건 C++ 만, 들기는 파이썬, 멈춰 = 취소 + 유지, 시작 거절이면 안 움직임).
+  `il_exec_ros.py`: 액션 클라이언트·묶음 보내기·앞으로 할 동작 꺼내기(ACT 0.4.4: 앙상블이면 `temporal_ensembler.ensembled_actions`, 아니면 `_action_queue` → postprocessor). 못 꺼내면 지금 동작만.
+  기록: il_grasp.jsonl 에 `executor`, `infer.exec`(동작·묶음·앞당겨 씀·가장 긴 틱·늦게 깸) → report ⚙️ 줄.
+- 보내는 방식은 일부러 파이썬과 같게 (한 점, 0.01초): 먼저 '같은 동작'을 실기로 확인 → 그다음 짧은 pos+vel 궤적은 따로 비교.
+- 이 작업 공간엔 ROS 가 없어 C++ 노드 컴파일은 노트북에서. 테스트 227 통과.

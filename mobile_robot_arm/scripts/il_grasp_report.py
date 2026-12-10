@@ -148,6 +148,10 @@ def main():
                 why = (f' ← 카메라 {parts[0]:.0f}ms·추론 {parts[1]:.0f}ms·가장 긴 틱 {parts[2]:.0f}ms'
                        + (f'·늦게 깬 sleep {parts[3]:.0f}ms' if len(parts) > 3 else '')) if parts else ''
                 print(f'    ⏳ 정책 결과 사이 가장 긴 간격 {gap:.2f}초{why}')
+        ex = inf.get('exec')
+        if ex:                                              # C++ 실행 (12-10, C++ 전환 ②)
+            print(f'    ⚙️ C++ 실행 {ex.get("reason")} | 동작 {ex.get("n_actions")} (묶음 {ex.get("chunks")}, 앞당겨 씀 {ex.get("future_used")})'
+                  f' | 가장 긴 틱 {ex.get("tick_max_ms")}ms · 늦게 깸 {ex.get("late_max_ms")}ms')
         if r.get('top_shift'):
             ts = r['top_shift']
             print(f'    📐 위 카메라 정답 사진과 어긋남 {ts.get("dist")}px (dx {ts.get("dx")}, dy {ts.get("dy")}, 믿음 {ts.get("resp")})')
