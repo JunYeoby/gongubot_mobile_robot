@@ -89,4 +89,20 @@ private:
   bool arrived_{false};
 };
 
+// 이리 와 한 번 = 한 번만 오기 (12-10 D78). 파이썬 smooth.ApproachSession 과 같음.
+// update → "" (계속) / "arrived" / "not_found" / "lost"
+class ApproachSession
+{
+public:
+  ApproachSession(double search_timeout = 10.0, double lost_timeout = 3.0, double align_max = 2.0)
+  : search_timeout_(search_timeout), lost_timeout_(lost_timeout), align_max_(align_max) {}
+  void start(double now) {t_enable_ = now; t_seen_.reset(); t_arrive_.reset();}
+  std::string update(double now, const std::string & kind, double ang);
+
+private:
+  double search_timeout_, lost_timeout_, align_max_;
+  double t_enable_{0};
+  std::optional<double> t_seen_, t_arrive_;
+};
+
 }  // namespace mobile_robot_approach

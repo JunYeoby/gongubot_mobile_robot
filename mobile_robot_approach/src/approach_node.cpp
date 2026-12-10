@@ -7,6 +7,7 @@
 // 서비스 /follow/enable (SetBool) 기본 꺼짐
 // 안전 (파이썬과 같음): 기본 꺼짐 + dry_run, 대상·라이다 0.5초 끊기면 멈춤·전진 안 함, 앞 통로 막히면 즉시 정지,
 //   팔 작업 중이면 켜기 거절·도는 중이면 멈추고 꺼짐, Ctrl+C 때 0 을 다섯 번 보내고 끔.
+// 한 번만 오기 (D78): 도착하면(제자리에서 방향만 맞춘 뒤, 최대 2초) 스스로 꺼짐. 못 찾음 10초·놓침 3초도 꺼짐.
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -83,6 +84,8 @@ bool approach_event(const std::string & s, std::string & icon, std::string & tex
   if (kind == "APPROACH") {icon = "🚗"; text = "손 든 분께 가는 중 (" + rest + ")";}
   else if (kind == "BLOCKED") {icon = "🚧"; text = "앞이 막혀서 멈춤 (" + rest + ")";}
   else if (kind == "ARRIVED") {icon = "🚗"; text = "도착 (" + rest + ")";}
+  else if (kind == "DONE") {icon = "✅"; text = "도착해서 멈춤 (" + rest + ", 다시 오려면 \"이리 와\")";}
+  else if (kind == "NOT_FOUND") {icon = "⚠️"; text = "손 든 사람을 못 찾아 멈춤";}
   else if (kind == "NO_TARGET") {icon = "👀"; text = "손 든 사람을 찾는 중";}
   else if (kind == "LOST") {icon = "👀"; text = "사람을 놓침";}
   else if (kind == "TIMEOUT") {icon = "⚠️"; text = "사람을 못 찾아 멈춤";}
@@ -134,6 +137,8 @@ public:
     fp.ang_acc = declare_parameter<double>("ang_acc", 1.0);
     fp.ang_dec = declare_parameter<double>("ang_dec", 2.0);
     ctrl_ = std::make_unique<ac::SmoothFollower>(fp);
+    session_ = std::make_unique<ac::ApproachSession>(declare_parameter<double>("search_timeout", 10.0),
+        declare_parameter<double>("lost_timeout", 3.0), declare_parameter<double>("align_max", 2.0));
 
     sub_target_ = create_subscription<mobile_robot_interfaces::msg::PersonTarget>(
       "/person/target", 10, [this](mobile_robot_interfaces::msg::PersonTarget::ConstSharedPtr m) {
@@ -235,6 +240,7 @@ private:
     if (enabled_) {
       enable_t_ = wall();   // 예전 대상 버림 (새로 고른 사람만 따라감)
       target_.reset();
+      session_->start(enable_t_);
     }
     if (enabled_) {   // 켤 때마다 D 를 다시 읽음 (보정을 새로 해도 robot 재시작 필요 없음)
       const auto d = use_d_ ? load_handover_dist() : std::nullopt;
@@ -259,6 +265,23 @@ private:
     String m;
     m.data = s;
     pub_state_->publish(m);
+  }
+
+  void finish(const std::string & end)
+  {
+    enabled_ = false;
+    ctrl_->reset();
+    for (int i = 0; i < 3; ++i) {publish(0.0, 0.0);}   // 0 을 몇 번 (twist_mux 는 곧 다음 순위로)
+    if (end == "arrived") {
+      set_state("DONE " + state_.substr(state_.find(' ') + 1));
+      say("도착했어요.");
+    } else if (end == "not_found") {
+      set_state("NOT_FOUND");
+      say("손 든 분을 못 찾았어요. 손을 들고 다시 불러 주세요.");
+    } else {
+      set_state("LOST");
+      say("손 든 분을 놓쳐서 멈췄어요.");
+    }
   }
 
   void step()
@@ -293,6 +316,12 @@ private:
     }
     const auto c = ctrl_->step(now, 0.05, dist, heading, clear);
     set_state(c.state);
+    // 한 번만 오기 (D78): 도착(방향 맞춤까지)·못 찾음·놓침이면 스스로 끔. 다시 오려면 "이리 와" 다시
+    const std::string end = session_->update(now, c.state.substr(0, c.state.find(' ')), c.ang);
+    if (!end.empty()) {
+      finish(end);
+      return;
+    }
     // 멈춰 있는 동안 0 을 계속 보내면 twist_mux 에서 아래 순위(Nav2)를 막으니, 0 은 몇 번만
     if (c.lin == 0.0 && c.ang == 0.0) {
       if (++zero_sent_ > 5) {return;}
@@ -309,6 +338,7 @@ private:
   double cam_x_, cam_y_, cam_yaw_, stop_dist_, timeout_, arm_timeout_;
   std::set<std::string> arm_busy_states_;
   std::unique_ptr<ac::SmoothFollower> ctrl_;
+  std::unique_ptr<ac::ApproachSession> session_;
   std::optional<mobile_robot_interfaces::msg::PersonTarget> target_;
   double target_t_{0}, scan_t_{0}, arm_t_{0}, tf_wait_{0}, enable_t_{0};
   sensor_msgs::msg::LaserScan::ConstSharedPtr scan_;

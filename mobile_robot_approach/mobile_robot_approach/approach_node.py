@@ -42,7 +42,7 @@ from tf2_ros import Buffer, TransformListener
 from mobile_robot_interfaces.msg import PersonTarget
 
 from mobile_robot_common.geometry import load_handover_dist, find_person, front_clearance, scan_to_points
-from .smooth import SmoothFollower
+from .smooth import ApproachSession, SmoothFollower
 
 
 def clamp(v, lo, hi):
@@ -55,7 +55,8 @@ def approach_event(s):
     table = {'APPROACH': ('🚗', f'손 든 분께 가는 중 ({rest})'), 'BLOCKED': ('🚧', f'앞이 막혀서 멈춤 ({rest})'),
              'ARRIVED': ('🚗', f'도착 ({rest})'), 'NO_TARGET': ('👀', '손 든 사람을 찾는 중'),
              'LOST': ('👀', '사람을 놓침'), 'TIMEOUT': ('⚠️', '사람을 못 찾아 멈춤'),
-             'ARM_BUSY': ('🦾', '팔 작업 중이라 멈춤')}
+             'ARM_BUSY': ('🦾', '팔 작업 중이라 멈춤'),
+             'DONE': ('✅', f'도착해서 멈춤 ({rest}, 다시 오려면 "이리 와")'), 'NOT_FOUND': ('⚠️', '손 든 사람을 못 찾아 멈춤')}
     return table.get(kind)
 
 
@@ -123,6 +124,8 @@ class ApproachNode(Node):
             lin_acc=p('lin_acc', 0.25).value, lin_dec=p('lin_dec', 0.5).value,   # [m/s^2]
             ang_acc=p('ang_acc', 1.0).value, ang_dec=p('ang_dec', 2.0).value,    # [rad/s^2]
             block_dist=self.block_dist)
+        # 한 번만 오기 (D78): 도착(방향 맞춤까지)·못 찾음·놓침이면 스스로 끔
+        self.session = ApproachSession(p('search_timeout', 10.0).value, p('lost_timeout', 3.0).value, p('align_max', 2.0).value)
         self.period = 0.05
         self.zero_sent = 0
         self.create_timer(self.period, self.step)
@@ -180,6 +183,7 @@ class ApproachNode(Node):
         self.enabled = req.data
         if self.enabled:
             self.enable_t, self.target = time.time(), None    # 예전 대상 버림 (새로 고른 사람만 따라감)
+            self.session.start(self.enable_t)
         if self.enabled:                       # 켤 때마다 D 를 다시 읽음 (보정을 새로 해도 robot 재시작 필요 없음)
             d = load_handover_dist() if self.use_d else None
             self.ctrl.stop_dist = d or self.stop_dist
@@ -211,6 +215,21 @@ class ApproachNode(Node):
         self.state = s
         self.pub_state.publish(String(data=s))
 
+    def finish(self, end):
+        self.enabled = False
+        self.ctrl.reset()
+        for _ in range(3):
+            self.publish(0.0, 0.0)
+        if end == 'arrived':
+            self.set_state('DONE ' + self.state.split(' ', 1)[-1])
+            self.say('도착했어요.')
+        elif end == 'not_found':
+            self.set_state('NOT_FOUND')
+            self.say('손 든 분을 못 찾았어요. 손을 들고 다시 불러 주세요.')
+        else:
+            self.set_state('LOST')
+            self.say('손 든 분을 놓쳐서 멈췄어요.')
+
     def step(self):
         now = time.time()
         if not self.enabled:
@@ -240,6 +259,10 @@ class ApproachNode(Node):
 
         lin, ang, state = self.ctrl.step(now, self.period, dist=dist, heading=heading, clear=clear)
         self.set_state(state)
+        end = self.session.update(now, state.split()[0], ang)   # 한 번만 오기 (D78). 다시 오려면 "이리 와" 다시
+        if end:
+            self.finish(end)
+            return
         # 멈춰 있는 동안 0 을 계속 보내면 twist_mux 에서 아래 순위(Nav2)를 막으니, 0 은 몇 번만 보낸다
         if lin == 0.0 and ang == 0.0:
             self.zero_sent += 1

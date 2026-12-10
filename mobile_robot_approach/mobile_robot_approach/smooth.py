@@ -133,3 +133,36 @@ class SmoothFollower:
         lin = 0.0 if hard else self.lin.update(lin, dt)
         ang = self.ang.update(ang, dt)
         return lin, ang, state
+
+
+class ApproachSession:
+    """이리 와 한 번 = 한 번만 오기 (12-10 D78, 업계 방식: 도착 = 끝, 계속 따라오기는 따로 켜는 모드).
+    켤 때 start(now), 스텝마다 update(now, 상태 종류, 회전 속도) → '' (계속) / 'arrived' / 'not_found' / 'lost'.
+    - 도착: ARRIVED 에서 방향이 맞으면(회전 0 = 데드밴드 안) 또는 align_max 초 지나면 끝 (그동안 전진 없음, 제자리 회전만)
+    - 처음부터 못 찾음: search_timeout 초 / 찾았다가 놓침: lost_timeout 초 → 끝"""
+
+    SEEN = ('APPROACH', 'TURN_ONLY', 'ARRIVED', 'BLOCKED')
+
+    def __init__(self, search_timeout=10.0, lost_timeout=3.0, align_max=2.0):
+        self.search_timeout, self.lost_timeout, self.align_max = search_timeout, lost_timeout, align_max
+        self.start(0.0)
+
+    def start(self, now):
+        self.t_enable, self.t_seen, self.t_arrive = now, None, None
+
+    def update(self, now, kind, ang):
+        if kind in self.SEEN:
+            self.t_seen = now
+        if kind == 'ARRIVED':
+            if self.t_arrive is None:
+                self.t_arrive = now
+            if ang == 0.0 or now - self.t_arrive >= self.align_max:
+                return 'arrived'
+        else:
+            self.t_arrive = None
+        if kind == 'NO_TARGET':
+            if self.t_seen is None and now - self.t_enable > self.search_timeout:
+                return 'not_found'
+            if self.t_seen is not None and now - self.t_seen > self.lost_timeout:
+                return 'lost'
+        return ''

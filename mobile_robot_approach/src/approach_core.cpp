@@ -208,4 +208,24 @@ Cmd SmoothFollower::step(double now, double dt, std::optional<double> dist, std:
   return out(lin, ang, dt, f("APPROACH %.2fm ", *d) + f("%+.0f°", deg(h)) + (coast ? " (hold)" : ""));
 }
 
+std::string ApproachSession::update(double now, const std::string & kind, double ang)
+{
+  if (kind == "APPROACH" || kind == "TURN_ONLY" || kind == "ARRIVED" || kind == "BLOCKED") {
+    t_seen_ = now;
+  }
+  if (kind == "ARRIVED") {
+    if (!t_arrive_) {t_arrive_ = now;}
+    if (ang == 0.0 || now - *t_arrive_ >= align_max_) {
+      return "arrived";   // 방향 맞음 또는 2초: 끝 (그동안 전진 없음)
+    }
+  } else {
+    t_arrive_.reset();
+  }
+  if (kind == "NO_TARGET") {
+    if (!t_seen_ && now - t_enable_ > search_timeout_) {return "not_found";}
+    if (t_seen_ && now - *t_seen_ > lost_timeout_) {return "lost";}
+  }
+  return "";
+}
+
 }  // namespace mobile_robot_approach

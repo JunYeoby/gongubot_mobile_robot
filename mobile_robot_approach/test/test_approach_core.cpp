@@ -132,3 +132,24 @@ TEST(ApproachCore, SafetyRules)
   EXPECT_TRUE(std::isinf(ac::front_clearance({})));
   EXPECT_FALSE(ac::find_person({}, {0, 0}, 0.0));
 }
+
+// 한 번만 오기 (D78): 파이썬 tests/test_approach_golden.py 의 SESSION_TABLE 과 같은 표
+TEST(ApproachCore, SessionTable)
+{
+  struct Row {double t; const char * kind; double ang; const char * want;};
+  const Row rows[] = {
+    {0.5, "NO_TARGET", 0.0, ""}, {3.0, "APPROACH", 0.1, ""}, {4.0, "ARRIVED", 0.05, ""},
+    {4.5, "APPROACH", 0.05, ""}, {5.0, "ARRIVED", 0.04, ""}, {6.9, "ARRIVED", 0.02, ""}, {7.0, "ARRIVED", 0.01, "arrived"}};
+  ac::ApproachSession s;
+  s.start(0.0);
+  for (const auto & r : rows) {EXPECT_EQ(s.update(r.t, r.kind, r.ang), r.want) << r.t;}
+  s.start(10.0);
+  EXPECT_EQ(s.update(10.1, "ARRIVED", 0.0), "arrived");
+  s.start(0.0);
+  EXPECT_EQ(s.update(9.9, "NO_TARGET", 0.0), "");
+  EXPECT_EQ(s.update(10.1, "NO_TARGET", 0.0), "not_found");
+  s.start(0.0);
+  EXPECT_EQ(s.update(1.0, "APPROACH", 0.1), "");
+  EXPECT_EQ(s.update(3.9, "NO_TARGET", 0.0), "");
+  EXPECT_EQ(s.update(4.1, "NO_TARGET", 0.0), "lost");
+}

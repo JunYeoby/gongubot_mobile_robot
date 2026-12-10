@@ -31,3 +31,30 @@ def test_cpp_node_declares_same_params_as_python():
     tmap = {'bool': 'bool', 'double': 'float', 'std::string': 'str', 'std::vector<std::string>': 'list'}
     assert set(py) == set(cpp), (set(py) ^ set(cpp))
     assert {k: tmap[v] for k, v in cpp.items()} == py
+
+
+# 한 번만 오기 (D78): 파이썬·C++ 가 같은 표로 시험 (C++ 는 test_approach_core.cpp 의 SessionTable)
+SESSION_TABLE = [   # (시각, 상태 종류, 회전, 기대)
+    (0.5, 'NO_TARGET', 0.0, ''), (3.0, 'APPROACH', 0.1, ''), (4.0, 'ARRIVED', 0.05, ''),
+    (4.5, 'APPROACH', 0.05, ''), (5.0, 'ARRIVED', 0.04, ''), (6.9, 'ARRIVED', 0.02, ''), (7.0, 'ARRIVED', 0.01, 'arrived'),
+]
+
+
+def test_session_arrives_after_align_or_2s():
+    from mobile_robot_approach.smooth import ApproachSession
+    s = ApproachSession()
+    s.start(0.0)
+    for t, k, a, want in SESSION_TABLE:
+        assert s.update(t, k, a) == want, (t, k)
+    s.start(10.0)
+    assert s.update(10.1, 'ARRIVED', 0.0) == 'arrived'           # 방향이 이미 맞으면 바로 끝
+
+
+def test_session_not_found_and_lost():
+    from mobile_robot_approach.smooth import ApproachSession
+    s = ApproachSession()
+    s.start(0.0)
+    assert s.update(9.9, 'NO_TARGET', 0.0) == '' and s.update(10.1, 'NO_TARGET', 0.0) == 'not_found'
+    s.start(0.0)
+    assert s.update(1.0, 'APPROACH', 0.1) == '' and s.update(3.9, 'NO_TARGET', 0.0) == ''
+    assert s.update(4.1, 'NO_TARGET', 0.0) == 'lost'
