@@ -763,6 +763,7 @@ flowchart LR
   결과가 한 글자도 같은지 본다. 파이썬을 바꾸면 정답 파일도 다시 만들어야 하게 pytest 로 묶는다.
 - ROS 노드 부분(구독·발행·타이머)은 얇게 두어 실기로 확인. 조립 셀 팀원도 같은 방식(arm_core + py_ref 비교, 1e-12).
 - 업계에서 레거시를 옮길 때 쓰는 "golden master / characterization test" 와 같은 생각.
+- 마지막 자리까지 같게 하려면 계산 순서도 같아야 한다: `math.radians(x)` 는 x·(π/180) 이지 (x·π)/180 이 아님 (D76). 다르면 경계에서 판단이 갈릴 수 있다.
 
 ```mermaid
 flowchart LR

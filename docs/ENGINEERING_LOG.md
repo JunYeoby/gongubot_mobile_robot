@@ -961,3 +961,14 @@ flowchart TB
   13:37:07 판은 추론 222ms 튐이 있었는데도 3.0초 (파이썬 방식에선 같은 튐이 0.4초 멈칫·정책 비우기였음).
   "멈춰": `stopped(멈춰)` 깊이 0.25 에서 → 정리(recover) DONE. **C++ 전환 ② 동작 확인 → 정책 노드 기본 `--executor cpp`** (되돌리기 `--executor py`).
   Ctrl+C 때 C++ 노드에 끝난 줄이 없던 것 → '✅ 종료 완료' 넣음.
+
+## D76 (12-10 15:40) C++ 전환 ③: approach_node → C++ (이리 와 다가가기)
+- ①과 같은 방식: `mobile_robot_approach` 를 ament_cmake 로 — `approach_core` (ROS 없음: scan_to_points·find_person·front_clearance·LowPass·RateLimiter·SmoothFollower),
+  `approach_node` (C++ 노드, 실행 이름·토픽·서비스·파라미터 예전과 같음 → launch·설정 파일 그대로), 파이썬 패키지도 설치 (정답·test_handover_dist·되돌리기 `approach_node_py`).
+- 같은지 확인: 파이썬 geometry.py·smooth.py 가 정답 → `tests/approach_golden.py`: 임의 라이다 장면 120개(다리·앞 물체·벽·inf·nan·range_min 아래, float32, 라이다 TF 회전 포함, 사람 방향이 틀린 경우 포함)
+  + 다가가기 100번 12,469 스텝(놓침·라이다 끊김·막힘·도착·다시 출발·reset·정지 거리 바뀜) → gtest `test_approach_core`:
+  **점 개수·사람 위치·앞 통로 거리(1e-9), 전진·회전 속도(1e-12)·상태 문장이 모두 같음**. 안전 규칙(막히면 즉시 0, 오래 놓치면 멈춤, 속도 상한)은 gtest 에 직접도.
+- 옮기다 맞춘 것: 파이썬 `math.radians(x)` = x·(π/180), `math.degrees` = x·(180/π) 순서로 계산해야 마지막 자리까지 같음. numpy `%`(나머지 부호 = 나누는 수)·`median`(짝수면 가운데 둘 평균) 그대로.
+- pytest: 정답 파일이 최신인지 + **C++ 노드가 파이썬과 같은 파라미터 이름·타입을 선언하는지** (설정 파일을 그대로 쓰려고).
+- Ctrl+C: 파이썬처럼 신호를 직접 받아 0 을 다섯 번 보내고 끔. launch: `approach:=approach_node`(C++, 기본) / `approach_node_py`.
+- 노트북에서 할 것: 이 패키지 예전 파이썬 빌드 흔적(build·install) 지우고 다시 빌드 → `colcon test` → 빅핑키 켜고 dry_run 으로 "이리 와" → 바닥에서 실제.
