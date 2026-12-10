@@ -823,3 +823,6 @@ flowchart TB
 - 갈린 점: VoiceIntent 를 노트북이 발행(ai_service 는 HTTP 만) vs ai_service 가 rclpy 로 발행 → 문서 기본안 = 노트북 (5090 이 죽어도 규칙 결과가 같은 길).
 - 다른 세션의 설계 메모는 저장소·팀 저장소·노트북 문서·아티팩트에서 못 찾음 (Confluence 는 검색 크레딧 소진).
 - 문서: `docs/VOICE_LLM_DESIGN.md` (팀 공용, 모바일 명령 총정리 5장), 모바일 세부는 `LLM_HANDOFF.md`.
+- 12-10 11:42 사용자: 최종 구성은 **마이크 수신기가 5090** (지금 모바일 노트북의 MATA·Whisper 는 시험용, 시스템 들어가면 옮김).
+  → VOICE_LLM_DESIGN 을 최종 구성으로 고침: 받아쓰기·멈춰 검사·LLM·규칙 대체 모두 5090 ai_service 안, VoiceIntent 는 ai_service 가 발행.
+  5090 이 통째로 꺼지면 음성 전부 멈춤 → 하드웨어 정지 따로. 남은 질문: 수신기 하나면 station_id 를 어떻게 아나.
