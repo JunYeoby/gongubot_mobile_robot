@@ -304,6 +304,14 @@ class MissionNode(Node):
         except (OSError, ValueError):
             return []
 
+    def path_slow(self, name):
+        """찍어 둔 경로의 점마다 '천천히' 표시 (경로 이름으로 돌릴 때와 같은 속도로 qs 를 보내려고, 12-10)."""
+        try:
+            with open(SEQ_FILE) as f:
+                return [bool(w.get('slow', False)) for w in json.load(f).get(name, [])]
+        except (OSError, ValueError):
+            return []
+
     def arm_cmd(self, cmd, **kw):
         r = send(cmd, port=self.port, **kw)
         return bool(r.get('ok')), r.get('msg', '')

@@ -50,7 +50,8 @@ P3_TOL = 5 * c.U        # 시작 자세가 칸 위(p3)에서 이보다 멀면 �
 
 
 class PolicyServer:
-    def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None):
+    def __init__(self, models, device, grip_open, speed=1.0, empty_ref='', stall_stacks=False, slot_speed=None, slot_blend=None,
+                 top_ref=''):
         import rclpy
         from rclpy.action import ActionServer, CancelResponse, GoalResponse
         from rclpy.callback_groups import ReentrantCallbackGroup
@@ -64,6 +65,8 @@ class PolicyServer:
         self.slot_speed = {s: v for s, v in (slot_speed or {}).items() if v}   # 칸마다 재생 배속 (없으면 --speed, D52)
         self.slot_blend = {s: v for s, v in (slot_blend or {}).items() if v}   # 칸마다 시간 앙상블 계수 (없으면 끔, D52)
         self.empty_ref = self.load_ref(empty_ref)    # 손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함
+        self.top_ref = self.load_top_ref(top_ref)    # 위 카메라 정답 사진 (12-10). 없으면 어긋남 확인 안 함
+        self.top_last = None
         self.RunPolicy, self.Bool, self.SetBool = RunPolicy, Bool, SetBool
         self.arm = R.Arm()                            # rclpy.init + 관절 읽기·움직이기 (녹화와 같은 코드, 따로 도는 실행기)
         self.arm.ready(leader=False)
@@ -82,6 +85,7 @@ class PolicyServer:
             say('⚙️', f'{slot}번 칸: 재생 {self.slot_speed.get(slot, self.speed):.2f}배, '
                       + (f'시간 앙상블 {self.slot_blend[slot]}' if slot in self.slot_blend else '앙상블 끔 (chunk 15개씩)'))
             self.warm(slot)
+        self.top_check('켤 때')                      # 정책을 쓰기 전에 위 카메라가 녹화 때 자리인지 (경고·기록만, 팔 안 움직임)
         self.cams_close('미리 돌리기 끝')
         # 기록용 전류는 계속 받지 않고 기록하는 순간에만 한 번 (12-09 실기: 초당 수백 번 오는 토픽을 계속 풀면 추론이 1/7 로 느려짐)
         self.rec_node = rclpy.create_node('il_policy_rec')  # 실행기에 안 넣음: 기록할 때만 spin_once 로 최신 한 장
@@ -200,6 +204,31 @@ class PolicyServer:
             return None
         say('📷', f'빈손 기준 사진: {path} (닮음 {G.EMPTY_SIM} 이상 = 빈손)')
         return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+    def load_top_ref(self, path):
+        path = os.path.expanduser(path or '')
+        import cv2
+        img = cv2.imread(path) if path and os.path.exists(path) else None
+        if img is None:
+            say('⚠️', f'위 카메라 정답 사진 없음 ({path or "-"}) → 카메라 어긋남 확인 안 함 (il_cam.py 에서 s 로 찍기)')
+            return None
+        say('📷', f'위 카메라 정답 사진: {path} ({G.TOP_WARN_PX:.0f}px 넘게 밀리면 경고)')
+        return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+    def top_check(self, when):
+        """위 카메라가 정답 사진과 몇 px 밀렸나 (12-10). 경고·기록만 (기준은 실기 기록으로 정함). 실패해도 None, 팔과 무관."""
+        if self.top_ref is None or self.cams is None:
+            return None
+        try:
+            dx, dy, d, resp = G.top_shift(self.cams.read()['top'], self.top_ref)
+        except Exception as e:
+            say('⚠️', f'위 카메라 어긋남 확인 못 함 ({when}): {e}')
+            return None
+        bad = d > G.TOP_WARN_PX
+        say('⚠️' if bad else '📐', f'위 카메라 정답 사진과 {d:.0f}px 어긋남 ({when}, 좌우 {dx:+.0f} 위아래 {dy:+.0f}, 믿음 {resp:.2f})'
+                                  + (' → il_cam.py 로 맞춘 뒤 다시 켜기 권장' if bad else ''))
+        self.top_last = {'dx': dx, 'dy': dy, 'dist': d, 'resp': resp, 'when': when}
+        return self.top_last
 
     def empty_check(self):
         """쥔 뒤(들기 전) 손목 카메라: (빈손인가, 닮음 점수)."""
@@ -376,6 +405,7 @@ class PolicyServer:
             # 노출 안정은 '켠 뒤 1초'부터: 미션이 PICK 에서 미리 켜 두면 칸 위에 왔을 땐 이미 지남 (12-09: 목표 시각부터 세서 3초 멈췄음)
             if not G.wait_stable(self.cams.read, min_sec=max(0.0, 1.0 - (time.time() - self.cams_t))):
                 return done('error', '카메라 화면이 안정되지 않음 (노출) → 움직이지 않음')
+            self.top_check(f'{slot}번 칸 위')            # 팔을 빌리기 전 (기록용, 팔이 화면에 들어와 있음)
         ok, msg = self.lend(True)
         if not ok:
             return done('busy', f'팔을 빌리지 못함: {msg}')
@@ -412,7 +442,7 @@ class PolicyServer:
                 self.models[slot][0].reset()
                 rec = {'time': time.strftime('%Y-%m-%d %H:%M:%S'), 'tool': tool, 'slot': slot, 'model': self.models[slot][4],
                        'infer': {}, 't_goal': t_goal, 'speed': self.slot_speed.get(slot, self.speed), 'lift_vel': G.LIFT_VEL,
-                       'blend': self.slot_blend.get(slot, 0.0), 'stalls': []}
+                       'blend': self.slot_blend.get(slot, 0.0), 'stalls': [], 'top_shift': self.top_last}
 
                 def on_stall(kind, sec, detail=''):
                     info = self.stall_info(kind, sec)
@@ -607,6 +637,8 @@ def main():
                     help='정책 재생 배속 (기본 1.2 = 12-09 실기로 고름, 1.0 = 녹화 속도 15 Hz, 0.5~1.5)')
     ap.add_argument('--empty-ref', default='~/il_models/grasp_empty_wrist.jpg',
                     help='손목 카메라 빈손 기준 사진 (D46). 없으면 빈손 판단 안 함')
+    ap.add_argument('--top-ref', default='~/il_data/cam_ref/top.jpg',
+                    help='위 카메라 정답 사진 (il_cam.py s 로 찍음, 12-10). 켤 때·잡기마다 몇 px 밀렸나 확인 (경고·기록만)')
     ap.add_argument('--stall-stacks', action='store_true',
                     help='잡는 루프가 0.3초 넘게 멈추면 모든 스레드 위치를 파일로 (faulthandler). 기본 끔 (D47: 노드가 죽은 것과 관련 의심)')
     ap.add_argument('--speed1', type=float, default=0.0, help='1번 칸만 재생 배속 (0 = --speed)')
@@ -627,7 +659,8 @@ def main():
         torch.set_num_threads(a.threads)
         cv2.setNumThreads(1)
     PolicyServer(models, a.device, lerobot_to_rad('gripper', a.open), speed=a.speed, empty_ref=a.empty_ref, stall_stacks=a.stall_stacks,
-                 slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2}).spin()
+                 slot_speed={1: a.speed1, 2: a.speed2}, slot_blend={1: a.blend1, 2: a.blend2},
+                 top_ref=a.top_ref).spin()
 
 
 if __name__ == '__main__':

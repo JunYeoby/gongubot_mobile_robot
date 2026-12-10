@@ -51,6 +51,27 @@ def empty_score(img, ref):
     return float((roi(img) * roi(ref)).sum())
 
 
+TOP_WARN_PX = 10.0       # 위 카메라가 정답 사진과 이만큼 넘게 밀리면 경고 (12-10 임시, 실기 기록을 보고 다시 정함)
+
+
+def top_shift(img, ref):
+    """위 카메라(RGB)가 찍어 둔 정답 사진(~/il_data/cam_ref/top.jpg)과 몇 픽셀 밀렸나 (12-10).
+    ACT 는 녹화 때와 같은 각도의 화면으로 배움 → 카메라가 틀어지면 칸 위치를 다르게 봄.
+    화면 전체 닮음은 팔·공구·놓임새로도 흔들려서 안 씀. 위상 상관(phaseCorrelate) = 화면 전체가 같이 움직인 양만 잼
+    (판·벽처럼 안 움직이는 배경이 대부분일 때 강함). 돌려줌: (dx, dy, 거리, 믿음 0~1) — 원래 화면 픽셀 기준."""
+    import cv2
+    import numpy as np
+
+    def g(x):
+        x = cv2.cvtColor(x, cv2.COLOR_RGB2GRAY)
+        return cv2.resize(x, (320, 240), interpolation=cv2.INTER_AREA).astype(np.float32)
+    a, b = g(ref), g(img)
+    win = cv2.createHanningWindow((320, 240), cv2.CV_32F)
+    (dx, dy), resp = cv2.phaseCorrelate(a, b, win)
+    dx, dy = dx * img.shape[1] / 320.0, dy * img.shape[0] / 240.0
+    return round(dx, 1), round(dy, 1), round(float(np.hypot(dx, dy)), 1), round(float(resp), 3)
+
+
 def has_tool(grip_rad, grasp_min=GRASP_MIN):
     return rad_to_lerobot('gripper', grip_rad) >= grasp_min
 
@@ -83,8 +104,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     speed: 정책 재생 배속 (1.0 = 녹화와 같은 15 Hz). 1.2 면 추론·명령을 1.2배 자주, 틱당 이동 제한은 같아서 최대 속도도 1.2배.
            정책은 녹화 속도로 배웠으므로 빠르게 하면 성공률이 떨어질 수 있음 → 시험으로 고름 (12-09).
     stats: 넘기면 추론 시간 기록 {'n', 'mean_ms', 'max_ms', 'stalls'} (느린지 확인용).
-    trace: 넘기면(list) 정책 결과를 쓸 때마다 한 줄 [시각, 실제 자세 ARM…, 정책 목표 ARM…, 멈춤 수] (12-10, 끊김·블렌딩 비교용).
-           이미 읽은 값만 붙임 (새로 읽지 않음) → 팔 동작·루프 시간에 영향 없음.
+    trace: 넘기면(list) 정책 결과를 쓸 때마다 한 줄 [시각, 실제 자세 ARM…, 정책 목표 ARM…, 멈춤 수,
+           카메라 읽기 ms, 추론 ms, 앞 줄 이후 가장 긴 틱 ms] (12-10, 끊김·블렌딩 비교 + 루프가 어디서 멈췄나).
+           이미 잰 값만 붙임 (새로 읽지 않음) → 팔 동작·루프 시간에 영향 없음.
     reset: 정책의 쌓인 동작을 비우는 함수 (멈췄다 이어 갈 때). on_stall(kind, sec): 멈춤마다 (기록용, 원인 찾기).
     reason: ok(쥔 채 위로 뺌) / empty(빈손 → 열고 p3) / too_deep·too_far·timeout·slow(추론이 느림)(→ 열고 p3)
             / stopped(그 자리 유지, 빈손) / stopped_holding(그 자리 유지, 쥔 채 → 되돌려 넣기는 place). 멈춤이면 q_grasp 도 돌려줌."""
@@ -107,6 +129,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
     why, stop_src, slow_t = '', '', 0.0
     st = stats if stats is not None else {}
     st.update(n=0, mean_ms=0.0, max_ms=0.0, stalls=0)
+    tick_mx = 0.0                                               # 앞 정책 결과 이후 가장 오래 걸린 틱 (trace 용, 12-10)
 
     def stalled(kind, sec, detail='', count=True):
         if on_stall:
@@ -144,7 +167,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         if watch:
             watch(True)                                         # 원인 찾기: 이 루프가 0.3초 넘게 안 돌면 모든 스레드 위치를 파일로 (D44)
         if tick % c.SUB == 0:                                   # 15 Hz: 녹화와 같은 속도로 정책 한 번
+            t_cam = now()
             imgs, s = read_cams()
+            t_cam = now() - t_cam
             if s:
                 why, stop_src = 'stopped', s
                 break
@@ -174,7 +199,9 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
             target = {m: act[i] for i, m in enumerate(c.ARM)}
             if trace is not None:
                 trace.append([round(now() - t0, 3)] + [round(fq[m], 4) for m in c.ARM]
-                             + [round(target[m], 4) for m in c.ARM] + [st['stalls']])
+                             + [round(target[m], 4) for m in c.ARM] + [st['stalls'],
+                             round(t_cam * 1000, 1), round(dt * 1000, 1), round(tick_mx * 1000, 1)])
+                tick_mx = 0.0
             if latched is None:
                 want_close = (act[5] < mid) if closed_is_low else (act[5] > mid)
                 closes = closes + 1 if want_close else 0
@@ -211,6 +238,7 @@ def grasp(arm, cams, infer, p3, p4, deep, stop, feedback=None, run_max=RUN_MAX, 
         arm.stream(sent, g, dt=0.01)
         if latched and now() - latched > AFTER_GRIP:
             break
+        tick_mx = max(tick_mx, now() - tic)
         sleep(max(0.0, period - (now() - tic)))
     if watch:
         watch(False)                                            # 루프 끝: 아래 들기·정리 동작은 오래 걸려도 정상

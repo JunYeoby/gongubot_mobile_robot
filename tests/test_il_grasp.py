@@ -306,14 +306,14 @@ def test_lift_is_faster_and_speed_factor_shortens_the_policy_part():
 
 
 def test_policy_trace_records_without_changing_motion():
-    """12-10: trace 를 넘겨도 팔 명령은 같고, 정책 결과마다 한 줄 (시각 + 실제 5 + 목표 5 + 멈춤 수)."""
+    """12-10: trace 를 넘겨도 팔 명령은 같고, 정책 결과마다 한 줄 (시각 + 실제 5 + 목표 5 + 멈춤 수 + 시간 3)."""
     down = dict(P3, joint2=-0.35, joint3=0.35)
     a1, a2, tr = Arm(), Arm(), []
     c1, c2 = Clock(), Clock()
     r1 = G.grasp(a1, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c1.now, sleep=c1.sleep)
     r2 = G.grasp(a2, Cams(), policy(down, close_after=5), P3, P4, 1.4, lambda: '', now=c2.now, sleep=c2.sleep, trace=tr)
     assert r1[0] == r2[0] == 'ok' and a1.streams == a2.streams and a1.gos == a2.gos
-    assert len(tr) >= 5 and all(len(row) == 1 + 2 * len(c.ARM) + 1 for row in tr)
+    assert len(tr) >= 5 and all(len(row) == 1 + 2 * len(c.ARM) + 4 for row in tr)
     assert tr[0][1 + len(c.ARM) + 1] == round(down['joint2'], 4)     # 목표 열
 
 
@@ -336,3 +336,26 @@ def test_report_smooth_finds_chunk_jump_and_skips_stall_reset():
     lines = R.by_slot([{'slot': 2, 'blend': 0.0, 'reason': 'ok', 'start': {'t': 0}, 'grip': {'t': 3},
                         'policy_trace': {'joints': js, 'rows': rows()}}])
     assert any('2번 칸 블렌딩 0.0: 1판' in ln for ln in lines)
+
+
+def test_top_shift_measures_camera_move_in_pixels():
+    """12-10: 위 카메라가 정답 사진에서 밀린 양 (위상 상관). 무늬를 12px 오른쪽·5px 아래로 옮기면 그만큼."""
+    import numpy as np
+    rng = np.random.default_rng(0)
+    base = (rng.random((480 + 40, 640 + 40)) * 255).astype(np.uint8)
+    import cv2
+    base = cv2.GaussianBlur(base, (9, 9), 3)
+    ref = np.dstack([base[20:500, 20:660]] * 3)
+    moved = np.dstack([base[15:495, 8:648]] * 3)            # 화면이 오른쪽 12·아래 5 로 밀림
+    dx, dy, d, resp = G.top_shift(moved, ref)
+    assert abs(dx - 12) < 1.5 and abs(dy - 5) < 1.5 and resp > 0.3
+    assert G.top_shift(ref, ref)[2] < 0.5
+
+
+def test_trace_rows_carry_timing_columns():
+    tr = []
+    clk = Clock()
+    G.grasp(Arm(), Cams(), policy(dict(P3, joint2=-0.35, joint3=0.35), close_after=5), P3, P4, 1.4, lambda: '',
+            now=clk.now, sleep=clk.sleep, trace=tr)
+    k = len(c.ARM)
+    assert all(len(r) == 1 + 2 * k + 4 for r in tr)       # 멈춤 수 + 카메라·추론·가장 긴 틱

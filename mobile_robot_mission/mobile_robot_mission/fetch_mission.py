@@ -701,7 +701,12 @@ class StoreMission(FetchMission):
             # 고정 give 를 경로 이름으로 돌리면 찍을 때의 그리퍼 값(공구를 쥔 채)·'쥐고 있음' 규칙으로 닫힘
             # (12-09 18:01: 내밀면서 닫고 → 열고 → 그 뒤 받음). 같은 점들을 그리퍼 연 채로 보냄. 카메라는 팔이 가는 동안 미리 켬
             self.state('RECEIVE')
-            if not self.arm('', after='holding', qs=[{'q': q, 'slow': i == len(give) - 1} for i, q in enumerate(give)],
+            # 속도는 찍어 둔 '천천히' 표시 그대로 = 가져와줘의 give(경로 이름)와 같음 (12-10: 마지막 점을 천천히로 고정해 15초 걸림, 가져와줘 3초)
+            ps = getattr(io, 'path_slow', None)
+            flags = ps('give') if ps else []
+            if len(flags) != len(give):
+                flags = [i == len(give) - 1 for i in range(len(give))]   # 표시를 못 읽으면 예전처럼 마지막만 천천히
+            if not self.arm('', after='holding', qs=[{'q': q, 'slow': flags[i]} for i, q in enumerate(give)],
                             grip='open'):
                 return self.fail()
             self.gave = 'give'

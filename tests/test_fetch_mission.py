@@ -549,3 +549,29 @@ def test_store_timeout_or_no_camera_goes_back_without_closing():
         io = IOS([r])
         assert StoreMission(io, '', 2, 'pick_slot2').run() == 'FAILED'
         assert ('', None, 'firm') not in io.runs and io.policy_calls == [('receive', 2)]
+
+
+def test_store_give_uses_taught_slow_flags_like_fetch():
+    """12-10: 넣어줘의 내밀기(qs)는 찍어 둔 '천천히' 표시 그대로 (마지막을 천천히로 고정해 15초 → 가져와줘 3초와 같게).
+    표시를 못 읽으면 예전처럼 마지막만 천천히."""
+    from mobile_robot_mission.fetch_mission import StoreMission
+
+    class IOG(IOS):
+        def __init__(self, res, flags):
+            super().__init__(res)
+            self.flags, self.qs_all = flags, []
+
+        def arm_run(self, seq, after, reverse=False, **k):
+            if k.get('qs'):
+                self.qs_all.append(k['qs'])
+            return super().arm_run(seq, after, reverse, **k)
+
+        def path_slow(self, n):
+            return self.flags
+    io = IOG([OK, OK], [False] * 8)
+    assert StoreMission(io, '', 1, 'pick_slot1').run() == 'DONE'
+    give = io.qs_all[1]                                     # [0] = home→7번, [1] = 내밀기
+    assert len(give) == 8 and not any(w['slow'] for w in give)
+    io = IOG([OK, OK], [])                                  # 못 읽음 → 예전 그대로
+    StoreMission(io, '', 1, 'pick_slot1').run()
+    assert [w['slow'] for w in io.qs_all[1]] == [False] * 7 + [True]

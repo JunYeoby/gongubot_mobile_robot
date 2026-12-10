@@ -76,7 +76,7 @@ def smooth(r):
         out, prev = [], None
         for a, b in zip(rows, rows[1:]):
             dt = b[0] - a[0]
-            if dt <= 0 or a[-1] != b[-1]:                       # 멈춤 수가 바뀜 = 정책을 비운 자리
+            if dt <= 0 or a[1 + 2 * k] != b[1 + 2 * k]:         # 멈춤 수가 바뀜 = 정책을 비운 자리
                 prev = None
                 continue
             v = [math.degrees(b[off + i] - a[off + i]) / dt for i in range(k)]
@@ -86,6 +86,10 @@ def smooth(r):
         return out
 
     res = {'n': len(rows)}
+    gaps = [(b[0] - a[0], b) for a, b in zip(rows, rows[1:])]
+    if gaps:                                                    # 가장 긴 간격 (정상 = 1/(15×배속) ≈ 0.056초) + 그 줄의 카메라·추론·틱 (12-10 뒤 기록만)
+        gap, row = max(gaps, key=lambda x: x[0])
+        res['gap'] = (gap, row[2 + 2 * k:5 + 2 * k] if len(row) >= 5 + 2 * k else [])
     for name, off in (('real', 1), ('cmd', 1 + k)):
         j = sorted(jumps(off))
         res[name] = (j[-1], j[len(j) // 2]) if j else (0.0, 0.0)
@@ -139,6 +143,13 @@ def main():
         if sm:
             print(f'    🎞️ {r.get("slot", "?")}번 칸 블렌딩 {r.get("blend", 0)} | 속도 튐 (°/s) 정책 목표 최대 {sm["cmd"][0]:.0f}·가운데 {sm["cmd"][1]:.0f}'
                   f' | 실제 팔 최대 {sm["real"][0]:.0f}·가운데 {sm["real"][1]:.0f} ({sm["n"]}줄)')
+            gap, parts = sm.get('gap', (0, []))
+            if gap:
+                why = f' ← 카메라 {parts[0]:.0f}ms·추론 {parts[1]:.0f}ms·가장 긴 틱 {parts[2]:.0f}ms' if parts else ''
+                print(f'    ⏳ 정책 결과 사이 가장 긴 간격 {gap:.2f}초{why}')
+        if r.get('top_shift'):
+            ts = r['top_shift']
+            print(f'    📐 위 카메라 정답 사진과 어긋남 {ts.get("dist")}px (dx {ts.get("dx")}, dy {ts.get("dy")}, 믿음 {ts.get("resp")})')
         es = inf.get('empty_score')
         if es is not None or r.get('lift_trace'):
             print(f'    👀 손목 카메라 빈손 닮음 {es if es is not None else "-"} | 들기 {lift(r)}')
