@@ -1145,3 +1145,7 @@ flowchart TB
   stage 는 임무 상태를 한국어로 (집기·건네기·가져가길 기다림 …, 조립 셀도 한국어 stage). go_area 는 도킹 전까지 REJECTED "개발 중".
 - 시험: gtest 9묶음 (팀 README 규칙·command_node 동작을 표로 — 새 코드라 파이썬 정답 없음). launch `link:=true` (기본 끔).
 - 아직: /mobile/slots (위 카메라 칸 확인), /mobile/pose, go_area(도킹).
+- 팀 저장소로 옮기기: 이 세션은 팀 조직(addinedu-physicalai-2nd)에 푸시 권한이 없음 → 노트북에서 푸시.
+  `scripts/sync_to_team.sh <팀 저장소>`: 내 저장소의 **커밋된 것만** (git archive) `ros_ws/src/mobile_robot/` 로 통째 복사 → 바뀐 게 있으면 JunYeoby 로 커밋 (푸시는 확인 뒤 직접).
+  커밋 안 한 변경이 있거나 팀 브랜치가 feat/mobile-robot 이 아니면 멈춤. 여기 클론에서 시험: 252 파일, 팀 .gitignore 에 걸려 빠지는 파일 없음, 패키지 이름 겹침 없음, 다시 돌리면 '바뀐 것 없음'.
+  팀 브랜치는 **feat/factory-interfaces 에서 땀** (main 엔 아직 factory_interfaces 가 없고, link 가 그 메시지가 필요. 조립 셀 브랜치도 자기 사본을 가짐).
