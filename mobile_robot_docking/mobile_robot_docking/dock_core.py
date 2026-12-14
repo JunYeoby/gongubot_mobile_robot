@@ -1,0 +1,150 @@
+"""도킹 계산 (ROS 없음, 시험용). 2026-12-14 D99·D100·D101.
+
+Nav2 opennav_docking SimpleNonChargingDock (Jazzy 소스) 이 검출 자세를 도킹 자세로 바꾸는 규칙을 그대로 따라 설정값을 만든다:
+  dock 회전 = (검출 회전) × (설정 회전) 의 yaw 만,  dock 위치 = 검출 위치 + Rz(dock yaw)·(tx, ty),  z = 0
+  설정 회전 = tf2::Quaternion::setEuler(pitch, roll, yaw)  (tf2/Bullet: setEuler(Y축, X축, Z축) = Ry·Rx·Rz)
+가르치기: 로봇을 그 자리에 두고 잰 마커 자세(카메라 기준) + 카메라 위치(로봇 기준) → 마커의 로봇 기준 자세 M →
+  설정 회전 = M⁻¹ (그러면 그 자리에서 dock 회전 = 로봇 방향), (tx, ty) = −(M 의 x, y).
+쿼터니언은 (x, y, z, w). numpy 만 씀 (노트북에 scipy 없어도 됨).
+"""
+import math
+
+import numpy as np
+
+
+# ---------- 회전 ----------
+def q_mul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return np.array([aw * bx + ax * bw + ay * bz - az * by,
+                     aw * by - ax * bz + ay * bw + az * bx,
+                     aw * bz + ax * by - ay * bx + az * bw,
+                     aw * bw - ax * bx - ay * by - az * bz])
+
+
+def q_inv(q):
+    return np.array([-q[0], -q[1], -q[2], q[3]]) / float(np.dot(q, q))
+
+
+def q_axis(axis, ang):
+    s = math.sin(ang / 2)
+    v = {'x': (s, 0, 0), 'y': (0, s, 0), 'z': (0, 0, s)}[axis]
+    return np.array([*v, math.cos(ang / 2)])
+
+
+def q_rpy(roll, pitch, yaw):
+    """ROS 의 roll·pitch·yaw (고정축 x→y→z) = Rz·Ry·Rx."""
+    return q_mul(q_axis('z', yaw), q_mul(q_axis('y', pitch), q_axis('x', roll)))
+
+
+def q_rot(q, v):
+    p = np.array([v[0], v[1], v[2], 0.0])
+    return q_mul(q_mul(q, p), q_inv(q))[:3]
+
+
+def q_yaw(q):
+    x, y, z, w = q
+    return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+
+
+def tf2_set_euler(yaw_y, pitch_x, roll_z):
+    """tf2::Quaternion::setEuler(yaw, pitch, roll) 그대로 (Bullet: yaw = Y축, pitch = X축, roll = Z축)."""
+    hy, hp, hr = yaw_y / 2, pitch_x / 2, roll_z / 2
+    cy, sy, cp, sp, cr, sr = math.cos(hy), math.sin(hy), math.cos(hp), math.sin(hp), math.cos(hr), math.sin(hr)
+    return np.array([cr * sp * cy + sr * cp * sy,
+                     cr * cp * sy - sr * sp * cy,
+                     sr * cp * cy - cr * sp * sy,
+                     cr * cp * cy + sr * sp * sy])
+
+
+def solve_detection_rotation(q):
+    """q 와 같은 회전이 되는 Nav2 설정 (roll, pitch, yaw). Nav2 는 setEuler(pitch, roll, yaw) = Ry(pitch)·Rx(roll)·Rz(yaw)."""
+    x, y, z, w = q
+    r = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                  [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                  [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+    roll = math.asin(max(-1.0, min(1.0, -r[1, 2])))      # X
+    pitch = math.atan2(r[0, 2], r[2, 2])                  # Y
+    yaw = math.atan2(r[1, 0], r[1, 1])                    # Z
+    return roll, pitch, yaw
+
+
+# ---------- 카메라 ----------
+def camera_quat(pitch_up_deg, upside_down=True):
+    """로봇(x 앞, y 왼쪽, z 위) 기준 카메라 광학 프레임(z 앞, x 오른쪽, y 아래)의 회전. 위로 pitch_up, 거꾸로 달면 광축으로 180°."""
+    # 로봇 → 몸체(앞을 보는 카메라)를 위로 든 것: y축으로 −pitch
+    q_body = q_axis('y', -math.radians(pitch_up_deg))
+    # 몸체 → 광학: 광학 x = −몸 y, 광학 y = −몸 z, 광학 z = 몸 x  (= rpy(−90°, 0, −90°))
+    q_opt = q_rpy(-math.pi / 2, 0.0, -math.pi / 2)
+    q = q_mul(q_body, q_opt)
+    if upside_down:
+        q = q_mul(q, q_axis('z', math.pi))
+    return q
+
+
+def marker_in_base(rec, cam_xyz, cam_q):
+    """가르치기 기록(카메라 기준 마커: x,y,z,roll,pitch,yaw) → 로봇 기준 (위치, 쿼터니언)."""
+    qm = q_rpy(rec['roll'], rec['pitch'], rec['yaw'])
+    p = q_rot(cam_q, [rec['x'], rec['y'], rec['z']]) + np.asarray(cam_xyz, float)
+    return p, q_mul(cam_q, qm)
+
+
+def dock_params(rec, cam_xyz, cam_q):
+    """그 자리를 도킹 자리로 만드는 Nav2 SimpleNonChargingDock 설정."""
+    p, qmb = marker_in_base(rec, cam_xyz, cam_q)
+    roll, pitch, yaw = solve_detection_rotation(q_inv(qmb))
+    return {'external_detection_translation_x': float(-p[0]), 'external_detection_translation_y': float(-p[1]),
+            'external_detection_rotation_roll': roll, 'external_detection_rotation_pitch': pitch,
+            'external_detection_rotation_yaw': yaw}
+
+
+def nav2_refined(det_p, det_q, prm):
+    """Nav2 getRefinedPose 를 흉내 (고정 프레임의 검출 자세 → 도킹 (x, y, yaw)). 시험·확인용."""
+    qc = tf2_set_euler(prm['external_detection_rotation_pitch'], prm['external_detection_rotation_roll'],
+                       prm['external_detection_rotation_yaw'])
+    yaw = q_yaw(q_mul(det_q, qc))
+    tx, ty = prm['external_detection_translation_x'], prm['external_detection_translation_y']
+    return (det_p[0] + math.cos(yaw) * tx - math.sin(yaw) * ty, det_p[1] + math.sin(yaw) * tx + math.cos(yaw) * ty, yaw)
+
+
+def pitch_from_markers(recs, lo=10.0, hi=70.0, step=0.1):
+    """바닥과 평행한 마커들의 기울기로 카메라가 위로 든 각도 찾기 (마커 법선이 로봇 기준 아래를 향하게)."""
+    best = None
+    for k in range(int((hi - lo) / step) + 1):
+        p = lo + k * step
+        cq = camera_quat(p)
+        err = 0.0
+        for r in recs:
+            _, q = marker_in_base(r, (0, 0, 0), cq)
+            n = q_rot(q, [0, 0, 1])
+            err += math.degrees(math.acos(max(-1.0, min(1.0, -n[2]))))
+        if best is None or err < best[1]:
+            best = (p, err)
+    return best
+
+
+# ---------- 단계 ----------
+class ForwardGate:
+    """2단계 (천장 → 테이블 아래 사이): 곧게 천천히 가다가 테이블 아래 마커가 연속 n 장 새로 잡히면 'found',
+    max_dist 를 넘으면 'too_far', 그 밖엔 'go'. 가장자리에서 깜빡이는 동안은 계속 감 (12-14 사용자: 테이블 끝에서 지지직)."""
+
+    def __init__(self, n_consec=5, max_dist=0.6):
+        self.n, self.max_dist, self.run = n_consec, max_dist, 0
+
+    def update(self, fresh_detection, travelled):
+        self.run = self.run + 1 if fresh_detection else 0
+        if self.run >= self.n:
+            return 'found'
+        if travelled >= self.max_dist:
+            return 'too_far'
+        return 'go'
+
+
+def dock_error(marker_now_base, marker_taught_base):
+    """지금과 가르친 때의 '로봇 기준 마커' → 가르친 자리가 지금 로봇에서 어디인가 (앞 m, 왼쪽 m, 각도 rad, 평면).
+    마커는 고정: 지금 로봇 기준 가르친 로봇 = (Rn·Rt⁻¹, pn − Rn·Rt⁻¹·pt). 0 이면 딱 그 자리."""
+    (pn, qn), (pt, qt) = marker_now_base, marker_taught_base
+    dyaw = q_yaw(qn) - q_yaw(qt)
+    dyaw = math.atan2(math.sin(dyaw), math.cos(dyaw))
+    c, s = math.cos(dyaw), math.sin(dyaw)
+    return (float(pn[0] - (c * pt[0] - s * pt[1])), float(pn[1] - (s * pt[0] + c * pt[1])), dyaw)
