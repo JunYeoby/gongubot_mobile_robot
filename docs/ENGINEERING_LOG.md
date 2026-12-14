@@ -1026,3 +1026,34 @@ flowchart TB
   → 핑키가 오픈암 왼쪽(·오른쪽)·조립 작업대 옆에 mm 단위로 서야 함. ArUco 마커 + 아래 카메라 예정. 정리: `docs/PRECISION_DOCKING.md`.
 - 순서 (사용자 정정): 쐐기를 먼저 붙여 카메라 고정 → 그 카메라에 보이는 자리에 마커를 만들어 붙임 (마커는 아직 없음). 걸리는 것: 카메라 보정 / 새 트레이가 ACT 위 카메라 장면을 바꿈 / 차동 구동으로 mm → 기계 가이드 검토.
 - 다음 세션 시작 프롬프트: `docs/NEXT_SESSION_PROMPT.md` (읽을 순서·할 일·방향성·작업 규칙).
+
+## D83 (12-14 10:30) 도킹 마커: 아래 카메라로 바닥 쪽은 어려움 → 천장 마커 + 크기 18 cm
+- 12-14 아침 사용자: 라이다 전선 정리 끝, 아래 카메라 45° 쐐기 붙여 고정 끝. 오픈암 왼쪽·오른쪽은 mm 필요, 조립대 앞은 대충이어도 됨.
+- `scripts/dock_snap.py`: 아래 카메라(Lenovo, 180° 돌림, 1920×1080 요청)로 마커 종류를 자동으로 찾고(4×4~7×7·AprilTag), s 로 사진 + 숫자
+  (한 변 px·가운데에서 떨어진 px·기울기, 자로 잰 크기·거리를 주면 mm/px·초점 px) → `~/dock_snaps/`. 잰 값은 선택 (사용자: cm 재기 어려움).
+- 실기 사진 (10:21·10:24): 쐐기 각도에선 카메라가 앞-위를 봄 → 바닥·테이블 아래에 붙이기 어려움 → **사용자: 천장에 마커**.
+  작은 마커는 '마커 없음' (천장 2.5~3 m, 화면에서 20~30 px 로 추정 + 천장 조명으로 대비가 약함).
+- 판단: 천장은 바닥과 평행 → 마커가 화면에서 옮겨 간 양 = 핑키의 앞뒤·좌우, 마커가 돈 각 = 핑키 방향 (한 장으로 x·y·yaw). 가리는 사람이 없고 마커가 안 밀림.
+  위험: 멀어서 카메라 각도 0.1° 가 2.5 m 에서 약 4 mm → 하지만 '같은 자리에서 찍은 기준 사진과 같게' 맞추면 같은 바닥·같은 기울기라 대부분 상쇄 (쐐기 고정이 중요).
+- 크기: 이 거리에서 한 변 100 px 정도 → 웹캠 화각으로 짐작한 초점(약 1,370 px)으로 약 18~20 cm. A4 한 장에 **4X4_50, 검은 네모 18 cm** (id 0 = 오픈암 왼쪽, 1 = 오른쪽, 2 = 조립대),
+  100 mm 확인선. 4×4 는 칸이 커서 멀리서 잘 잡힘. 무광 종이·조명 옆 피하기·흰 테두리 남기기.
+- 다음: 붙인 뒤 dock_snap 으로 한 변 px 확인 → 체커보드 보정 → 도킹 방법 조사·교차 검증.
+
+## D84 (12-14 10:45) C++ 전환 ④: arm_node → C++ (arm_core 라이브러리 + 파이썬 정답 비교, 되돌리기 arm_node_py)
+- 왜 (D38): 팔 노드는 성능 문제가 측정된 적 없음 (빠른 루프는 이미 C++ JTC). 이유 = 팀 구조(agent C++)·타입 검사·같은 방식으로 끝까지 (사용자: 탄탄한 완성).
+- 구조 (①③ 과 같은 방식): `mobile_robot_arm` 을 ament_cmake 로 — `arm_core` (ROS 없음: tray_seq 읽기·build·home_path·direct_path·plan·범위·경계·빌려주기 규칙
+  + arm_node 메서드에서 떼어 낸 판단 `begin`(명령 받기)·`connect`(연결될 때 상태)·`prepare_points`(보내기 직전 점 손보기) + arm_event·SAY),
+  `arm_node` (C++ 노드: 이름·토픽·서비스·액션·파라미터 파이썬과 같음 → launch 그대로). 파이썬 패키지도 같이 설치 (다른 노드가 import, 정답, 되돌리기).
+  tray_seq.json 은 yaml-cpp 로 읽음 (JSON ⊂ YAML, 새 의존성 없음), 파일 순서 그대로 (파이썬 dict 순서 = home_path 가 고르는 순서).
+- 같은지 확인: `tests/arm_golden.py` — 파이썬 arm_core 함수 + **arm_node.begin·on_connect·send_traj 를 가짜 self 로 그대로 부름** (ROS 는 빈 껍데기) →
+  임의 tray_seq 30개 × (load_path·home_path 750·direct_path 600·plan 450·begin 1,794·connect 300·send_traj 점 300·작은 규칙들) → `test/arm_golden.json`
+  → gtest `test_arm_core` 9묶음 **모두 같음** (경로·시각·거절 이유 문장·부수 효과(힘 끄기·idle)까지, 이 작업 공간 g++·yaml-cpp·gtest).
+  round(t,3) 은 printf %.3f → strtod (둘 다 2진 값을 정확히 반올림). pytest: 정답이 최신인지 + C++ 가 파이썬 파라미터를 같은 이름·타입으로 선언하는지 + 쓰는 이름.
+- 노드: 실행기 스레드 4 + 명령 받기 잠금(파이썬 self.lock) + 상태 잠금(파이썬은 GIL 이 막던 문자열·그리퍼 기억). tick 은 겹쳐 돌지 않게 따로 묶음.
+  Ctrl+C 를 직접 받아 실행기를 돌린 채 끄기(home·빈손이면 힘 OFF). 이 작업 공간엔 ROS 가 없어 **쓰는 API 모양만 흉내 낸 가짜 헤더로 컴파일** —
+  여기서 rclcpp_action 의 async_send_goal 이 이미 shared_future 인데 .share() 를 부른 실수를 잡음. 실제 빌드·실기는 노트북.
+- 찾은 파이썬 버그: `self.torque` 초기값이 없어 dxl_state 가 오기 전에 on_connect 가 돌면 예외로 죽고 다음 tick 에 다시 (동작엔 큰 문제 없었음) → None 으로 시작.
+- 영향 확인 (grep): exec 이름 arm_node 그대로 / arm_bridge·arm_torque·arm_move 는 scripts/ 실행 파일로 설치 (test_names 가 launch 실행 파일 존재 확인) /
+  share/scripts/*.py 설치 그대로 (arm_server 를 launch 가 씀) / mission·정책 노드는 /arm/* 이름·ArmRun 결과 문자열만 씀 (같음) / pgrep 으로 arm_node 를 찾는 곳 없음.
+  노트북: 예전 ament_python 빌드 흔적(build·install/mobile_robot_arm) 지우고 빌드. launch `arm_node:=arm_node`(기본) / `arm_node_py`.
+- 테스트: pytest 234 통과, gtest test_arm_core 9 통과.
