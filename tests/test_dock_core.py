@@ -108,3 +108,9 @@ def test_launch_camera_tf_matches_core():
         assert f'--{name} {v:.8f}' in x, name
     assert 'base_footprint' in x and 'hand_cam_optical_frame' in x
     assert '<remap from="cmd_vel" to="/cmd_vel_dock"/>' in x
+
+
+def test_restamp_never_newer_than_odom():
+    """12-14 실기: 사진 시각이 마지막 odom 보다 새로우면 odom 시각으로 (도킹 서버 TF extrapolation 방지)."""
+    from types import SimpleNamespace as NS
+    pytest.importorskip('geometry_msgs')

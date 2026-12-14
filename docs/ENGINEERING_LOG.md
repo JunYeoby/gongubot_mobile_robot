@@ -1257,3 +1257,16 @@ flowchart TB
 - Nav2 SimpleNonChargingDock (Jazzy 소스): 검출 자세를 고정 프레임(odom)으로 → 필터 → (검출 회전 × 설정 회전)의 yaw 만 → 위치 + yaw 로 돌린 (tx, ty) → z=0.
   도착 판정은 거리만(각도 안 봄), 구독 토픽 `detected_dock_pose` 하나 (마커 2개면 단계마다 골라 넘겨야 함).
 - 남은 확인: 시작점에서 id10 이 보이는지 (계산상 시작점이 최종에서 35 cm 뒤면 id10 은 화면 아래 끝 근처) → 안 보이면 시작점→최종 사이 거리만큼 곧게 가서 id10 을 잡는 단계가 필요.
+
+## D101 (12-14 19:35) 조립대 도킹 패키지 + 첫 실기 2판
+- `mobile_robot_docking`: Nav2 docking_server(SimpleNonChargingDock ×2) + track_marker ×2(천장 id0·테이블 id10) + usb_cam 1280×720 + 카메라 TF(base_footprint → hand_cam_optical_frame,
+  앞 13 cm·높이 61 cm·위로 36°·거꾸로) + `dock_assembly`(순서: 천장 정렬 → 곧게 전진해 id10 잡기 → id10 최종 → 확인). 설정은 가르친 두 json 에서 `dock_make_config` 로 계산
+  (Nav2 규칙: dock 회전 = 검출 × setEuler(pitch,roll,yaw) 의 yaw, 위치 + Rz(yaw)(tx,ty) — 시험: 어느 odom 자리에서 가르쳐도 그 자리가 나옴).
+  twist_mux 에 `dock` 55 (/cmd_vel_dock, 팔 작업 잠금 60 에 막힘). 바퀴 25 cm 멈춤은 '이리 와'에만 있어서 도킹 모드 따로 필요 없음.
+- 실기 1 (19:20): 정렬 성공(8초). 전진이 61 cm 끝까지 감 = **내 버그**: 50→15 Hz 확인 주기마다 새 사진이 없는 것까지 '놓침'으로 쳐서 연속 5장을 못 채움
+  → 새 사진일 때만 세고 0.25초 넘게 안 보일 때만 다시 셈, 한도 80 cm. 천장 필터 0.1 → 0.03 (3.9 m 마커 거리 방향 ±3 cm).
+- 실기 2 (19:29): 정렬 3초 → 71 cm 전진해 id10 잡음 → **도킹 서버 계산 vs 우리 계산 2.2 cm·−0.0°** (회전 규칙 맞음 확인) →
+  최종 시작 0.8초 만에 'Could not get transform base_footprint→odom: extrapolation into the future (0.1초)' → Failed to get control.
+  원인: 빅핑키 odom TF 가 와이파이로 0.1~0.25초 늦게 옴, 도킹 서버는 사진 시각의 TF 를 찾고 기다려 주는 설정이 없음 (Nav2 소스: transform_tolerance 없음).
+  시계는 맞음 (빅핑키 0.02~0.07초 앞섬). → 넘겨줄 때 시각을 '마지막 odom 시각' 이하로 (4 cm/s 에서 0.1초 = 4 mm, 멈춘 뒤 0). 계산 비교 한도 위치 5 cm (각도 3° 그대로).
+- 시작점이 마커가 보이는 곳에서 70 cm 넘게 떨어짐 → 맵 붙일 때 시작점을 테이블 쪽으로 당겨도 됨.

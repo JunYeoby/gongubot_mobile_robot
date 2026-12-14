@@ -6,7 +6,7 @@
 정렬·최종은 Nav2 docking_server(/dock_robot 액션, dock_id assembly_align·assembly_dock)가 하고, 이 노드는 순서·전진·확인만.
 docking_server 는 마커 토픽 하나(/detected_dock_pose)만 받아서, 단계마다 천장(/dock/marker/ceiling)·테이블(/dock/marker/table) 중 하나를 넘겨준다.
 안전: 팔이 idle 일 때만 시작, 바퀴는 /cmd_vel_dock (twist_mux, 팔 작업 잠금에 막힘), Ctrl+C = 액션 취소 + 0.
-docking_server 가 계산한 도킹 자리(/dock_pose)를 우리 계산과 비교해 3 cm·3° 넘게 다르면 바로 멈춤 (설정 회전 규칙이 틀렸을 때 안전).
+docking_server 가 계산한 도킹 자리(/dock_pose)를 우리 계산과 비교해 5 cm·3° 넘게 다르면 바로 멈춤 (설정 회전 규칙이 틀렸을 때 안전).
 """
 import math
 import sys
@@ -50,7 +50,7 @@ class DockAssembly(Node):
         self.tol_xy = p('tol_xy', 0.01).value
         self.tol_yaw = math.radians(p('tol_yaw_deg', 1.0).value)
         self.skip_align = p('skip_align', False).value
-        self.check_xy, self.check_yaw = 0.03, math.radians(3.0)
+        self.check_xy, self.check_yaw = 0.05, math.radians(3.0)   # 12-14 실기: 2.2 cm·0.0° (필터·시각 차이) → 위치는 넉넉히, 각도로 규칙 확인
 
         self.lock = threading.Lock()
         self.last = {'ceiling': None, 'table': None}     # (msg, 받은 시각)
@@ -76,7 +76,7 @@ class DockAssembly(Node):
             self.last[which] = (m, time.time())
             forward = which == self.stage
         if forward:                                       # 지금 단계의 마커만 도킹 서버로
-            self.pub_det.publish(m)
+            self.pub_det.publish(restamp(m, self.odom))
 
     def on_odom(self, m):
         self.odom = m
@@ -236,6 +236,23 @@ class DockAssembly(Node):
         log('✅' if good else '⚠️', f'도킹 {"끝" if ok else "서버 실패"} {time.time() - t0:.0f}초 · 가르친 자리까지: 앞 {fx * 100:+.1f} cm, '
             f'왼쪽 {fy * 100:+.1f} cm, 각도 {math.degrees(fyaw):+.1f}° (목표 ±{self.tol_xy * 100:.0f} cm·±{math.degrees(self.tol_yaw):.0f}°)')
         return good
+
+
+def restamp(m, odom):
+    """도킹 서버로 넘길 마커 자세의 시각을 '마지막으로 받은 바퀴 위치(odom) 시각'보다 늦지 않게 (12-14 실기).
+    빅핑키 odom TF 가 와이파이로 0.1~0.25초 늦게 와서, 사진 시각의 TF 를 찾던 도킹 서버가 'extrapolation into the future' 로 포기함
+    (Nav2 docking_server 엔 기다려 주는 설정이 없음). 4 cm/s 에서 0.1초 = 4 mm, 멈춘 최종 자리에선 0."""
+    if odom is None:
+        return m
+    t_m = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
+    t_o = odom.header.stamp.sec + odom.header.stamp.nanosec * 1e-9
+    if t_m <= t_o:
+        return m
+    out = PoseStamped()
+    out.header.frame_id = m.header.frame_id
+    out.header.stamp = odom.header.stamp
+    out.pose = m.pose
+    return out
 
 
 def default_final_marker():
