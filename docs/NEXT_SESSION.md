@@ -12,6 +12,8 @@
 - 도킹 결정 (D87): 천장 마커로 다가감 → 오픈암 기둥에 단 판 마커로 마지막 맞춤, 우리 노드(ROS 없는 core + 얇은 노드).
 - **C++ ⑤ 임무 노드 (D89, 실기 OK D90) → C++ 전환 ①~⑤ 끝**: 기본 `mission_node`(C++), 되돌리기 `robot … mission_node:=mission_node_py`.
   노트북: `rm -rf build/mobile_robot_mission install/mobile_robot_mission` 뒤 빌드 (approach 도 같이 다시 빌드됨).
+- **팀 서버 연결 `mobile_robot_link` (D91)**: 팀 TaskCommand ↔ 우리 임무, `robot link:=true` (기본 끔). 팀 저장소 `feat/mobile-robot` 의 `ros_ws/src/mobile_robot/` 로 올림.
+  빌드에 factory_interfaces 필요. 임무는 task_id 가 오면 `/mission/event` 로 결과.
 - 남은 순서: 기둥 판·마커 붙이기 → 체커보드 보정 → 먼저 잴 것 3가지(D86) → 도킹 노드 / give_setup 다시.
 
 ## ★ 12-10 끝 상태 (D57~D81) — 다음 주 바로 볼 것

@@ -4,7 +4,8 @@
 //
 // 구독  /mission/request (String JSON) ← command_node, /arm/state, /cmd_vel_mux/active, /odom, /person/wrists, /front/person/wrists,
 //       /omx/joint_states·/omx/dynamic_joint_states (당김·그리퍼), 라이다(scan_topic) + TF
-// 발행  /mission/state (마지막 값 유지), /robot/say, /robot/event, /cmd_vel_mission, /handover/record
+// 발행  /mission/state (마지막 값 유지), /robot/say, /robot/event, /cmd_vel_mission, /handover/record,
+//       /mission/event {"task","event": started|done|failed|stopped,"message"} — 요청에 task_id 가 있을 때만 (팀 통역 노드용, 12-14)
 // 팔    /arm/run (ArmRun 액션), /arm/stop·/arm/home (Trigger).  정책  /policy/run (RunPolicy).  다가가기 끄기  /follow/enable
 #include <atomic>
 #include <chrono>
@@ -288,6 +289,7 @@ public:
           }
         });
     pub_rec_ = create_publisher<String>("/handover/record", 10);
+    pub_mev_ = create_publisher<String>("/mission/event", 50);
     sub_js_ = create_subscription<sensor_msgs::msg::JointState>("/omx/joint_states", 10,
         [this](sensor_msgs::msg::JointState::ConstSharedPtr m) {sense_.on_js(*m);});
     sub_dyn_ = create_subscription<control_msgs::msg::DynamicJointState>("/omx/dynamic_joint_states", 10,
@@ -840,6 +842,19 @@ private:
   }
   void arm_stop_async() {std::thread([this]() {arm_stop();}).detach();}
 
+  // 팀 서버 명령의 진행·결과 (task_id 가 있을 때만). mobile_robot_link 가 TaskEvent 로 바꿈
+  void mission_event(const std::string & task, const std::string & ev, const std::string & message = "")
+  {
+    if (task.empty()) {return;}
+    Json e = Json::object();
+    e.set("task", task);
+    e.set("event", ev);
+    e.set("message", message);
+    String m;
+    m.data = e.dump();
+    pub_mev_->publish(m);
+  }
+
   void diag(const std::string & s)                       // diag.diag_logger('mission'): ~/robot_logs/YYYYMMDD/mission.log
   {
     std::string d = diag_dir_ + "/" + strftime_now("%Y%m%d");
@@ -904,7 +919,7 @@ private:
 
   // ---------- 요청 ----------
   bool busy() const {return working_.load();}
-  void start(std::function<std::string()> fn)
+  void start(std::function<std::string()> fn, const std::string & tid = "")
   {
     cancel_ = false;
     {
@@ -913,7 +928,8 @@ private:
     }
     if (worker_.joinable()) {worker_.join();}           // 이미 끝난 스레드 (busy 가 아님을 확인한 뒤에만 부름)
     working_ = true;
-    worker_ = std::thread([this, fn]() {
+    worker_ = std::thread([this, fn, tid]() {
+          mission_event(tid, "started");
           std::string result;
           try {
             result = fn();
@@ -923,9 +939,12 @@ private:
             arm_stop();
             say("문제가 생겨서 멈췄어요. \"됐어\"라고 하시면 공구를 제자리에 넣을게요.");
             set_state("STOPPED");
+            mission_event(tid, "stopped", std::string("임무 중 오류: ") + e.what());
             working_ = false;
             return;
           }
+          mission_event(tid, result == "DONE" ? "done" : result == "STOPPED" ? "stopped" : "failed",
+            result == "DONE" ? "" : result == "STOPPED" ? "멈춤" : last_said());
           if (result != "STOPPED") {set_state("IDLE");}
           working_ = false;
         });
@@ -940,8 +959,17 @@ private:
     }
     RCLCPP_INFO(get_logger(), "요청: %s (지금 %s)", data.c_str(), cur.c_str());
     auto d = mm::decide(data, cur, busy(), slots_, policy_slots_, [this](const std::string & n) {return has_path(n);});
+    std::string tid, cmd;                                // 팀 서버 명령 (mobile_robot_link) 이면 결과를 /mission/event 로
+    try {
+      Json req = Json::parse(data);
+      tid = req.get("task_id").is_str() ? req.get("task_id").str() :
+        req.get("task_id").is_num() ? std::to_string(static_cast<int64_t>(req.get("task_id").num())) : "";
+      cmd = req.get("cmd").is_str() ? req.get("cmd").str() : "";
+    } catch (const std::exception &) {
+    }
     if (!d.log.empty()) {log(d.log);}
     if (!d.say.empty()) {say(d.say);}
+    if (d.act.empty() && !d.say.empty() && (cmd == "fetch" || cmd == "store")) {mission_event(tid, "failed", d.say);}
     if (d.act == "cancel") {
       cancel_ = true;
       confirm_cv_.notify_all();
@@ -978,7 +1006,7 @@ private:
           }
           keep_last(*m, true);
           return r;
-        });
+        }, tid);
     } else if (d.act == "store") {
       mm::MissionOptions o;
       o.take_timeout = take_timeout_;
@@ -998,9 +1026,9 @@ private:
           }
           keep_last(*m, false);
           return r;
-        });
+        }, tid);
     } else if (d.act == "home") {
-      go_home();
+      go_home(tid);
     }
   }
   void keep_last(const mm::FetchMission & m, bool fetch)
@@ -1019,7 +1047,7 @@ private:
     return r;
   }
   // "제자리로 가": 하는 중이면 멈추고 정리, 멈춘 상태면 정리, 아니면 팔 노드의 home
-  void go_home()
+  void go_home(const std::string & tid = "")
   {
     if (busy()) {
       say("하던 걸 멈추고 공구를 제자리에 넣을게요.");
@@ -1027,14 +1055,18 @@ private:
       cancel_ = true;
       confirm_cv_.notify_all();
       arm_stop_async();
-      std::thread([this]() {
+      std::thread([this, tid]() {
           while (busy()) {sleep_s(0.1);}
           std::string cur;
           {
             std::lock_guard<std::mutex> lk(mu_);
             cur = cur_;
           }
-          if (cur == "STOPPED") {start([this]() {return recover_last();});}
+          if (cur == "STOPPED") {
+            start([this]() {return recover_last();}, tid);
+          } else {
+            mission_event(tid, "done", "하던 작업이 끝남");
+          }
         }).detach();
       return;
     }
@@ -1046,19 +1078,21 @@ private:
     if (cur == "STOPPED") {
       say("공구를 제자리에 넣고 돌아갈게요.");
       event("🏠", "제자리로: 멈춘 공구를 제자리에 넣고 home");
-      start([this]() {return recover_last();});
+      start([this]() {return recover_last();}, tid);
       return;
     }
-    std::thread([this]() {                               // 콜백 안에서 서비스 답을 기다리지 않게
+    std::thread([this, tid]() {                          // 콜백 안에서 서비스 답을 기다리지 않게
         Json r = call_arm("home");
         if (r.get("ok").truthy()) {
           bool already = r.get("msg").str() == "already";
           say(already ? "이미 제자리에 있어요." : "제자리로 돌아갈게요.");
           event("🏠", already ? "이미 제자리" : "제자리로 돌아감");
+          mission_event(tid, "done", already ? "already" : "");
         } else {
           std::string msg = r.get("msg").str();
           say(msg.empty() ? "팔이 준비되지 않았어요." : msg);
           event("⚠️", "제자리로 못 감: " + (msg.empty() ? std::string("팔이 준비되지 않음") : msg));
+          mission_event(tid, "failed", msg.empty() ? "팔이 준비되지 않음" : msg);
         }
       }).detach();
   }
@@ -1103,7 +1137,7 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
   rclcpp::Subscription<sensor_msgs::msg::JointState>::SharedPtr sub_js_;
   rclcpp::Subscription<control_msgs::msg::DynamicJointState>::SharedPtr sub_dyn_;
-  rclcpp::Publisher<String>::SharedPtr pub_state_, pub_say_, pub_event_, pub_rec_;
+  rclcpp::Publisher<String>::SharedPtr pub_state_, pub_say_, pub_event_, pub_rec_, pub_mev_;
   rclcpp::Publisher<Twist>::SharedPtr pub_cmd_;
   rclcpp_action::Client<ArmRun>::SharedPtr ac_arm_;
   rclcpp_action::Client<RunPolicy>::SharedPtr ac_policy_;

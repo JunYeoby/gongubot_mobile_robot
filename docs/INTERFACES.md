@@ -43,6 +43,7 @@ flowchart LR
 | 바퀴 멈춤 잠금 | `/robot/stop_lock` (Bool, **TRANSIENT_LOCAL**) true = 잠금, false = 풀기 | 🟢 |
 | 손 든 사람에게 오게 하기 | 서비스 `/person/select` (Trigger) → `/follow/enable` (SetBool, true) | 🟢 |
 | 임무 상태 보기 | `/mission/state` (String, TRANSIENT_LOCAL) → 4장 값 목록 | 🟢 (값 이름 유지) |
+| 서버 명령의 결과 (12-14) | 요청에 `"task_id"` 를 넣으면 `/mission/event` (String, JSON) `{"task":"t-1","event":"started\|done\|failed\|stopped","message":"…"}`. 팀 통역 노드(`mobile_robot_link`)가 TaskEvent 로 바꿈. 조립 셀 `/mission/event` 와 같은 모양 | 🟡 |
 | 이리 와 상태 보기 | `/follow/state` (String) → 4장 | 🟢 |
 | 무슨 일이 있었나 | `/robot/event` (String, JSON) → 3장 | 🟡 → `RobotEvent` |
 | 로봇에게 말시키기 | `/robot/say` (String, 그냥 문장) | 🟢 |

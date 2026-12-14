@@ -36,11 +36,16 @@ target_link_libraries(mission_node mission_core mobile_robot_approach::approach_
 ament_target_dependencies(mission_node rclcpp rclcpp_action rcl_interfaces std_msgs std_srvs sensor_msgs geometry_msgs
   nav_msgs control_msgs tf2 tf2_ros mobile_robot_interfaces)
 
-install(TARGETS mission_core mission_node
+install(TARGETS mission_node
+  RUNTIME DESTINATION lib/${PROJECT_NAME})
+# mission_core 의 Json 을 팀 통역 노드(mobile_robot_link)도 씀 → 내보냄
+install(TARGETS mission_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
-  RUNTIME DESTINATION lib/${PROJECT_NAME})
+  RUNTIME DESTINATION bin
+  INCLUDES DESTINATION include)
 install(DIRECTORY include/ DESTINATION include)
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 # 파이썬 (fetch_mission·mission_record 등 + 되돌리기: robot mission_node:=mission_node_py)
 ament_python_install_package(${PROJECT_NAME})

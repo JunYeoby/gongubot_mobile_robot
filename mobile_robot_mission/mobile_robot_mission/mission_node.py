@@ -8,6 +8,9 @@
 발행  /mission/state   (std_msgs/String, 마지막 값 유지)  IDLE / CHECK / PICK / ... / STOPPED
       /robot/say       (std_msgs/String)     → tts_node
       /cmd_vel_mission (geometry_msgs/Twist) → twist_mux (손 쪽으로 몸 돌릴 때)
+      /mission/event   (std_msgs/String, JSON) {"task": id, "event": started|done|failed|stopped, "message": …}
+                       요청에 task_id 가 있을 때만 (12-14: 팀 통역 노드 mobile_robot_link 가 TaskEvent 로 바꿈.
+                       조립 셀 /mission/event 와 같은 모양). 음성 요청(task_id 없음)은 예전 그대로
 
 팔은 arm_server 에 소켓으로 "run" 명령을 보낸다 (mobile_robot_arm.arm_client). 경로는 ~/tray_seq.json.
 파라미터
@@ -159,6 +162,9 @@ class MissionNode(Node):
         self.create_subscription(String, '/person/wrists', self.on_wrists, 10)
         self.create_subscription(String, '/front/person/wrists', self.on_front, 10)
         self.pub_rec = self.create_publisher(String, '/handover/record', 10)
+        self.pub_mev = self.create_publisher(String, '/mission/event', 50)
+        self.task_for_start = ''                     # 다음 start() 가 결과를 알릴 task_id (팀 서버 명령)
+        self.home_task = ''                          # 다음 go_home() 의 task_id
 
         self.cur = 'IDLE'
         self.worker = None
@@ -276,6 +282,12 @@ class MissionNode(Node):
             if abs((u - w / 2) / (w / 2)) * (geo.HFOV_DEG / 2) <= half_deg:
                 return True
         return False
+
+    def mission_event(self, task, event, message=''):
+        """팀 서버 명령의 진행·결과 (task_id 가 있을 때만). mobile_robot_link 가 TaskEvent 로 바꿈."""
+        if task:
+            self.pub_mev.publish(String(data=json.dumps({'task': task, 'event': event, 'message': message},
+                                                        ensure_ascii=False)))
 
     # 녹화 (handover_recorder 노드가 받음)
     def record(self, cmd):
@@ -583,8 +595,10 @@ class MissionNode(Node):
     def start(self, fn):
         self.cancel.clear()
         self.confirm.clear()
+        tid, self.task_for_start = getattr(self, 'task_for_start', ''), ''
 
         def body():
+            self.mission_event(tid, 'started')
             try:
                 result = fn()
             except Exception as e:                     # 코드 문제로 임무가 죽어도 팔은 멈춘 채 들고 있고, 정리할 길을 남긴다
@@ -593,7 +607,10 @@ class MissionNode(Node):
                 self.arm_stop()
                 self.say('문제가 생겨서 멈췄어요. "됐어"라고 하시면 공구를 제자리에 넣을게요.')
                 self.set_state('STOPPED')
+                self.mission_event(tid, 'stopped', f'임무 중 오류: {e!r}')
                 return
+            self.mission_event(tid, {'DONE': 'done', 'STOPPED': 'stopped'}.get(result, 'failed'),
+                               '' if result == 'DONE' else (self.last_said if result != 'STOPPED' else '멈춤'))
             if result != 'STOPPED':
                 self.set_state('IDLE')
         self.worker = threading.Thread(target=body, daemon=True)
@@ -606,6 +623,12 @@ class MissionNode(Node):
             self.log(f'잘못된 요청: {msg.data}')
             return
         cmd = req.get('cmd')
+        tid = str(req.get('task_id') or '')            # 팀 서버 명령 (mobile_robot_link) 이면 결과를 /mission/event 로
+
+        def refuse(text):
+            self.say(text)
+            if tid:
+                self.mission_event(tid, 'failed', text)
         self.get_logger().info(f'요청: {req} (지금 {self.cur})')
 
         if cmd == 'cancel':
@@ -623,10 +646,10 @@ class MissionNode(Node):
 
         if cmd == 'fetch':
             if self.cur == 'STOPPED':
-                self.say('멈춘 작업이 있어요. "됐어"라고 하시면 먼저 정리할게요.')
+                refuse('멈춘 작업이 있어요. "됐어"라고 하시면 먼저 정리할게요.')
                 return
             if self.busy():
-                self.say('지금 공구를 가져가는 중이에요.')
+                refuse('지금 공구를 가져가는 중이에요.')
                 return
             tool = req.get('tool', '')
             slot, pick = pick_path(tool, self.slots, self.has_path)
@@ -643,18 +666,19 @@ class MissionNode(Node):
                 finally:
                     self.last_gave, self.last_yaw = m.gave, m.hand_yaw
                     self.last_by_policy, self.last_policy_mid, self.last_near_slot = m.by_policy, m.policy_mid, m.near_slot
+            self.task_for_start = tid
             self.start(run)
             return
 
         if cmd == 'store':                                     # "이거 N번 칸에 넣어줘" (D55)
             if self.cur == 'STOPPED' or self.busy():
-                self.say('하던 작업이 있어요. 먼저 끝내 주세요.')
+                refuse('하던 작업이 있어요. 먼저 끝내 주세요.')
                 return
             tool, slot = req.get('tool', ''), int(req.get('slot') or 0)
             if not slot and tool:
                 slot = pick_path(tool, self.slots, self.has_path)[0] or 0
             if not slot or not self.has_path(f'pick_slot{slot}'):
-                self.say('몇 번 칸에 넣을지 말씀해 주세요.' if not slot else f'{slot}번 칸 동작을 배우지 않았어요.')
+                refuse('몇 번 칸에 넣을지 말씀해 주세요.' if not slot else f'{slot}번 칸 동작을 배우지 않았어요.')
                 return
             m = StoreMission(self, tool, slot, f'pick_slot{slot}', take_timeout=self.take_timeout,
                              grasp_min=self.grasp_min, hand=self.hand_cfg)
@@ -666,10 +690,12 @@ class MissionNode(Node):
                 finally:
                     self.last_gave, self.last_yaw = m.gave, m.hand_yaw
                     self.last_by_policy = self.last_policy_mid = self.last_near_slot = False
+            self.task_for_start = tid
             self.start(run)
             return
 
         if cmd == 'home':
+            self.home_task = tid
             self.go_home()
             return
 
@@ -726,6 +752,7 @@ class MissionNode(Node):
 
     def go_home(self):
         """"제자리로 가": 공구를 들고 있을 수 있으면 제자리에 넣고 home, 아니면 arm_server 가 찍어 둔 길로 home."""
+        tid, self.home_task = getattr(self, 'home_task', ''), ''
         if self.busy():                                # 가져와줘 하는 중 → 멈추고 → 정리
             self.say('하던 걸 멈추고 공구를 제자리에 넣을게요.')
             self.event('🏠', '제자리로: 하던 걸 멈추고 공구를 제자리에')     # 화면에도 한 줄 (12-14 사용자)
@@ -736,12 +763,16 @@ class MissionNode(Node):
                 while self.busy():
                     time.sleep(0.1)
                 if self.cur == 'STOPPED':
+                    self.task_for_start = tid
                     self.start(self.recover_last)
+                else:
+                    self.mission_event(tid, 'done', '하던 작업이 끝남')
             threading.Thread(target=after, daemon=True).start()
             return
         if self.cur == 'STOPPED':
             self.say('공구를 제자리에 넣고 돌아갈게요.')
             self.event('🏠', '제자리로: 멈춘 공구를 제자리에 넣고 home')
+            self.task_for_start = tid
             self.start(self.recover_last)
             return
         def home():
@@ -750,9 +781,11 @@ class MissionNode(Node):
                 already = r.get('msg') == 'already'
                 self.say('이미 제자리에 있어요.' if already else '제자리로 돌아갈게요.')
                 self.event('🏠', '이미 제자리' if already else '제자리로 돌아감')
+                self.mission_event(tid, 'done', 'already' if already else '')
             else:
                 self.say(r.get('msg') or '팔이 준비되지 않았어요.')
                 self.event('⚠️', f'제자리로 못 감: {r.get("msg") or "팔이 준비되지 않음"}')
+                self.mission_event(tid, 'failed', r.get('msg') or '팔이 준비되지 않음')
         threading.Thread(target=home, daemon=True).start()   # 콜백 안에서 서비스 답을 기다리지 않게
 
 

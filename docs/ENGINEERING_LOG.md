@@ -1125,3 +1125,23 @@ flowchart TB
   파이썬으로 남김: 정책(ACT)·음성·사람 인식·보정 도구 (D38 팀 구조).
 - 12:20 추가 (사용자): "제자리로 가" 결과를 화면에도 한 줄 — 사건(/robot/event) `🏠 이미 제자리` / `🏠 제자리로 돌아감` / `⚠️ 제자리로 못 감: …`,
   하는 중·멈춘 상태면 `🏠 제자리로: …`. 파이썬·C++ 둘 다 (go_home 은 정답 비교 밖: 노드 쪽 IO). 말하기는 그대로 (robot 화면은 사건만 찍음).
+
+## D91 (12-14 13:30) 팀 서버 연결 mobile_robot_link + 임무 결과 /mission/event
+- 사용자: 지금까지를 팀 저장소에 융화 (feat/mobile-robot, ros_ws/src/mobile_robot/ — 조립 셀 feat/assembly-robot 과 같은 모양), 개발·시험은 내 저장소에서 계속.
+  통역 노드까지 만들어 한 번에 올리고, 실행은 시스템이 모일 때.
+- 팀이 모바일에 기대하는 것 (feat/factory-interfaces·feat/main-service, 12-12): `/mobile/task/command` TaskCommand
+  (fetch_tool·store_tool·support_tray·confirm·arm_home·come_to_person·go_area) → `/mobile/task/event` TaskEvent, `/mobile/state` ModuleState,
+  `/mobile/slots` MobileSlotState, `/mobile/pose`. go_area(assembly|openarm) = "도킹 완료 = SUCCEEDED" (이번 주 도킹과 바로 이어짐).
+- 구조 비교: 조립 셀 `assembly_robot_link` (ServerAgent: 팀 메시지 → 셀 안쪽 문자열 명령, `/mission/event` 로 task 별 결과 → TaskEvent),
+  Open-RMF fleet adapter (서버의 범용 작업 → 로봇별 명령, 로봇 상태 → fleet 상태), VDA 5050 (order·instantActions vs state)
+  → 셋 다 '경계에서 통역, 안쪽은 그대로'. 우리도 같음 + ROS 없는 link_core 로 떼어 시험 (조립 쪽은 클래스 안에 ROS 가 섞임).
+- **임무 결과를 추측하지 않음**: /mission/state 만 보고 끝을 판단하면 짧은 상태가 덮어써질 때 틀림 (D90 CHECK 빠짐) →
+  요청에 task_id 를 넣으면 임무 노드가 `/mission/event {"task","event": started|done|failed|stopped,"message"}` (조립 셀과 같은 모양, 파이썬·C++ 둘 다).
+  음성 요청(task_id 없음)은 예전 그대로 (정답 비교 그대로 통과). 거절(멈춘 작업 있음·칸 모름)도 failed 로 알림.
+- link_core 규칙: 다른 module_id 무시, task_id 없음·모르는 type → REJECTED, 같은 task_id 한 번만, **하는 중이면 REJECTED** (모바일 한 대),
+  현장(음성) 작업 중 fetch/store → 받아 놓고 실패시키지 않고 바로 이유와 REJECTED, 멈춘 작업이 있으면 confirm/arm_home 으로 정리 먼저.
+  동작은 command_node 와 같은 길 (cancel = "멈춰": 잠금·다가가기 끔·팔 멈춤·임무 취소, confirm = WAIT_TAKE·STOPPED 면 임무, 아니면 /arm/done).
+  임무 멈춤(stopped) = 끝 상태 CANCELED (끝 상태는 하나), 그 뒤 ModuleState PAUSED "confirm 또는 arm_home 으로 공구 정리".
+  stage 는 임무 상태를 한국어로 (집기·건네기·가져가길 기다림 …, 조립 셀도 한국어 stage). go_area 는 도킹 전까지 REJECTED "개발 중".
+- 시험: gtest 9묶음 (팀 README 규칙·command_node 동작을 표로 — 새 코드라 파이썬 정답 없음). launch `link:=true` (기본 끔).
+- 아직: /mobile/slots (위 카메라 칸 확인), /mobile/pose, go_area(도킹).
