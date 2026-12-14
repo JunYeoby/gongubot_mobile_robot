@@ -1113,3 +1113,13 @@ flowchart TB
 - 파이썬과 일부러 같게 둔 것: Ctrl+C 때 팔에 따로 명령 안 함 (robot 의 Ctrl+C 는 arm_node 도 받아 그 자리 유지), lerobot 소켓 팔은 C++ 에 없음 → mission_node_py.
 - 노트북: 예전 ament_python 빌드 흔적(build·install/mobile_robot_mission) 지우고 빌드, approach 도 다시 빌드. 되돌리기 `robot … mission_node:=mission_node_py`.
 - 테스트: pytest 238 통과, gtest test_mission_core 6묶음 통과 (이 작업 공간). 실기 전.
+
+## D90 (12-14 12:15) C++ 임무 노드 실기 OK (⑤ 끝) → C++ 전환 ①~⑤ 모두 끝
+- 노트북 빌드 한 번에 됨 (colcon test 31개 통과, mission_node·mission_node_py 설치). pgrep: mission_node·arm_node 둘 다 C++ 실행 파일.
+- 12:09~12:11 실기 (dry_run, C++ arm_node + mission_node + policy_executor): 가져와줘(정책 3.5초 → 당김 → 놓음) / 넣어줘 1번 칸(받기·쥐었나 확인·넣기) /
+  잡는 중 "멈춰" = stopped_holding(쥔 채 유지) → "됐어" → 정책으로 쥐었던 자세에 내려놓기 → home / "제자리로 가" ×2 → "이미 제자리에 있어요" (tts 로그 확인).
+- 본 것: 첫 가져와줘 때 정책 노드가 `IDLE → PICK` 으로 받음 (CHECK 빠짐, 두 번째는 정상). C++ 는 CHECK 가 몇 ms 로 끝나 /mission/state (transient_local, depth 1)의
+  중간 값이 덮어써질 수 있음. 지금 읽는 쪽(정책 노드 카메라 넘김·손 카메라 인식)은 '지금 상태'만 봐서 영향 없음. 모든 단계를 봐야 하는 노드를 만들면 사건(/robot/event)이나 깊은 큐로.
+- 위 카메라 어긋남 171~178px (믿음 0.07~0.08) — 사용자: 로봇을 옮기면 조금씩 틀어지는 하드웨어 문제, 때때로 il_cam.py 로 확인 (잡기는 정상).
+- 전환 정리: ① wheel_guard ② policy_executor ③ approach ④ arm_node ⑤ mission_node 모두 C++ (판단 = ROS 없는 core + 파이썬 정답 비교, 되돌리기 *_py).
+  파이썬으로 남김: 정책(ACT)·음성·사람 인식·보정 도구 (D38 팀 구조).
