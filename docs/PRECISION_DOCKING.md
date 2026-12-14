@@ -61,3 +61,6 @@
 - **apriltag_ros / aruco_ros / OpenCV aruco** 자세 추정 정확도 (마커 크기·거리·카메라 해상도별 mm)
 - 산업 AMR·서비스 로봇의 충전 도킹 (예: TurtleBot4 dock, 상용 AMR 도킹 스테이션) 이 mm 를 어떻게 보장하는지
 - 위 조사 → 선택지 정리 → **독립 에이전트 교차 검증(내 의견 없이, 선택지 순서 섞어서)** → 사용자 확정 → 구현
+
+## 12-14 17:50 방식 결정 (D99): Nav2 opennav_docking + image_proc track_marker
+- 빅핑키 기본 `vicpinky_docking` 과 같은 구조로 (우리 노드 D87 대신). 바꾸는 것: 카메라 TF(위로 45°, 거꾸로 → roll 180°), 마커(바닥과 평행, id 0 천장·id 10 테이블 아래), 도킹 모드.
