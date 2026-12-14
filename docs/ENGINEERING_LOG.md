@@ -1094,3 +1094,22 @@ flowchart TB
 - 11:31 실기 (dry_run, C++ arm_node + C++ policy_executor): 가져와줘(정책 3.7초, 추론 281ms 튐을 앞당겨 씀 28번으로 메움) → 당김 → 놓음 / 넣어줘 / 받쳐줘 → 됐어 모두 정상.
 - 11:42 "멈춰": 잡는 중(깊이 0.63) 멈춰 → C++ 실행기·정책 노드 모두 stopped, 그 자리에서 힘 유지 → "됐어" → 열고 칸 위 → home. 위 카메라 5~10px (11:30 의 54px 는 믿음 0.09 낮은 측정).
 - 다음: C++ ⑤ 미션 (사용자: 지금 진행, 도킹 단계는 처음부터 C++ 미션에).
+
+## D89 (12-14 12:05) C++ 전환 ⑤: mission_node → C++ (호출 기록을 정답으로)
+- 사용자: 도킹 단계는 처음부터 C++ 미션에 붙이면 두 번 짤 일이 없음 → ⑤ 지금 (D87 뒤 대화). 작업량은 내가 4~5시간이라 했다가 정정 (코드·시험 1.5~2시간 + 실기).
+- 구조 (①~④ 와 같음): `mobile_robot_mission` ament_cmake — `mission_core` (ROS 없음: `fetch_mission` 가져와줘·넣어줘·정리 상태 머신, `handover` 손 고르기·높이,
+  `mission_logic` 당김(wait_take)·요청(on_request)·steer·Stall, `json` 파이썬 json 과 같은 순서·출력) + `mission_node` (C++ 노드, 이름·토픽·파라미터 같음).
+  임무는 `MissionIO` 인터페이스로만 바깥을 부름 (파이썬 io 객체와 같은 이름) → 노드가 ROS 로, 시험이 기록으로 채움.
+- **같은지 확인 = 호출 기록 되돌려 주기 (trace replay)**: 상태 머신은 입력 → 출력 함수가 아니라 '바깥을 차례로 부르는' 프로그램 →
+  `tests/mission_golden.py` 가 파이썬 임무를 가짜 io 로 500판 (씨앗 고정, 1/4 은 대체로 정상인 판) 돌리며 **부른 함수·인자·받은 답을 순서대로** 기록 →
+  gtest 의 가짜 io 가 그 답을 차례로 돌려주고 C++ 가 같은 것을 같은 순서로 부르는지 한 호출씩 비교 (말·사건·로그·팔 명령의 계산 자세·임무 기록까지, 19,427 호출).
+  now()·cancelled() 는 기록하지 않고 양쪽 가짜가 같은 규칙(시계는 sleep 으로만, 'N 번째 호출 뒤 멈춰')을 씀 → 시각 읽는 횟수가 달라도 됨.
+  노드 쪽 판단(wait_take 200판·on_request 600가지·steer·Stall·handover 400장)도 파이썬 메서드를 가짜 self 로 불러 정답.
+  **첫 실행에 모두 같음** → 시험이 진짜 잡는지 C++ 에 한 글자(“건네기 끝”)·한 숫자(0.7→0.71)를 바꿔 넣어 봄 → 73판이 어디서 다른지 정확히 짚음 (#28 event 인자 다름).
+- 시험이 지킨 것: 정답이 최신인지, 끝까지 가는 길(손 높이로 내밂·당김 감지·정책 정리)이 정답에 들어 있는지(500판으로 줄였을 때 손 높이 경로가 2판뿐인 걸 잡음 → 정상 판 섞음),
+  가짜 시계가 다른 시험에 새지 않는지, C++ 가 파이썬 파라미터를 **같은 이름·타입으로 전부** 선언하는지 (yaml 의 int/double 타입이 다르면 켤 때 오류).
+- 노드: 실행기 2 스레드 + 임무 스레드 (파이썬과 같이 기다림은 임무 스레드에서). "됐어"는 조건 변수로 기다림. 라이다는 approach_core(③ 에서 파이썬과 같음 확인)를 같이 씀
+  → mobile_robot_approach 가 approach_core 를 내보냄 (ament_export_targets). 가짜 헤더에 이번엔 Node::now·get_clock 까지 넣고 컴파일.
+- 파이썬과 일부러 같게 둔 것: Ctrl+C 때 팔에 따로 명령 안 함 (robot 의 Ctrl+C 는 arm_node 도 받아 그 자리 유지), lerobot 소켓 팔은 C++ 에 없음 → mission_node_py.
+- 노트북: 예전 ament_python 빌드 흔적(build·install/mobile_robot_mission) 지우고 빌드, approach 도 다시 빌드. 되돌리기 `robot … mission_node:=mission_node_py`.
+- 테스트: pytest 238 통과, gtest test_mission_core 6묶음 통과 (이 작업 공간). 실기 전.
