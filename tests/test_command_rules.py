@@ -72,3 +72,13 @@ def test_mixed_sentences_keep_priority():
     assert parse('멈춰 조립대로 가')['action'] == 'stop'
     assert parse('드라이버 가져와줘')['action'] == 'fetch'
     assert parse('이리로 와')['action'] == 'come'
+
+
+def test_workspace_is_the_spoken_area():
+    """12-14 사용자: 말로 부르는 구역은 '작업장' (조립대·오픈암은 서버가 보냄)."""
+    for t in ('작업장으로 와', '작업장으로 와줘', '작업장으로 가', '작업장 와', '작업장에 와', '작업장으로 와주세요'):
+        assert parse(t) == {'action': 'go', 'target': '작업장', 'area': 'workspace'}, t
+    for t in ('이리로 와', '여기로 와', '이쪽으로 와', '이리 와', '일로 와'):
+        assert parse(t) == {'action': 'come'}, t           # 손 든 사람에게 (구역 아님)
+    assert parse('제자리로 와') == {'action': 'home'}
+    assert parse('드라이버 가져와줘')['action'] == 'fetch'

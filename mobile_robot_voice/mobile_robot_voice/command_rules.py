@@ -3,7 +3,7 @@
 나중에 5090 서버 LLM 을 붙여도 출력 형식은 같게 둔다:
   {"action": "support" | "done" | "stop" | "home" | "come" | "go" | "fetch" | "unknown",
    "target": "A구역" (go 일 때) / "driver" (fetch 일 때 공구 id),
-   "area": "assembly" | "openarm" | None (go 일 때, 팀 go_area 이름. 12-14)}
+   "area": "workspace" | "assembly" | "openarm" | None (go 일 때. assembly·openarm = 팀 go_area 이름, workspace = 우리 구역. 12-14)}
 """
 import re
 
@@ -17,8 +17,12 @@ COME_WORDS = ('이리와', '이리오', '일로와', '이리로와', '여기로�
 # "○○로 돌아가": ○○ 가 이 말들이면 팔 제자리(home), 아니면 그 구역으로 이동(go) (12-14: "대기 위치로 돌아가" 가 home 이 되던 것)
 HOME_PLACES = ('제자리', '원래자리', '그자리', '원위치', '처음자리', '처음자세', '홈')
 # 구역 이름 → 팀 go_area 이름 (factory_interfaces: assembly | openarm). 모르는 구역은 None (들은 이름은 target 에 그대로)
-AREAS = {'조립작업대': 'assembly', '조립대': 'assembly', '조립셀': 'assembly', '조립': 'assembly', '어셈블리': 'assembly',
+# 사람이 말로 부르는 구역은 '작업장' (12-14 사용자: 조립대·오픈암은 서버가 작업 순서로 보냄 → 말로는 거의 안 씀, 알아듣기만)
+AREAS = {'작업장': 'workspace', '작업공간': 'workspace', '작업자리': 'workspace',
+         '조립작업대': 'assembly', '조립대': 'assembly', '조립셀': 'assembly', '조립': 'assembly', '어셈블리': 'assembly',
          '오픈암': 'openarm', '오픈엠': 'openarm', '오픈알': 'openarm'}
+# "○○로 와" 에서 ○○ 가 이 말이면 구역이 아니라 '이리 와' (손 든 사람에게)
+HERE_WORDS = ('이리', '여기', '이쪽', '요기', '일', '저기', '저쪽')
 
 # 공구 이름 → 공구 id (tray_teach 경로 이름 pick_<id> 와 맞춤). 긴 이름부터 검사
 TOOLS = {'십자드라이버': 'driver', '일자드라이버': 'driver', '드라이버': 'driver', '드라이브': 'driver',
@@ -29,7 +33,7 @@ FETCH_WORDS = ('가져와', '가져다', '가져', '갖다', '가지고와', '�
 # "이거 1번 칸에 넣어줘" / "드라이버 넣어 줘" (D55): 사람 → 칸. '가져다 놔' 는 가져와(가져다)보다 먼저 봄
 # '받아' (12-14): "드라이버 받아줘" = 사람이 로봇에게 줌 → 넣기. 전에는 '줘' 때문에 가져오기(반대 방향)로 해석됨
 STORE_WORDS = ('넣어', '갖다놔', '가져다놔', '가져다놓', '갖다놓', '놔줘', '놓아줘', '돌려놔', '정리해', '받아')
-GO_VERBS = r'(가|가줘|가요|가자|이동해|이동|돌아가|돌아가줘|돌아가자|돌아와)'
+GO_VERBS = r'(가|가줘|가요|가자|이동해|이동|돌아가|돌아가줘|돌아가자|돌아와|와|와줘|와요|오세요|와주세요)'
 SLOT_WORDS = {'1': 1, '2': 2, '일': 1, '이': 2, '하나': 1, '둘': 2, '첫': 1, '두': 2}
 
 # Whisper 가 알파벳을 한글로 쓰는 경우 (에이구역 → A구역)
@@ -67,9 +71,11 @@ def parse(text):
         return {'action': 'support'}
     if any(w in t for w in DONE_WORDS):
         return {'action': 'done'}
-    m = re.match(r'^(.+?)(으로|로)' + GO_VERBS + '$', t)
-    if m and not any(h in m.group(1) for h in HOME_PLACES) and not any(w in m.group(1) for w in HOME_WORDS):
-        return go_intent(m.group(1))                    # "대기 위치로 돌아가" = 구역 이동 (제자리·원위치로 돌아가 = home)
+    m = re.match(r'^(.+?)(으로|로)' + GO_VERBS + '$', t) or re.match(
+        r'^(' + '|'.join(sorted(AREAS, key=len, reverse=True)) + r')(에)?' + GO_VERBS + '$', t)   # "작업장 와"·"작업장에 와"
+    if (m and m.group(1) not in HERE_WORDS and not any(h in m.group(1) for h in HOME_PLACES)
+            and not any(w in m.group(1) for w in HOME_WORDS)):
+        return go_intent(m.group(1))   # "작업장으로 와"·"대기 위치로 돌아가" = 구역 이동 (이리로 와 = come, 제자리로 돌아가 = home)
     if any(w in t for w in HOME_WORDS):
         return {'action': 'home'}
     tool = next((TOOLS[k] for k in sorted(TOOLS, key=len, reverse=True) if k in t), None)
