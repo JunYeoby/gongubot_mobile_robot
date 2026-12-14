@@ -141,6 +141,8 @@
       <param name="model" value="yolo11n-pose.pt"/>
       <param name="diag_name" value="perception"/>
       <param name="active_topic" value="/mission/state"/>
+      <!-- 보정 도구·녹화가 "start" 를 보내면 임무가 아니어도 전부 인식 (12-14: 초당 1장이라 give_sweep 이 손을 하나도 못 잼) -->
+      <param name="wake_topic" value="/handover/record"/>
       <!-- 집는 동안 정책 노드가 위·손목 카메라를 쓰면 손 카메라는 장치를 놓음 (USB 허브 하나에 영상 2대까지, D41) -->
       <param name="release_topic" value="/policy/camera_on"/>
       <remap from="/person/target" to="/hand_cam/person/target"/>
