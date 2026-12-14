@@ -1057,3 +1057,9 @@ flowchart TB
   share/scripts/*.py 설치 그대로 (arm_server 를 launch 가 씀) / mission·정책 노드는 /arm/* 이름·ArmRun 결과 문자열만 씀 (같음) / pgrep 으로 arm_node 를 찾는 곳 없음.
   노트북: 예전 ament_python 빌드 흔적(build·install/mobile_robot_arm) 지우고 빌드. launch `arm_node:=arm_node`(기본) / `arm_node_py`.
 - 테스트: pytest 234 통과, gtest test_arm_core 9 통과.
+
+## D85 (12-14 11:00) 두 단계 마커: 천장(다가가기) → 테이블 아래(마지막 맞춤) — 사용자 안
+- 실측 (dock_snap, 조립대): 테이블 아래 작은 마커(4X4_50 id0, 90° 돌려 붙임) 한 변 598 px, 천장 18 cm 마커 id0 한 변 39 px. 둘 다 잘 잡힘.
+- 판단: 업계의 '거친 단계 → 정밀 단계'(Nav2 docking 의 도킹 앞 자리 → 인식으로 마지막 접근)와 같은 모양. 테이블 아래 면도 바닥과 평행이라 D83 계산 그대로,
+  거리가 짧아 카메라 각도 오차가 mm 아래.
+- 바꿀 것: 단계마다 다른 id (같은 id 두 개가 한 화면에 보이면 헷갈림), 아래 마커는 화면의 1/4 정도(250~350 px)가 되게 작게 → 몇 cm 어긋나도 화면 안.
