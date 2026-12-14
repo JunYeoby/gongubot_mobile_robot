@@ -39,6 +39,7 @@
   <arg name="wheel_guard" default="wheel_guard"/>   <!-- C++ (12-10). 예전 파이썬: wheel_guard_py -->
   <arg name="approach" default="approach_node"/>     <!-- C++ (12-10). 예전 파이썬: approach_node_py -->
   <arg name="arm_node" default="arm_node"/>          <!-- C++ (12-14). 예전 파이썬: arm_node_py -->
+  <arg name="mission_node" default="mission_node"/>  <!-- C++ (12-14). 예전 파이썬: mission_node_py -->
   <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
        앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
@@ -79,7 +80,7 @@
   </group>
 
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
-  <node pkg="mobile_robot_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
+  <node pkg="mobile_robot_mission" exec="$(var mission_node)" name="mission_node" output="$(var out)" if="$(var arm)">
     <param from="$(var params_file)"/>
     <param name="hand_give" value="$(var hand_give)"/>
     <param name="arm_backend" value="$(var arm_backend)"/>

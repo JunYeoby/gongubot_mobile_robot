@@ -37,11 +37,16 @@ target_link_libraries(approach_node approach_core ${YAML_TARGET})
 ament_target_dependencies(approach_node rclcpp std_msgs std_srvs geometry_msgs sensor_msgs tf2_ros
   mobile_robot_interfaces)
 
-install(TARGETS approach_core approach_node
+install(TARGETS approach_node
+  RUNTIME DESTINATION lib/${PROJECT_NAME})
+# approach_core 는 임무 노드(C++ mission_node, 12-14)도 씀 (라이다 점·사람 찾기·앞 통로) → 다른 패키지가 찾게 내보냄
+install(TARGETS approach_core EXPORT export_${PROJECT_NAME}
   ARCHIVE DESTINATION lib
   LIBRARY DESTINATION lib
-  RUNTIME DESTINATION lib/${PROJECT_NAME})
+  RUNTIME DESTINATION bin
+  INCLUDES DESTINATION include)
 install(DIRECTORY include/ DESTINATION include)
+ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 
 # 파이썬 (되돌리기: robot approach:=approach_node_py)
 ament_python_install_package(${PROJECT_NAME})
