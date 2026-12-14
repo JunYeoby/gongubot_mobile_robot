@@ -1195,3 +1195,14 @@ flowchart TB
   테이블 아래는 id0(10 cm, 598 px) 대신 **5 cm id 10** (약 300 px 예상, 같은 id 두 개가 한 화면에 보이는 것도 없앰).
 - 조립대는 '대충이어도 됨' → 카메라 보정 없이 **가르치고 따라 하기**(손으로 둔 자리에서 아래 마커의 화면 위치·각도를 기록 → 그 값이 될 때까지 천천히)로 시작.
   오픈암(mm)은 그 위에 보정·거리 계산을 더함.
+
+## D96 (12-14 16:40) 팀원 패치: 받쳐 주기는 '됐어'로 정리가 끝날 때 SUCCEEDED
+- 팀원(main_service 담당)이 main_service ↔ link_core 를 ROS 없이 이어 시험 → supporting 에서 SUCCEEDED 를 보내니 main 이 다음 작업(fetch_tool)을 바로 보냄,
+  link 도 끝난 걸로 봐서 받음 → 팔이 트레이를 받친 채 공구 가져오기 시작, '됐어'도 엉뚱한 작업에 붙음. 팀 결정: 받쳐줘는 사람이 '됐어'로 끝내는 일.
+- 패치 (git am 뒤 작성자 JunYeoby 로): support_tray 일 때 /arm/state 가 **바뀔 때만** — supporting = RUNNING "받치는 중"(됐어로 끝),
+  moving_done = RUNNING "트레이 정리", idle(앞이 moving_done·supporting) = SUCCEEDED, stopped·error·offline = FAILED 그대로. ModuleState 메시지 "트레이 받치는 중 (됐어로 끝)".
+- 확인 (닿는 로직): confirm 은 임무가 안 바쁘면 /arm/done (그대로) → 음성 "됐어"(command_node 직접)도 같은 팔 상태 변화라 똑같이 끝남.
+  cancel 은 받쳐 주기를 바로 CANCELED (그대로). /arm/done 이 거절되면 팔은 계속 supporting → 작업도 RUNNING 그대로(사실과 같음).
+  받치는 동안 다른 작업 = "다른 작업 중" REJECTED (그대로). gtest 9묶음 통과. README 표 고침.
+- 팀원이 같이 정하자고 한 것: ① 조립대 도킹 허용 오차를 숫자로 (조립 셀은 IK 고정점, 팔 거의 끝까지 → 1~2 cm 틀어지면 트레이 빗맞힘 → '대충'이 아님)
+  ② 멈춰 경로 (ai_service → main → cancel 그대로 vs /<module>/stop 바로) ③ go_area·/mobile/slots·/mobile/pose 일정.
