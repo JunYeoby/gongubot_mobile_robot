@@ -1241,3 +1241,19 @@ flowchart TB
   ⑦ 도킹 모드: 도킹 액션 중에만 바퀴 멈춤 거리를 8~10 cm 로, 저속.
 - 허용 오차 참고 (검토 1건): 트레이 여유만 보면 ±3.7 cm → D97 의 ±1 cm·±1° 는 안전 여유를 둔 목표, 먼저 반복 정밀도(10번)부터 잼.
 - 순서: 설치 확인 → 카메라 모드(usb_cam) → 체커보드 보정 → id 10 검출 떨림 확인 → 손으로 놓고 오프셋 → 도킹 모드 → 10번 반복 측정.
+
+## D100 (12-14 18:45) 아래 카메라 보정·가르친 두 자리·카메라 위치 계산
+- 해상도 1280×720 확정 (dock_snap: 천장 id0 31 px, 테이블 아래 id10 225 px). 640×480 이면 id0 ≈ 13 px 로 못 잡을 것.
+- 카메라 보정 (camera_calibration, 체커보드 9×7 칸 24 mm 실측, 66장): fx 748·fy 746, 중심 (619, 372), 휘어짐 −0.04 → 저장소 `mobile_robot_bringup/config/camera_info/hand_cam.yaml`,
+  노트북 `~/.ros/camera_info/hand_cam.yaml` (usb_cam camera_name:=hand_cam 이면 자동). usb_cam 은 by-id 링크를 못 풀어 `readlink -f` 로 /dev/videoN 을 넘김,
+  보정 서비스 이름은 `-r /camera/set_camera_info:=/camera/usb_cam/set_camera_info`.
+- 가르친 두 자리 (image_proc track_marker → `scripts/dock_pose_stats.py --save`, 10초 가만히):
+  최종(id10 5 cm): 151장/10초(놓친 장 없음), 흔들림 x·y 0.07 mm, z 0.27 mm, 각도 0.15~0.18° → 기준(±2 mm·±0.3°)의 1/10.
+  시작점(천장 id0 18 cm, 3.9 m): 150장, 옆 0.3~2.7 mm, **거리 방향 ±30 mm, 각도 ±0.7~1°** → 대충 방향 잡기용 (계획대로), 최종 맞춤은 id10.
+- 카메라 위치 (사용자 자로): 바퀴 축 기준 앞 13 cm, 가운데, 높이 61 cm. **기울기는 데이터로: 두 마커(바닥과 평행)의 기울어짐이 125~126° 로 같음 → 카메라 위로 36°**
+  (45° 는 클립 판 사이 각도), 거꾸로 단 것도 확인 (`scripts/dock_calc_assembly.py`, 두 마커의 수평 오차 합 1.4°).
+  → 로봇 기준 마커: 최종 id10 = 앞 0.25 m·오른쪽 2.7 cm·높이 0.71 m (테이블 아랫면 높이와 맞음), 시작점 id0 = 앞 3.06 m·높이 3.16 m (천장).
+- 확인한 사실: 바퀴 25 cm 멈춤은 '이리 와'(approach_node block_distance) 에만 있고 twist_mux·wheel_guard 에는 없음 → 도킹은 twist_mux 에 입력 한 줄(팔 작업 잠금 60 보다 낮게)만.
+- Nav2 SimpleNonChargingDock (Jazzy 소스): 검출 자세를 고정 프레임(odom)으로 → 필터 → (검출 회전 × 설정 회전)의 yaw 만 → 위치 + yaw 로 돌린 (tx, ty) → z=0.
+  도착 판정은 거리만(각도 안 봄), 구독 토픽 `detected_dock_pose` 하나 (마커 2개면 단계마다 골라 넘겨야 함).
+- 남은 확인: 시작점에서 id10 이 보이는지 (계산상 시작점이 최종에서 35 cm 뒤면 id10 은 화면 아래 끝 근처) → 안 보이면 시작점→최종 사이 거리만큼 곧게 가서 id10 을 잡는 단계가 필요.
