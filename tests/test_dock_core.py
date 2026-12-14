@@ -95,7 +95,7 @@ def test_made_config_is_what_is_committed():
     with open(os.path.join(ROOT, 'mobile_robot_docking', 'config', 'docking_assembly.yaml')) as f:
         assert f.read() == text                                   # 데이터를 바꾸면 dock_make_config 로 다시
     d = yaml.safe_load(text)['docking_server']['ros__parameters']
-    assert d['base_frame'] == 'base_footprint' and d['fixed_frame'] == 'odom'
+    assert d['base_frame'] == 'base_local' and d['fixed_frame'] == 'odom_local'   # D102 노트북 시계 TF
     assert d['controller']['v_linear_max'] <= 0.05                # 첫 시험은 느리게
     assert d['table_dock']['docking_threshold'] <= 0.012
     assert d['docks'] == ['assembly_align', 'assembly_dock']
@@ -106,6 +106,6 @@ def test_launch_camera_tf_matches_core():
     q = dc.camera_quat(36.0)
     for name, v in zip(('qx', 'qy', 'qz', 'qw'), q):
         assert f'--{name} {v:.8f}' in x, name
-    assert 'base_footprint' in x and 'hand_cam_optical_frame' in x
+    assert '--frame-id base_local' in x and 'hand_cam_optical_frame' in x and 'odom_tf_relay' in x
     assert '<remap from="cmd_vel" to="/cmd_vel_dock"/>' in x
 

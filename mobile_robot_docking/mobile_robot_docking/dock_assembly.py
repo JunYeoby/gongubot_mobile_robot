@@ -76,7 +76,7 @@ class DockAssembly(Node):
             self.last[which] = (m, time.time())
             forward = which == self.stage
         if forward:                                       # 지금 단계의 마커만 도킹 서버로
-            self.pub_det.publish(restamp(m, self.odom))
+            self.pub_det.publish(m)                       # 시각은 그대로 (노트북 카메라 시계 = odom_local TF 시계, D102)
 
     def on_odom(self, m):
         self.odom = m

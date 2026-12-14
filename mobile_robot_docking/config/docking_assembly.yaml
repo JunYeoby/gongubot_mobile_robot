@@ -10,8 +10,8 @@ docking_server:
     undock_linear_tolerance: 0.05
     undock_angular_tolerance: 0.1
     max_retries: 0                    # 실패하면 그 자리에 섬 (확인·재시도는 dock_assembly 가)
-    base_frame: base_footprint        # 빅핑키 odom → base_footprint (바퀴 축 아래 바닥)
-    fixed_frame: odom
+    base_frame: base_local            # odom_tf_relay: 빅핑키 /odom 을 노트북 시계로 (D102, 와이파이 TF 늦음)
+    fixed_frame: odom_local
     dock_backwards: false
     dock_prestaging_tolerance: 0.5
     controller:
@@ -53,11 +53,11 @@ docking_server:
     docks: ["assembly_align", "assembly_dock"]
     assembly_align:
       type: "ceiling_align"
-      frame: "odom"
+      frame: "odom_local"
       pose: [0.0, 0.0, 0.0]           # 이름표: 검출이 덮어씀
     assembly_dock:
       type: "table_dock"
-      frame: "odom"
+      frame: "odom_local"
       pose: [0.0, 0.0, 0.0]
 
 # dock_assembly 가 읽는 값 (가르친 자리의 로봇 기준 마커, 확인용)

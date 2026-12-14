@@ -1270,3 +1270,14 @@ flowchart TB
   원인: 빅핑키 odom TF 가 와이파이로 0.1~0.25초 늦게 옴, 도킹 서버는 사진 시각의 TF 를 찾고 기다려 주는 설정이 없음 (Nav2 소스: transform_tolerance 없음).
   시계는 맞음 (빅핑키 0.02~0.07초 앞섬). → 넘겨줄 때 시각을 '마지막 odom 시각' 이하로 (4 cm/s 에서 0.1초 = 4 mm, 멈춘 뒤 0). 계산 비교 한도 위치 5 cm (각도 3° 그대로).
 - 시작점이 마커가 보이는 곳에서 70 cm 넘게 떨어짐 → 맵 붙일 때 시작점을 테이블 쪽으로 당겨도 됨.
+
+## D102 (12-14 19:45) 도킹 TF 를 노트북 시계로 (odom_tf_relay)
+- 실기 3 (19:35): 이번엔 1단계(정렬)에서 같은 에러 (요청 시각보다 TF 가 0.035초 늦음) → 사용자: "이거 뜨는 순간 서버가 죽는다, 대체 어떻게 설계한 거냐".
+  (서버가 죽은 게 아니라 그 도킹 요청을 포기(abort)한 것, 서버는 켜져 있음.)
+- 원인 (Nav2 Jazzy controller.cpp 소스): 매 제어마다 isTrajectoryCollisionFree 가 lookupTransform(fixed, base, **clock now**, timeout = controller.transform_tolerance) —
+  use_collision_detection 을 꺼도 이 조회는 함, 실패하면 Failed to get control. D101 의 '마커 시각 맞추기'는 다른 길(검출 변환)만 고쳤음 → 설계 때 이 조회를 확인 안 한 내 실수.
+  빅핑키 odom TF 는 와이파이로 늦게·몰려서 옴 (실기 1: 0.6초 넘게 새 TF 없음).
+- 고침: `odom_tf_relay` — 빅핑키 /odom 의 마지막 자세를 노트북 시계로 50 Hz 다시 찍은 TF `odom_local → base_local`. 도킹 서버는 이 둘을 씀,
+  카메라 TF 부모도 base_local. 바퀴 쪽 이름(odom·base_footprint)과 안 겹침. /odom 이 0.5초 넘게 끊기면 TF 도 안 보냄 → 도킹 서버가 멈춤 (안전 쪽).
+  대가: /odom 이 늦은 만큼 위치가 늦음 (4 cm/s 에서 4~12 mm), 멈춘 최종 자리에선 0. D101 의 restamp 는 뺌 (카메라·TF 둘 다 노트북 시계).
+- 업계 기준으로는 제어를 바퀴 컴퓨터(빅핑키)에서 돌리거나 유선으로 묶는 게 정석 — 카메라가 노트북 USB 라 지금은 relay, 나중에 검토.

@@ -12,14 +12,17 @@
   <arg name="video_device" default="/dev/video6"/>
   <arg name="params_file" default="$(find-pkg-share mobile_robot_docking)/config/docking_assembly.yaml"/>
   <arg name="camera_info_url" default="file://$(find-pkg-share mobile_robot_docking)/config/hand_cam.yaml"/>
-  <!-- 카메라 위치: 바퀴 축 아래 바닥(base_footprint) 기준 앞 13 cm·높이 61 cm, 위로 36°, 거꾸로 (D100). 회전은 dock_core.camera_quat(36) -->
+  <!-- 카메라 위치: 바퀴 축 아래 바닥(base_local = base_footprint 와 같은 자리) 기준 앞 13 cm·높이 61 cm, 위로 36°, 거꾸로 (D100). 회전은 dock_core.camera_quat(36) -->
   <arg name="cam_x" default="0.13"/>
   <arg name="cam_z" default="0.61"/>
+
+  <!-- 빅핑키 odom TF 는 와이파이로 늦게 와서 도킹 서버가 '지금' TF 를 못 찾음 (D102) → 노트북 시계로 다시 찍은 odom_local → base_local -->
+  <node pkg="mobile_robot_docking" exec="odom_tf_relay" name="odom_tf_relay" output="screen"/>
 
   <!-- 프레임 이름은 빅핑키 URDF 의 camera_* 와 겹치지 않게 hand_cam_* -->
   <node pkg="tf2_ros" exec="static_transform_publisher" name="hand_cam_tf"
         args="--x $(var cam_x) --y 0.0 --z $(var cam_z) --qx 0.32101976 --qy 0.32101976 --qz 0.63003676 --qw 0.63003676
-              --frame-id base_footprint --child-frame-id hand_cam_optical_frame"/>
+              --frame-id base_local --child-frame-id hand_cam_optical_frame"/>
 
   <node pkg="usb_cam" exec="usb_cam_node_exe" name="usb_cam" namespace="camera" output="screen">
     <param name="video_device" value="$(var video_device)"/>
