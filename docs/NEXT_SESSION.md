@@ -1,9 +1,16 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-14 10:50** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-14 20:00** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-14 밤 끝 상태 — 내일 시작은 docs/NEXT_SESSION_PROMPT.md
+- 도킹 (D99~D103): Nav2 docking_server(천장 정렬) + 우리 줄(lane) 방식(최종). `mobile_robot_docking` (dock_core 시험 22개).
+  실기: 천장 정렬·전진해 id10 잡기 OK, 최종 단계는 줄 방식으로 바꾼 뒤 **아직 실기 안 함**. 19:54 사진: 천장 id0·테이블 id10 이 한 화면에 같이 보이는 자리 있음.
+- 켜는 법 (터미널 4개): [빅핑키] bringup / [노트북 2] `robot dry_run:=false arm_teleop:=true hand_give:=false` /
+  [노트북 3] `ros2 launch mobile_robot_docking docking.launch.xml video_device:=$CAM` (CAM=readlink -f 아래 카메라 by-id) / [노트북 4] `ros2 run mobile_robot_docking dock_assembly`
+- 손 높이 건네기 기본 켬 (D94), 음성 명령 정리 (docs/VOICE_COMMANDS.md, D98), 팀 저장소 feat/mobile-robot 에 올림 (sync_to_team.sh).
 
 ## ★ 12-14 오전 (D83·D84)
 - 끝: 라이다 전선 정리·아래 카메라 쐐기 고정 (사용자). 도킹 = **천장 마커** (4X4_50 18 cm, id 0·1·2), 사진 도구 `scripts/dock_snap.py` (D83).
