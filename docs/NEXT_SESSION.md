@@ -7,9 +7,10 @@
 
 ## ★ 12-14 오전 (D83·D84)
 - 끝: 라이다 전선 정리·아래 카메라 쐐기 고정 (사용자). 도킹 = **천장 마커** (4X4_50 18 cm, id 0·1·2), 사진 도구 `scripts/dock_snap.py` (D83).
-- **C++ ④ 팔 노드 (D84, 코드·gtest 끝, 노트북 빌드·실기 전)**: 기본 `arm_node`(C++), 되돌리기 `robot … arm_node:=arm_node_py`.
+- **C++ ④ 팔 노드 (D84, 실기 OK D88)**: 기본 `arm_node`(C++), 되돌리기 `robot … arm_node:=arm_node_py`.
   노트북: `rm -rf build/mobile_robot_arm install/mobile_robot_arm` 뒤 빌드 (패키지가 ament_python → ament_cmake).
-- 남은 순서: 마커 붙이고 px 확인 → 체커보드 보정 → 도킹 조사·교차 검증 / give_setup 다시 / C++ ⑤ 미션 (제안: 도킹이 미션에 들어간 뒤 옮김 — 두 번 옮기지 않게. 사용자 결정 대기).
+- 도킹 결정 (D87): 천장 마커로 다가감 → 오픈암 기둥에 단 판 마커로 마지막 맞춤, 우리 노드(ROS 없는 core + 얇은 노드).
+- 남은 순서: **C++ ⑤ 미션 (진행 중)** → 기둥 판·마커 붙이기 → 체커보드 보정 → 먼저 잴 것 3가지(D86) → 도킹 노드 / give_setup 다시.
 
 ## ★ 12-10 끝 상태 (D57~D81) — 다음 주 바로 볼 것
 - **된 것 (실기)**: C++ ①바퀴 중재 ②정책 실행(policy_executor, 기본 `--executor cpp`) ③이리 와(approach_node, 한 번만 오기) +
