@@ -51,6 +51,7 @@ class ArmNode(Node):
 
         cb = ReentrantCallbackGroup()
         self.reader = JointReader(self)
+        self.torque = None                                # 전부 힘 ON 인가 (None = 아직 모름. 12-14: 없으면 on_connect 가 dxl_state 전에 죽었음)
         self.torque_any = None                            # 하나라도 힘 ON 인가 (끄기 확인용)
         from dynamixel_interfaces.msg import DynamixelState
         self.create_subscription(DynamixelState, topics.DXL_STATE, self.on_dxl, 10)

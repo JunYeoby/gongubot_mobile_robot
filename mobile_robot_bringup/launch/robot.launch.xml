@@ -38,6 +38,7 @@
   <arg name="dry_run" default="false"/>
   <arg name="wheel_guard" default="wheel_guard"/>   <!-- C++ (12-10). 예전 파이썬: wheel_guard_py -->
   <arg name="approach" default="approach_node"/>     <!-- C++ (12-10). 예전 파이썬: approach_node_py -->
+  <arg name="arm_node" default="arm_node"/>          <!-- C++ (12-14). 예전 파이썬: arm_node_py -->
   <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
        앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
@@ -60,6 +61,7 @@
       <arg name="speed" value="$(var arm_speed)"/>
       <arg name="backend" value="$(var arm_backend)"/>
       <arg name="teleop" value="$(var arm_teleop)"/>
+      <arg name="arm_node" value="$(var arm_node)"/>
       <arg name="output" value="$(var out)"/>
       <arg name="server_output" value="screen"/>
     </include>
