@@ -68,12 +68,26 @@ def test_dock_error_zero_at_taught_and_sign():
     assert abs(fx - 0.03) < 1e-9 and abs(fy) < 1e-9 and abs(fyaw) < 1e-9
 
 
-def test_forward_gate_needs_steady_detection():
-    g = dc.ForwardGate(n_consec=3, max_dist=0.6)
-    seq = [True, False, True, True, False, True, True]          # 테이블 끝에서 깜빡임
-    out = [g.update(s, 0.1) for s in seq]
-    assert out == ['go'] * 6 + ['go'] and g.update(True, 0.1) == 'found'
-    assert dc.ForwardGate(5, 0.6).update(False, 0.61) == 'too_far'
+def test_forward_gate_counts_new_frames_only():
+    """12-14 실기 버그: 50 Hz 로 보는데 사진은 15장/초(간격 0.035~0.070초) → 새 사진이 없을 때 0 으로 되돌리면 절대 못 채움."""
+    g = dc.ForwardGate(n_consec=5, max_dist=0.8)
+    frames = [0.0, 0.07, 0.105, 0.175, 0.21]                     # 들쭉날쭉한 사진 시각 (계속 보임)
+    out, t, i = [], 0.0, 0
+    while t < 0.3:
+        if i < len(frames) and frames[i] <= t:
+            i += 1
+        out.append(g.update(t, frames[i - 1] if i else None, 0.1))
+        t += 0.02
+    assert out[-1] == 'found'
+    assert 'found' not in out[:10]                               # 5번째 사진(0.21초) 전엔 안 끝남
+
+
+def test_forward_gate_resets_after_gap_and_has_limit():
+    g = dc.ForwardGate(n_consec=3, max_dist=0.8, gap=0.25)
+    assert g.update(0.0, 0.0, 0.1) == 'go' and g.update(0.07, 0.07, 0.1) == 'go'
+    assert g.update(0.5, 0.07, 0.1) == 'go' and g.run == 0         # 0.43초 안 보임 → 다시 셈 (테이블 끝 깜빡임)
+    assert g.update(0.55, 0.55, 0.1) == 'go' and g.run == 1
+    assert dc.ForwardGate().update(1.0, None, 0.81) == 'too_far'
 
 
 def test_made_config_is_what_is_committed():

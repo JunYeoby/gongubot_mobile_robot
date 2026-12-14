@@ -125,14 +125,22 @@ def pitch_from_markers(recs, lo=10.0, hi=70.0, step=0.1):
 
 # ---------- 단계 ----------
 class ForwardGate:
-    """2단계 (천장 → 테이블 아래 사이): 곧게 천천히 가다가 테이블 아래 마커가 연속 n 장 새로 잡히면 'found',
-    max_dist 를 넘으면 'too_far', 그 밖엔 'go'. 가장자리에서 깜빡이는 동안은 계속 감 (12-14 사용자: 테이블 끝에서 지지직)."""
+    """2단계 (천장 → 테이블 아래 사이): 곧게 천천히 가다가 테이블 아래 마커가 **새 사진으로 연속 n 번** 잡히면 'found',
+    max_dist 를 넘으면 'too_far', 그 밖엔 'go'.
+    12-14 실기: 확인 주기(1/15초)마다 새 사진이 아직 안 온 것까지 '놓침'으로 쳐서 0 으로 되돌림 → 사진 간격 0.035~0.070초로
+    들쭉날쭉해 5번을 못 채우고 61 cm 끝까지 감. → 새 사진이 왔을 때만 세고, 마지막 검출이 gap 초 넘게 지나면 0."""
 
-    def __init__(self, n_consec=5, max_dist=0.6):
-        self.n, self.max_dist, self.run = n_consec, max_dist, 0
+    def __init__(self, n_consec=5, max_dist=0.8, gap=0.25):
+        self.n, self.max_dist, self.gap = n_consec, max_dist, gap
+        self.run, self.last_t = 0, None
 
-    def update(self, fresh_detection, travelled):
-        self.run = self.run + 1 if fresh_detection else 0
+    def update(self, now, det_t, travelled):
+        """now = 지금 시각, det_t = 테이블 마커가 마지막으로 잡힌 시각(없으면 None), travelled = 간 거리 m."""
+        if det_t is not None and det_t != self.last_t:      # 새로 잡힘
+            self.run = self.run + 1 if (self.last_t is not None and det_t - self.last_t <= self.gap) else 1
+            self.last_t = det_t
+        elif self.last_t is not None and now - self.last_t > self.gap:
+            self.run = 0                                        # 한동안 안 보임 (테이블 끝에서 깜빡임)
         if self.run >= self.n:
             return 'found'
         if travelled >= self.max_dist:

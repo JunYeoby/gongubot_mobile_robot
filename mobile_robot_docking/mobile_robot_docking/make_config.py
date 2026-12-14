@@ -42,7 +42,7 @@ docking_server:
       use_external_detection_pose: true
       external_detection_timeout: 3.0
 {start_prm}
-      filter_coef: 0.1
+      filter_coef: 0.03               # 12-14 실기: 3.9 m 천장 마커는 거리 방향 ±3 cm 흔들림 → 더 세게 거름
       docking_threshold: 0.06
       staging_x_offset: -0.3
       staging_yaw_offset: 0.0

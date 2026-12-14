@@ -45,7 +45,7 @@ class DockAssembly(Node):
         if not any(fm):
             raise RuntimeError('가르친 최종 자리가 없음 (config/docking_assembly.yaml 의 final_marker)')
         self.speed = p('forward_speed', 0.04).value
-        self.max_fwd = p('max_forward', 0.6).value
+        self.max_fwd = p('max_forward', 0.8).value
         self.n_consec = p('n_consec', 5).value
         self.tol_xy = p('tol_xy', 0.01).value
         self.tol_yaw = math.radians(p('tol_yaw_deg', 1.0).value)
@@ -176,21 +176,19 @@ class DockAssembly(Node):
         op0 = self.odom_pose()
         if op0 is None:
             raise RuntimeError('/odom 이 안 옴 (빅핑키 bringup 확인)')
-        seen_t = 0.0
         while True:
             op = self.odom_pose()
             travelled = float(np.linalg.norm((op[0] - op0[0])[:2]))
-            v = self.fresh('table', since=seen_t)
-            if v:
-                seen_t = v[1]
-            st = gate.update(v is not None, travelled)
+            with self.lock:
+                v = self.last['table']
+            st = gate.update(time.time(), v[1] if v else None, travelled)
             if st != 'go':
                 self.stop_wheels()
                 return st, travelled
             t = Twist()
             t.linear.x = self.speed
             self.pub_cmd.publish(t)
-            time.sleep(1.0 / 15)                          # 카메라 15장/초와 맞춤
+            time.sleep(0.02)                                # 50 Hz 로 봄 (세는 건 새 사진이 올 때만)
 
     def verify(self, sec=1.0):
         xs = []
