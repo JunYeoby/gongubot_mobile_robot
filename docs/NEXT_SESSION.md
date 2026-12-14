@@ -14,6 +14,7 @@
   노트북: `rm -rf build/mobile_robot_mission install/mobile_robot_mission` 뒤 빌드 (approach 도 같이 다시 빌드됨).
 - **팀 서버 연결 `mobile_robot_link` (D91)**: 팀 TaskCommand ↔ 우리 임무, `robot link:=true` (기본 끔). 팀 저장소 `feat/mobile-robot` 의 `ros_ws/src/mobile_robot/` 로 올림.
   빌드에 factory_interfaces 필요. 임무는 task_id 가 오면 `/mission/event` 로 결과.
+- **손 높이 맞춤 기본 끔 (D92)**: `hand_give` 기본 false (이리 와 + 고정 give). 옵션으로 쓸 땐 `give_setup`(팔 노드, w/x 한 칸씩)으로 위 한계를 카메라 선이 당기기 전으로 → give_sweep.
 - 남은 순서: 기둥 판·마커 붙이기 → 체커보드 보정 → 먼저 잴 것 3가지(D86) → 도킹 노드 / give_setup 다시.
 
 ## ★ 12-10 끝 상태 (D57~D81) — 다음 주 바로 볼 것

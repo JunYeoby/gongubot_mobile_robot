@@ -33,8 +33,9 @@
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.
        바퀴 명령은 언제나 twist_mux(멈춤 잠금·팔 잠금)를 거침. 바퀴 없이 시험: dry_run:=true -->
   <arg name="follow" default="true"/>
-  <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
-  <arg name="hand_give" default="true"/>
+  <!-- 손 따라 건네기: 아래 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요.
+       12-14 기본 끔 (D92): "이리 와"가 방향·거리를 맞추고, 고정 give 높이가 실기에서 가장 알맞음 (손 높이 맞춤 3/6) -->
+  <arg name="hand_give" default="false"/>
   <arg name="dry_run" default="false"/>
   <arg name="wheel_guard" default="wheel_guard"/>   <!-- C++ (12-10). 예전 파이썬: wheel_guard_py -->
   <arg name="approach" default="approach_node"/>     <!-- C++ (12-10). 예전 파이썬: approach_node_py -->
