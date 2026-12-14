@@ -728,6 +728,7 @@ class MissionNode(Node):
         """"제자리로 가": 공구를 들고 있을 수 있으면 제자리에 넣고 home, 아니면 arm_server 가 찍어 둔 길로 home."""
         if self.busy():                                # 가져와줘 하는 중 → 멈추고 → 정리
             self.say('하던 걸 멈추고 공구를 제자리에 넣을게요.')
+            self.event('🏠', '제자리로: 하던 걸 멈추고 공구를 제자리에')     # 화면에도 한 줄 (12-14 사용자)
             self.cancel.set()
             self.arm_stop_async()
 
@@ -740,14 +741,18 @@ class MissionNode(Node):
             return
         if self.cur == 'STOPPED':
             self.say('공구를 제자리에 넣고 돌아갈게요.')
+            self.event('🏠', '제자리로: 멈춘 공구를 제자리에 넣고 home')
             self.start(self.recover_last)
             return
         def home():
             r = self.ros_arm.call('home') if self.ros_arm else send('home', port=self.port)
             if r.get('ok'):
-                self.say('이미 제자리에 있어요.' if r.get('msg') == 'already' else '제자리로 돌아갈게요.')
+                already = r.get('msg') == 'already'
+                self.say('이미 제자리에 있어요.' if already else '제자리로 돌아갈게요.')
+                self.event('🏠', '이미 제자리' if already else '제자리로 돌아감')
             else:
                 self.say(r.get('msg') or '팔이 준비되지 않았어요.')
+                self.event('⚠️', f'제자리로 못 감: {r.get("msg") or "팔이 준비되지 않음"}')
         threading.Thread(target=home, daemon=True).start()   # 콜백 안에서 서비스 답을 기다리지 않게
 
 

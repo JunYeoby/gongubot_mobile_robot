@@ -1023,6 +1023,7 @@ private:
   {
     if (busy()) {
       say("하던 걸 멈추고 공구를 제자리에 넣을게요.");
+      event("🏠", "제자리로: 하던 걸 멈추고 공구를 제자리에");    // 화면에도 한 줄 (12-14 사용자)
       cancel_ = true;
       confirm_cv_.notify_all();
       arm_stop_async();
@@ -1044,16 +1045,20 @@ private:
     }
     if (cur == "STOPPED") {
       say("공구를 제자리에 넣고 돌아갈게요.");
+      event("🏠", "제자리로: 멈춘 공구를 제자리에 넣고 home");
       start([this]() {return recover_last();});
       return;
     }
     std::thread([this]() {                               // 콜백 안에서 서비스 답을 기다리지 않게
         Json r = call_arm("home");
         if (r.get("ok").truthy()) {
-          say(r.get("msg").str() == "already" ? "이미 제자리에 있어요." : "제자리로 돌아갈게요.");
+          bool already = r.get("msg").str() == "already";
+          say(already ? "이미 제자리에 있어요." : "제자리로 돌아갈게요.");
+          event("🏠", already ? "이미 제자리" : "제자리로 돌아감");
         } else {
           std::string msg = r.get("msg").str();
           say(msg.empty() ? "팔이 준비되지 않았어요." : msg);
+          event("⚠️", "제자리로 못 감: " + (msg.empty() ? std::string("팔이 준비되지 않음") : msg));
         }
       }).detach();
   }
