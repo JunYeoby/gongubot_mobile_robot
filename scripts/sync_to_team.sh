@@ -6,7 +6,7 @@ set -euo pipefail
 TEAM="${1:?팀 저장소 경로 (예: ~/team/final-repo-2)}"
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$TEAM/ros_ws/src/mobile_robot"
-if [ -n "$(git -C "$SRC" status --porcelain)" ]; then
+if [ -n "$(git -C "$SRC" status --porcelain --untracked-files=no)" ]; then
   echo "⚠️ 내 저장소에 커밋 안 한 변경이 있음 → 먼저 커밋 (팀에는 커밋된 것만 올림)"; exit 1
 fi
 BR="$(git -C "$TEAM" rev-parse --abbrev-ref HEAD)"
