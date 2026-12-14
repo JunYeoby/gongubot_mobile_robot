@@ -156,3 +156,53 @@ def dock_error(marker_now_base, marker_taught_base):
     dyaw = math.atan2(math.sin(dyaw), math.cos(dyaw))
     c, s = math.cos(dyaw), math.sin(dyaw)
     return (float(pn[0] - (c * pt[0] - s * pt[1])), float(pn[1] - (s * pt[0] + c * pt[1])), dyaw)
+
+
+# ---------- 줄(lane) 도킹: 예전 팀 프로젝트(ros-repo-2 fleet_agent/docking) 방식 (12-14 D103) ----------
+# 가르치기: 최종 자리에 손으로 반듯하게 → 로봇이 곧게 후진해 '줄 자리'(중간점) → 거기서 천장 마커를 잼.
+# 도킹: 천장으로 줄 자리에 섬 → 멈춰서 재고 → 줄을 따라 곧게 (옆 오차만 살짝, 최대 몇 도) → 멈춰서 재고 마무리.
+def se2(x, y, th):
+    return (float(x), float(y), math.atan2(math.sin(th), math.cos(th)))
+
+
+def se2_compose(a, b):
+    c, s = math.cos(a[2]), math.sin(a[2])
+    return se2(a[0] + c * b[0] - s * b[1], a[1] + s * b[0] + c * b[1], a[2] + b[2])
+
+
+def se2_inv(a):
+    c, s = math.cos(a[2]), math.sin(a[2])
+    return se2(-(c * a[0] + s * a[1]), -(-s * a[0] + c * a[1]), -a[2])
+
+
+def lane_offset(pose, goal):
+    """goal 을 지나고 goal 방향인 직선(줄)에서: (남은 거리 + 앞, 옆 + 왼쪽, 방향 오차 = pose − goal). ros-repo-2 table_dock 과 같음."""
+    c, s = math.cos(-goal[2]), math.sin(-goal[2])
+    dx, dy = pose[0] - goal[0], pose[1] - goal[1]
+    rx, ry = c * dx - s * dy, s * dx + c * dy
+    dth = math.atan2(math.sin(pose[2] - goal[2]), math.cos(pose[2] - goal[2]))
+    return -rx, ry, dth
+
+
+def lane_cmd(pose, goal, v, steer_max_deg=6.0, k_lat=3.0, k_head=2.5, w_max=0.25):
+    """줄 따라 곧게: 옆으로 벗어난 만큼만 살짝 기울임 (최대 steer_max), 회전 속도 제한. → (v, w).
+    ros-repo-2 corridor: LANE_K 3.0, LANE_STEER_DEG 6, LANE_W_MAX 0.25, w = 2.5·(목표 방향 − 지금)."""
+    _, lat, dth = lane_offset(pose, goal)
+    lim = math.radians(steer_max_deg)
+    want = max(-lim, min(lim, -math.atan(k_lat * lat)))       # 왼쪽(+)으로 벗어나면 오른쪽으로 기울임
+    if v < 0:
+        want = -want                                           # 후진이면 반대로
+    err = math.atan2(math.sin(want - dth), math.cos(want - dth))
+    return v, max(-w_max, min(w_max, k_head * err))
+
+
+def median_pose(recs):
+    """여러 장의 마커 기록(x,y,z,roll,pitch,yaw) → 중앙값 (각도는 첫 값 기준으로 펼쳐서)."""
+    out = {}
+    for k in ('x', 'y', 'z', 'roll', 'pitch', 'yaw'):
+        col = [r[k] for r in recs]
+        if k in ('roll', 'pitch', 'yaw'):
+            col = [c - 2 * math.pi * round((c - col[0]) / (2 * math.pi)) for c in col]
+        out[k] = float(np.median(col))
+    out['n'] = len(recs)
+    return out

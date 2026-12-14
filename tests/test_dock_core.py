@@ -109,3 +109,60 @@ def test_launch_camera_tf_matches_core():
     assert '--frame-id base_local' in x and 'hand_cam_optical_frame' in x and 'odom_tf_relay' in x
     assert '<remap from="cmd_vel" to="/cmd_vel_dock"/>' in x
 
+
+
+# ---------- 줄 도킹 (D103) ----------
+def sim_lane(start, goal, v, steps=4000, dt=0.02, stop_at=0.0):
+    p = start
+    for _ in range(steps):
+        remain, _, _ = dc.lane_offset(p, goal)
+        if (v > 0 and remain <= stop_at) or (v < 0 and remain >= stop_at):
+            break
+        vv, w = dc.lane_cmd(p, goal, v)
+        p = dc.se2(p[0] + vv * math.cos(p[2]) * dt, p[1] + vv * math.sin(p[2]) * dt, p[2] + w * dt)
+    return p
+
+
+def test_lane_offset_signs():
+    g = (1.0, 0.0, 0.0)
+    remain, lat, dth = dc.lane_offset((0.5, 0.02, math.radians(3)), g)
+    assert abs(remain - 0.5) < 1e-9 and abs(lat - 0.02) < 1e-9 and abs(math.degrees(dth) - 3) < 1e-9
+
+
+@pytest.mark.parametrize('lat0,th0', [(0.03, 0.0), (-0.04, 0.0), (0.0, 4.0), (0.02, -3.0)])
+def test_lane_forward_fixes_side_error_with_small_steer(lat0, th0):
+    """60 cm 줄에서 옆 3~4 cm·방향 4° 를 고치면서 들어감, 최대 6° 넘게 안 틈 (마커가 화면에 남게)."""
+    goal = (0.6, 0.0, 0.0)
+    p = (0.0, lat0, math.radians(th0))
+    worst = 0.0
+    for _ in range(4000):
+        remain, lat, dth = dc.lane_offset(p, goal)
+        if remain <= 0:
+            break
+        worst = max(worst, abs(math.degrees(dth)))
+        v, w = dc.lane_cmd(p, goal, 0.04)
+        p = dc.se2(p[0] + v * math.cos(p[2]) * 0.02, p[1] + v * math.sin(p[2]) * 0.02, p[2] + w * 0.02)
+    _, lat, dth = dc.lane_offset(p, goal)
+    assert abs(lat) < 0.008 and abs(math.degrees(dth)) < 1.5     # 6° 한도라 60 cm 에서 4 cm → 6 mm 남음 (±1 cm 안, 방향은 끝에서 제자리 마무리)
+    assert worst <= max(6.5, abs(th0) + 0.5)
+
+
+def test_lane_backward_keeps_on_line():
+    goal = (0.6, 0.0, 0.0)
+    p = sim_lane((0.55, 0.015, 0.0), goal, -0.04, stop_at=0.25)
+    remain, lat, _ = dc.lane_offset(p, goal)
+    assert remain >= 0.25 and abs(lat) < 0.015                    # 후진하면서 옆이 커지지 않음
+
+
+def test_se2_compose_inverse():
+    a = dc.se2(0.3, -0.2, 0.7)
+    b = dc.se2(-1.0, 0.5, -2.0)
+    c = dc.se2_compose(dc.se2_inv(a), dc.se2_compose(a, b))
+    assert np.allclose(c, b, atol=1e-9)
+
+
+def test_median_pose_unwraps_angles():
+    recs = [{'x': 0.1 * i, 'y': 0, 'z': 1, 'roll': math.radians(a), 'pitch': 0, 'yaw': 0}
+            for i, a in enumerate([179, -179, 178, -178, 179.5])]
+    m = dc.median_pose(recs)
+    assert abs(abs(math.degrees(m['roll'])) - 179.5) < 1e-6 and m['n'] == 5
