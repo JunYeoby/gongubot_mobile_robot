@@ -53,7 +53,7 @@ constexpr double STALE = 0.5;                            // arm_sense.STALE
 constexpr int CODE_OK = 0, CODE_PATH = -4;
 std::atomic<bool> g_stop{false};
 
-double now()
+double wall()   // 벽시계 [s] (파이썬 time.time()). 이름이 now 면 노드 안에선 rclcpp::Node::now() 가 잡힘 (12-14 노트북 빌드 오류)
 {
   return std::chrono::duration<double>(std::chrono::system_clock::now().time_since_epoch()).count();
 }
@@ -96,7 +96,7 @@ public:
         }
       }
     }
-    t_ = now();
+    t_ = wall();
   }
   bool fresh() const
   {
@@ -113,7 +113,7 @@ public:
 private:
   bool fresh_locked() const
   {
-    if (now() - t_ >= STALE) {return false;}
+    if (wall() - t_ >= STALE) {return false;}
     for (bool h : have_) {
       if (!h) {return false;}
     }
@@ -176,7 +176,7 @@ public:
         rclcpp::ServicesQoS(), cb_);
     sub_alive_ = create_subscription<std_msgs::msg::Bool>("/arm/lend_alive", 10,
         [this](std_msgs::msg::Bool::ConstSharedPtr m) {
-          if (m->data && state() == "moving_policy") {lend_t_ = now();}
+          if (m->data && state() == "moving_policy") {lend_t_ = wall();}
         }, so);
     // tick 은 겹쳐 돌지 않게 따로 (파이썬은 GIL 이 막아 줌)
     tick_cb_ = create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
@@ -189,8 +189,8 @@ public:
   void shutdown()
   {
     stop_ = true;
-    double t_end = now() + 2.0;
-    while (busy() && now() < t_end) {sleep_s(0.05);}
+    double t_end = wall() + 2.0;
+    while (busy() && wall() < t_end) {sleep_s(0.05);}
     if (busy()) {return;}
     auto q = reader_.pose();
     if (q && !holding_tool(&*q) && ac::at_home(*q, ac::load(seq_file_)) && torque_any_.load() == 1) {
@@ -261,9 +261,9 @@ private:
 
   void tick()
   {
-    if (state() == "moving_policy" && now() - lend_t_ > LEND_TIMEOUT) {
+    if (state() == "moving_policy" && wall() - lend_t_ > LEND_TIMEOUT) {
       std::lock_guard<std::mutex> lk(cmd_mu_);          // 그사이 정상으로 돌려받았을 수 있음 → 잠근 뒤 다시 확인
-      if (state() == "moving_policy" && now() - lend_t_ > LEND_TIMEOUT) {
+      if (state() == "moving_policy" && wall() - lend_t_ > LEND_TIMEOUT) {
         alert("정책 노드 소식 없음 → 팔은 그 자리에서 힘 유지 (stopped)", true);
         finish_lend("stopped", "정책 노드 소식 없음");
       }
@@ -286,8 +286,8 @@ private:
     m.data = st;
     pub_state_->publish(m);
     if (st == "offline") {
-      if (off_since_ == 0.0) {off_since_ = now();}
-      if (now() - off_since_ > 5.0 && !off_told_) {
+      if (off_since_ == 0.0) {off_since_ = wall();}
+      if (wall() - off_since_ > 5.0 && !off_told_) {
         event("⚠️", "팔 연결 안 됨 (arm_control·USB·12V 확인)");
         off_told_ = true;
       }
@@ -306,8 +306,8 @@ private:
   void on_connect()
   {
     if (!busy()) {stop_ = false;}
-    double t_end = now() + 2.0;                          // 힘 상태(dxl_state)를 알 때까지 잠깐 기다림
-    while (torque_.load() < 0 && now() < t_end) {sleep_s(0.05);}
+    double t_end = wall() + 2.0;                          // 힘 상태(dxl_state)를 알 때까지 잠깐 기다림
+    while (torque_.load() < 0 && wall() < t_end) {sleep_s(0.05);}
     auto d = ac::load(seq_file_);
     auto q = reader_.pose();
     if (!q) {
@@ -359,7 +359,7 @@ private:
         if (fut.wait_for(std::chrono::seconds(1)) != std::future_status::ready) {return nullptr;}
         return fut.get();
       };
-    double t_end = now() + timeout;
+    double t_end = wall() + timeout;
     auto r = ask(on);
     if (!on && r && r->message.rfind("Already", 0) == 0 && torque_any_.load() == 1) {
       // 드라이버는 '하나라도 꺼짐'이면 '이미 꺼짐'으로 답하고 아무것도 안 함 → 켰다가 다시 끔 (home 에서만 불림)
@@ -367,7 +367,7 @@ private:
       sleep_s(0.2);
       ask(false);
     }
-    while (now() < t_end && !done()) {sleep_s(0.02);}  // 'Already…' 답은 안 믿고 dxl_state 로 확인
+    while (wall() < t_end && !done()) {sleep_s(0.02);}  // 'Already…' 답은 안 믿고 dxl_state 로 확인
     bool ok = done();
     RCLCPP_INFO(get_logger(), "팔 힘 %s: %s", on ? "ON" : "OFF", ok ? "확인" : "확인 못 함");
     if (!ok) {alert(std::string("팔 힘 ") + (on ? "ON" : "OFF") + " 확인 못 함", true);}
@@ -443,17 +443,17 @@ private:
       cli = jtc_;
     }
     auto res = cli->async_get_result(gh);                 // std::shared_future
-    double t_limit = now() + pts.back().second + 5.0;
+    double t_limit = wall() + pts.back().second + 5.0;
     double stale_since = 0.0;
     while (res.wait_for(std::chrono::milliseconds(10)) != std::future_status::ready) {
       std::string why;
       if (stop_) {
         why = "stop";
-      } else if (now() > t_limit) {
+      } else if (wall() > t_limit) {
         why = "움직임이 시간 안에 안 끝남";
       } else if (!reader_.fresh()) {
-        if (stale_since == 0.0) {stale_since = now();}
-        if (now() - stale_since > 1.0) {why = "움직이는 중 팔 상태가 끊김";}
+        if (stale_since == 0.0) {stale_since = wall();}
+        if (wall() - stale_since > 1.0) {why = "움직이는 중 팔 상태가 끊김";}
       } else {
         stale_since = 0.0;
       }
@@ -473,8 +473,8 @@ private:
   // 쥐기·열기 전에 팔이 정말 그 자리에 왔나 (1 단위 안, 최대 1.5 s)
   void settle(const ac::Pose & target, double tol = 1.0, double timeout = 1.5)
   {
-    double t_end = now() + timeout;
-    while (now() < t_end && !stop_) {
+    double t_end = wall() + timeout;
+    while (wall() < t_end && !stop_) {
       auto q = reader_.pose();
       if (q && ac::dist(*q, target) < tol) {return;}
       sleep_s(0.02);
@@ -526,8 +526,8 @@ private:
         r = send_traj({{step.q, std::max(0.05, step.sec)}}, true, false);
         if (r.first) {set_grip_cmd(step.q[ac::GRIP]);}
       } else {
-        double t_end = now() + step.sec;
-        while (now() < t_end && !stop_) {sleep_s(0.02);}
+        double t_end = wall() + step.sec;
+        while (wall() < t_end && !stop_) {sleep_s(0.02);}
       }
       if (!r.first) {
         set("stopped", r.second.empty() ? moving + " 멈춤" : r.second);
@@ -659,7 +659,7 @@ private:
         std::lock_guard<std::mutex> l2(dm_);
         kind_ = "policy";
       }
-      lend_t_ = now();
+      lend_t_ = wall();
       set("moving_policy", "정책이 팔을 씀");
       res.success = true;
       res.message = "빌려줌";
