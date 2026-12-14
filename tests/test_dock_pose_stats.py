@@ -21,3 +21,11 @@ def test_summarize_mm_and_wrap_at_180():
     assert '최대-최소   2.00 mm' in out                  # x 2 mm
     assert 'roll' in out and '최대-최소   0.20 °' in out   # 179.9 ↔ −179.9 는 0.2° (360° 아님)
     assert '너무 적음' in '\n'.join(dps.summarize([], 5.0))
+
+
+def test_record_mean_and_wrap():
+    s = [(0.300, 0.0, 0.5, math.radians(179.9), 0, 0), (0.302, 0.0, 0.5, math.radians(-179.9), 0, 0)]
+    r = dps.record(s, 2.0, '/detected_dock_pose', 'camera_optical_frame')
+    assert r['n'] == 2 and abs(r['x'] - 0.301) < 1e-9 and r['frame'] == 'camera_optical_frame'
+    assert abs(math.degrees(r['roll']) - 180.0) < 1e-6          # 179.9 와 −179.9 의 평균 = 180 (0 이 아님)
+    assert 'x' not in dps.record(s[:1], 1.0, 't', 'f')
