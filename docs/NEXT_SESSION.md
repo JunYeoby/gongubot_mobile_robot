@@ -19,6 +19,19 @@
 - 다음: 빌드 → **가르치기 다시** (라이다 정답 스캔 저장) → dock_make_config → 도킹 1판 (바닥 테이프+자로 카메라·라이다 확인)
   → `-p repeat:=10` → jsonl 읽고 정리 → 오픈암 좌·우 (mm, 기둥 판 마커).
 
+## ★ 12-15 13:10 (D104′, MacBook 세션 파이썬판 — 실기 안 함, 위 C++ 판으로 대체)
+- 새 노드 `dock_record_lane`: 최종 자리에 손으로 → 곧게 후진하며 걸음마다 재고 → 중간점을 데이터로 고름 → `~/dock_snaps/dock_lane_assembly.json`.
+- `dock_assembly`: 중간점에서 멈춘 채 옆·방향을 다 맞추고 거의 직진 (조향 1.5°), 틀어지면 중간점까지 빠졌다 다시. 기록이 없으면 시작 안 함.
+- 자리 이름 확정 (형과): `assembly`·`openarm_l`·`openarm_r` (팀 규격 고침은 팀원이, 우리 음성 해석·link 의 `openarm` 은 오픈암 차례에 grep 으로 맞춤).
+- 이 세션은 MacBook 에 묶여 있어 yeob 노트북을 못 봄 → yeob 에서 새 세션으로 이어감.
+
+## ★ 12-14 밤 끝 상태 — 내일 시작은 docs/NEXT_SESSION_PROMPT.md
+- 도킹 (D99~D103): Nav2 docking_server(천장 정렬) + 우리 줄(lane) 방식(최종). `mobile_robot_docking` (dock_core 시험 22개).
+  실기: 천장 정렬·전진해 id10 잡기 OK, 최종 단계는 줄 방식으로 바꾼 뒤 **아직 실기 안 함**. 19:54 사진: 천장 id0·테이블 id10 이 한 화면에 같이 보이는 자리 있음.
+- 켜는 법 (터미널 4개): [빅핑키] bringup / [노트북 2] `robot dry_run:=false arm_teleop:=true hand_give:=false` /
+  [노트북 3] `ros2 launch mobile_robot_docking docking.launch.xml video_device:=$CAM` (CAM=readlink -f 아래 카메라 by-id) / [노트북 4] `ros2 run mobile_robot_docking dock_assembly`
+- 손 높이 건네기 기본 켬 (D94), 음성 명령 정리 (docs/VOICE_COMMANDS.md, D98), 팀 저장소 feat/mobile-robot 에 올림 (sync_to_team.sh).
+
 ## ★ 12-14 오전 (D83·D84)
 - 끝: 라이다 전선 정리·아래 카메라 쐐기 고정 (사용자). 도킹 = **천장 마커** (4X4_50 18 cm, id 0·1·2), 사진 도구 `scripts/dock_snap.py` (D83).
 - **C++ ④ 팔 노드 (D84, 실기 OK D88)**: 기본 `arm_node`(C++), 되돌리기 `robot … arm_node:=arm_node_py`.
