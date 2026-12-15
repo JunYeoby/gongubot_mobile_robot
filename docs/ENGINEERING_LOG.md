@@ -1574,3 +1574,13 @@ flowchart TB
 - 고침: `bias_gain` 파라미터 (기본 0.3, 노드에서 `-p bias_gain:=…`). 이미 −52.9 mm 를 배워 둬서 느린 수렴은 문제 아님.
 - 가짜 로봇 (천장 줄 2.7 cm 어긋남): 4판으로는 −12.6 mm 까지만 배워 시험을 8판으로 늘림 → −26.6 mm, 최종 옆 모두 30 mm 안.
 - 시험: C++ 52 (parity 10 · 가짜 로봇 37 · 기록 5), pytest 40. 실기 확인은 다음에 (뚝 없어졌는지 눈으로 + 옆 퍼짐).
+
+## D124 (12-16 00:15) 팀 맵 + Nav2 수정본 설정을 vic1 용 패키지로 (mobile_robot_navigation)
+- 팀원이 vic2 로 맵을 그리고(12-15) 문틀 충돌 때문에 Nav2 를 고친 묶음(`vic2_nav_share`)을 받음: 맵 정리, 테두리 충돌 검사(ObstacleFootprint) 추가,
+  최고 0.25 → 0.15 m/s, 도착 오차 0.25 → 0.10 m. 그런데 README·스크립트가 전부 ROS_DOMAIN_ID 60 → 우리(vic1·노트북)는 53 (D42 팀 구조).
+- 고침: 새 패키지 `mobile_robot_navigation` — 맵 2파일, `make_nav2_safe.sh`(팀원 것 그대로, 저장 이름만 nav2_safe_vic1.yaml:
+  vic2 설정을 복사하지 않고 Nav2 를 켤 컴퓨터 원본에서 만듦, 원본 형식이 다르면 멈춤), `start_nav.sh`(도메인 53·설정 파일 없으면 실행 안 함),
+  launch(vicpinky_navigation bringup 감싸기).
+- 도착 오차 10 cm 는 도킹 시작점 오차로 충분 (12-15 20:37 실기: 시작점 옆 4~10 cm 어긋나도 천장 마커로 다시 잡음) → go_area = Nav2 로 시작점 → 도킹.
+- 구역 이름(openarm_l·openarm_r·대기(충전) 도킹)은 팀원이 정하면 맞춤. 실기 확인 전.
+- 시험: 가짜 원본으로 수정본 스크립트 (바뀐 줄·중복 거부), 도메인 60 거부, pytest 맵 2개.

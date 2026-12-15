@@ -1,9 +1,13 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-15 23:55** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-16 00:15** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-16 00:15 (D124) — 팀 맵 + Nav2 수정본 설정 → `mobile_robot_navigation` (도메인 53, 팀원 묶음은 60 이라 고침)
+- 다음 (학원): vic1·노트북 도메인 53 확인 → `ros2 run mobile_robot_navigation make_nav2_safe.sh` → bringup → `start_nav.sh` → RViz 위치 찍고 문 통과.
+- 그 뒤 팀 저장소 `feat/mobile-robot` 에 `scripts/sync_to_team.sh` 로 반영·push. 구역 이름은 팀원 것 확인 후 go_area 연결.
 
 ## ★ 12-15 23:55 (D123) — 20:37 5판 모두 목표 안, 2~5판 15~16초 한 번에(다시 들어감 0). 치우침 학습 반영 60% → 30% (출렁임 줄이기). 커밋·푸시함 (노트북 밖에서)
 - 노트북에서 먼저: 저장소에 커밋 안 된 같은 변경이 있음 → `git stash && git pull && git stash drop` (pull 뒤 `git status` 가 깨끗해야 함).
