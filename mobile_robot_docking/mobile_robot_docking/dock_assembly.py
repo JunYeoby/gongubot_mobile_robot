@@ -1,404 +1,222 @@
-"""조립대 도킹 한 번 (12-14 D101·D103): 천장 id0 정렬 → 곧게 전진해 테이블 아래 id10 잡기 → 멈춰서 재고 줄 따라 곧게 → 확인·마무리.
-D103: 최종 단계를 Nav2 연속 제어 대신 예전 팀 프로젝트(ros-repo-2) 줄 방식으로 — 연속 제어가 들어가며 몸을 틀어 위를 보는 카메라에서 마커가 빠짐.
+"""조립대 도킹 (12-15 D104): 가르친 중간점으로 — 테이블 밖에서 줄에 다 맞추고, 테이블 아래에선 거의 직진만.
+D103 까지: 중간점이 없어서 끝(테이블 아래)에서 옆을 고치려 몸을 틂 → 테이블에 비빔·마커가 화면에서 빠짐.
+→ 예전 팀 프로젝트(ros-repo-2) 방식: 가르치기(dock_teach)가 최종에서 곧게 후진하며 정한 중간점·시작점을 씀.
 
-  ros2 run mobile_robot_docking dock_assembly                  # 시작점(천장 마커가 보이는 곳)에 두고
-  ros2 run mobile_robot_docking dock_assembly --ros-args -p skip_align:=true   # 정렬 건너뛰기
+  ros2 run mobile_robot_docking dock_assembly                                  # 시작점 근처(천장 마커가 보이는 곳)에서
+  ros2 run mobile_robot_docking dock_assembly --ros-args -p repeat:=10         # 10번 반복 측정 (판마다 시작점으로 곧게 빠졌다 다시)
+  ros2 run mobile_robot_docking dock_assembly --ros-args -p skip_align:=true   # 천장 정렬 건너뛰기 (이미 시작점)
 
-정렬·최종은 Nav2 docking_server(/dock_robot 액션, dock_id assembly_align·assembly_dock)가 하고, 이 노드는 순서·전진·확인만.
-docking_server 는 마커 토픽 하나(/detected_dock_pose)만 받아서, 단계마다 천장(/dock/marker/ceiling)·테이블(/dock/marker/table) 중 하나를 넘겨준다.
-안전: 팔이 idle 일 때만 시작, 바퀴는 /cmd_vel_dock (twist_mux, 팔 작업 잠금에 막힘), Ctrl+C = 액션 취소 + 0.
-docking_server 가 계산한 도킹 자리(/dock_pose)를 우리 계산과 비교해 5 cm·3° 넘게 다르면 바로 멈춤 (설정 회전 규칙이 틀렸을 때 안전).
+순서: 1 천장 id0 으로 시작점 (docking_server, 대략 ±3 cm)
+      2 곧게 중간점까지 (가르칠 때 시작점→중간점 거리)
+      3 중간점에서 멈춰 id10 15장 → 줄(최종 자세) 계산 → 옆 5 mm·방향 0.5°·앞뒤 1 cm 안이 될 때까지 테이블 밖에서 고침
+        (옆은 줄 따라 20 cm 빠졌다 다시 오며 — 제자리 90° 돌기 없음)
+      4 줄 따라 거의 직진으로 최종 (최대 3° 기울임, 새 id10 사진으로 목표를 조금씩)
+      5 멈춰 id10 15장으로 확인 → 옆 > 1 cm 면 중간점으로 곧게 빠졌다 3부터 다시 (최대 3번), 작은 방향·앞뒤만 마무리
+결과는 판마다 ~/dock_logs/dock_assembly.jsonl 한 줄 (앞뒤·옆·각도, 중간점에서 처음 어긋남, 다시 들어간 횟수, 시간).
+'가르친 자리에서' 값은 로봇 카메라로 잰 것 (가르칠 때와 같은 그림인지). 카메라 쐐기·테이블이 움직이면 못 잡음 → 처음엔 바닥 테이프+자로 같이 확인.
 """
+import json
 import math
-import sys
-import threading
+import os
 import time
 
 import numpy as np
-import rclpy
-from geometry_msgs.msg import PoseStamped, Twist
-from nav_msgs.msg import Odometry
-from rclpy.action import ActionClient
-from rclpy.executors import MultiThreadedExecutor
-from rclpy.node import Node
-from std_msgs.msg import String
 
 from mobile_robot_docking import dock_core as dc
+from mobile_robot_docking.dock_base import DockBase, log, snaps_dir, spin_and_run
 
 
-def log(icon, text):
-    print(f'{time.strftime("%H:%M:%S")}  {icon} {text}', flush=True)
+def load_teach(path, station):
+    """가르치기 기록: path → ~/dock_snaps → 설치된 data/ 순서."""
+    cands = [path] if path else []
+    cands.append(os.path.join(snaps_dir(), f'dock_teach_{station}.json'))
+    try:
+        from ament_index_python.packages import get_package_share_directory
+        cands.append(os.path.join(get_package_share_directory('mobile_robot_docking'), 'data', f'dock_teach_{station}.json'))
+    except Exception:                                    # noqa: BLE001
+        pass
+    for c in cands:
+        c = os.path.expanduser(c)
+        if os.path.exists(c):
+            return json.load(open(c)), c
+    raise RuntimeError('가르치기 기록 없음 → 먼저 ros2 run mobile_robot_docking dock_teach')
 
 
-def pose_tuple(m):
-    p, q = m.pose.position, m.pose.orientation
-    return np.array([p.x, p.y, p.z]), np.array([q.x, q.y, q.z, q.w])
-
-
-class DockAssembly(Node):
+class DockAssembly(DockBase):
     def __init__(self):
         super().__init__('dock_assembly')
         p = self.declare_parameter
-        self.cam = (p('cam_x', 0.13).value, 0.0, p('cam_z', 0.61).value)
-        self.cam_q = dc.camera_quat(p('cam_pitch_deg', 36.0).value)
-        fm = list(p('final_marker', default_final_marker()).value)
-        self.final_rec = dict(zip(['x', 'y', 'z', 'roll', 'pitch', 'yaw'], fm))
-        if not any(fm):
-            raise RuntimeError('가르친 최종 자리가 없음 (config/docking_assembly.yaml 의 final_marker)')
-        self.speed = p('forward_speed', 0.04).value
-        self.max_fwd = p('max_forward', 0.8).value
-        self.n_consec = p('n_consec', 5).value
+        self.station = p('station', 'assembly').value
+        self.teach, self.teach_path = load_teach(p('teach_file', '').value, self.station)
+        self.final_rec, self.mid_rec = self.teach['final'], self.teach['mid']
+        self.s_mid, self.s_start = float(self.teach['s_mid']), float(self.teach['s_start'])
         self.tol_xy = p('tol_xy', 0.01).value
         self.tol_yaw = math.radians(p('tol_yaw_deg', 1.0).value)
+        self.mid_tol_lat = p('mid_tol_lat', 0.005).value
+        self.side_back = p('side_back', 0.20).value
+        self.entry_steer = p('entry_steer_deg', 3.0).value
         self.skip_align = p('skip_align', False).value
-        self.check_xy, self.check_yaw = 0.05, math.radians(3.0)   # 12-14 실기: 2.2 cm·0.0° (필터·시각 차이) → 위치는 넉넉히, 각도로 규칙 확인
+        self.repeat = int(p('repeat', 1).value)
+        self.log_file = os.path.expanduser(p('log_file', '~/dock_logs/dock_assembly.jsonl').value)
+        tc = self.teach.get('cam')
+        if tc:                                   # 가르칠 때와 같은 카메라 값으로 비교 (dock_make_config 가 기울기를 다시 계산해도 그대로)
+            self.cam = (float(tc['x']), 0.0, float(tc['z']))
+            self.cam_pitch = float(tc['pitch_deg'])
+            self.cam_q = dc.camera_quat(self.cam_pitch)
 
-        self.lock = threading.Lock()
-        self.last = {'ceiling': None, 'table': None}     # (msg, 받은 시각)
-        self.stage = ''
-        self.odom = None
-        self.arm = None
-        self.dock_pose_msg = None
-        self.create_subscription(PoseStamped, '/dock/marker/ceiling', lambda m: self.on_marker('ceiling', m), 10)
-        self.create_subscription(PoseStamped, '/dock/marker/table', lambda m: self.on_marker('table', m), 10)
-        self.create_subscription(Odometry, '/odom', self.on_odom, 10)
-        self.create_subscription(String, '/arm/state', self.on_arm, 10)
-        self.create_subscription(PoseStamped, '/dock_pose', self.on_dock_pose, 10)
-        self.pub_det = self.create_publisher(PoseStamped, '/detected_dock_pose', 10)
-        self.pub_cmd = self.create_publisher(Twist, '/cmd_vel_dock', 10)
-        from nav2_msgs.action import DockRobot
-        self.DockRobot = DockRobot
-        self.ac = ActionClient(self, DockRobot, '/dock_robot')
-        self.goal = None
+    # ---------- 단계 ----------
+    def to_mid(self, final, cur_final_dist=None):
+        """줄(final)을 따라 중간점(최종에서 s_mid)까지 곧게, 앞이든 뒤든."""
+        remain = dc.lane_offset(self.odom_se2(), final)[0] if cur_final_dist is None else cur_final_dist
+        if abs(remain - self.s_mid) > 0.002:
+            self.drive_lane(final, forward=remain > self.s_mid, stop_at=self.s_mid)
 
-    # ---------- 받기 ----------
-    def on_marker(self, which, m):
-        with self.lock:
-            self.last[which] = (m, time.time())
-            forward = which == self.stage
-        if forward:                                       # 지금 단계의 마커만 도킹 서버로
-            self.pub_det.publish(m)                       # 시각은 그대로 (노트북 카메라 시계 = odom_local TF 시계, D102)
+    def settle_mid(self, info):
+        """중간점에서: 재기 → 옆·방향·앞뒤를 테이블 밖에서 고침 (최대 4번). 반환 줄(최종 자세) 또는 None."""
+        for k in range(1, 5):
+            m = self.measure('table', frames=15)
+            if m is None:
+                log('⚠️', '중간점에서 id10 이 안 보임')
+                return None
+            pose = self.odom_se2()
+            mid_goal = dc.goal_from_marker(pose, m, self.mid_rec, self.cam, self.cam_q)
+            final = dc.final_from_mid(mid_goal, self.s_mid)
+            kind, remain, lat, dth = dc.mid_check(pose, mid_goal, tol_lat=self.mid_tol_lat)
+            if 'mid_first' not in info:
+                info['mid_first'] = {'along_mm': -remain * 1000, 'lat_mm': lat * 1000, 'yaw_deg': math.degrees(dth)}
+            log('📏', f'3/5 중간점 재기 ({k}): 앞뒤 {-remain * 100:+.1f} cm, 옆 {lat * 1000:+.1f} mm, 방향 {math.degrees(dth):+.2f}°'
+                + ('' if kind == 'ok' else f' → {dict(side="옆: 줄 따라 빠졌다 다시", turn="방향만", along="앞뒤만")[kind]}'))
+            if kind == 'ok':
+                return final
+            info['mid_fixes'] = info.get('mid_fixes', 0) + 1
+            if kind == 'side':
+                self.drive_lane(final, forward=False, stop_at=self.s_mid + self.side_back)
+                self.drive_lane(final, forward=True, stop_at=self.s_mid)
+            elif kind == 'turn':
+                self.turn_to(final[2])
+            else:
+                self.to_mid(final)
+        _, _, lat, _ = dc.mid_check(self.odom_se2(), dc.final_from_mid(final, -self.s_mid))
+        if abs(lat) <= 2 * self.mid_tol_lat:
+            log('⚠️', f'중간점이 4번에도 딱 안 맞음 (옆 {lat * 1000:+.1f} mm) → 그대로 들어감')
+            return final
+        return None
 
-    def on_odom(self, m):
-        self.odom = m
+    def run_once(self, n):
+        info = {'run': n}
+        t0 = time.time()
+        if not self.skip_align or n > 1:
+            log('🧭', '1/5 천장 마커로 시작점 정렬 (대략)')
+            ok, code = self.dock_server('assembly_align', 'ceiling')
+            if not ok:
+                info['why'] = f'천장 정렬 실패 (error {code})'
+                log('⚠️', info['why'] + ': 천장 마커가 보이는지')
+                return False, info
+        d = self.s_start - self.s_mid
+        log('➡️', f'2/5 곧게 중간점까지 {d * 100:.0f} cm')
+        p = self.odom_se2()
+        self.drive_lane(dc.se2_compose(p, dc.se2(d, 0, 0)), forward=True, stop_at=0.0)
+        if self.fresh('table', age=0.5) is None:
+            log('🔎', 'id10 이 아직 안 보임 → 15 cm 까지 천천히 더')
+            gate = dc.ForwardGate(5, 0.15)
+            p0 = self.odom_se2()
+            while True:
+                pp = self.odom_se2()
+                st = gate.update(time.time(), self.last_t('table'), math.hypot(pp[0] - p0[0], pp[1] - p0[1]))
+                if st != 'go':
+                    break
+                self.send(0.02, 0.0)
+                time.sleep(0.02)
+            self.stop_wheels()
+            if st != 'found':
+                info['why'] = '중간점 근처에서 id10 이 안 잡힘'
+                log('⚠️', info['why'])
+                return False, info
 
-    def on_arm(self, m):
-        self.arm = m.data
-
-    def on_dock_pose(self, m):
-        self.dock_pose_msg = m
-
-    def fresh(self, which, since=None, age=0.3):
-        with self.lock:
-            v = self.last[which]
-        if v is None:
-            return None
-        if time.time() - v[1] > age or (since is not None and v[1] <= since):
-            return None
-        return v
-
-    # ---------- 계산 ----------
-    def marker_base(self, msg):
-        p, q = pose_tuple(msg)
-        rpy = quat_to_rpy(q)
-        rec = {'x': p[0], 'y': p[1], 'z': p[2], 'roll': rpy[0], 'pitch': rpy[1], 'yaw': rpy[2]}
-        return dc.marker_in_base(rec, self.cam, self.cam_q)
-
-    def odom_pose(self):
-        o = self.odom
-        if o is None:
-            return None
-        p, q = o.pose.pose.position, o.pose.pose.orientation
-        return np.array([p.x, p.y, 0.0]), np.array([q.x, q.y, q.z, q.w])
-
-    def expected_dock(self, msg):
-        """우리 계산의 도킹 자리 (odom 기준 x, y, yaw)."""
-        op = self.odom_pose()
-        if op is None:
-            return None
-        pb, qb = self.marker_base(msg)
-        pw = dc.q_rot(op[1], pb) + op[0]
-        qw = dc.q_mul(op[1], qb)
-        prm = dc.dock_params(self.final_rec, self.cam, self.cam_q)
-        return dc.nav2_refined(pw, qw, prm)
-
-    # ---------- 동작 ----------
-    def stop_wheels(self):
-        for _ in range(5):
-            self.pub_cmd.publish(Twist())
-            time.sleep(0.02)
-
-    def dock(self, dock_id, stage, check):
-        with self.lock:
-            self.stage = stage
-        if not self.ac.wait_for_server(timeout_sec=5.0):
-            raise RuntimeError('도킹 서버(/dock_robot)가 없음: docking.launch 를 켰는지')
-        g = self.DockRobot.Goal()
-        g.use_dock_id = True
-        g.dock_id = dock_id
-        g.navigate_to_staging_pose = False
-        self.dock_pose_msg = None
-        fut = self.ac.send_goal_async(g)
-        while not fut.done():
-            time.sleep(0.05)
-        self.goal = fut.result()
-        if not self.goal.accepted:
-            raise RuntimeError(f'{dock_id} 거절됨')
-        res = self.goal.get_result_async()
-        checked = False
-        while not res.done():
-            time.sleep(0.05)
-            m = self.dock_pose_msg
-            if check and m is not None and not checked:
-                v = self.fresh('table', age=0.5)
-                exp = self.expected_dock(v[0]) if v else None
-                if exp is not None:
-                    _, q = pose_tuple(m)
-                    dx, dy = m.pose.position.x - exp[0], m.pose.position.y - exp[1]
-                    dyaw = math.atan2(math.sin(dc.q_yaw(q) - exp[2]), math.cos(dc.q_yaw(q) - exp[2]))
-                    checked = True
-                    log('🧮', f'도킹 서버 계산 vs 우리 계산: {math.hypot(dx, dy) * 100:.1f} cm, {math.degrees(dyaw):+.1f}°')
-                    if math.hypot(dx, dy) > self.check_xy or abs(dyaw) > self.check_yaw:
-                        self.cancel()
-                        raise RuntimeError('도킹 자리 계산이 서로 다름 → 멈춤 (설정 회전 규칙 확인 필요)')
-        r = res.result().result
-        self.goal = None
-        return bool(r.success), int(r.error_code)
-
-    def cancel(self):
-        if self.goal is not None:
-            self.goal.cancel_goal_async()
-        self.stop_wheels()
-
-    def forward_until_table(self):
-        with self.lock:
-            self.stage = 'table'
-        gate = dc.ForwardGate(self.n_consec, self.max_fwd)
-        op0 = self.odom_pose()
-        if op0 is None:
-            raise RuntimeError('/odom 이 안 옴 (빅핑키 bringup 확인)')
-        while True:
-            op = self.odom_pose()
-            travelled = float(np.linalg.norm((op[0] - op0[0])[:2]))
-            with self.lock:
-                v = self.last['table']
-            st = gate.update(time.time(), v[1] if v else None, travelled)
-            if st != 'go':
-                self.stop_wheels()
-                return st, travelled
-            t = Twist()
-            t.linear.x = self.speed
-            self.pub_cmd.publish(t)
-            time.sleep(0.02)                                # 50 Hz 로 봄 (세는 건 새 사진이 올 때만)
-
-    def verify(self, sec=1.0):
-        xs = []
-        t_end = time.time() + sec
-        last_t = 0.0
-        while time.time() < t_end:
-            v = self.fresh('table', since=last_t, age=0.5)
-            if v:
-                last_t = v[1]
-                xs.append(dc.dock_error(self.marker_base(v[0]), dc.marker_in_base(self.final_rec, self.cam, self.cam_q)))
-            time.sleep(0.03)
-        if not xs:
-            return None
-        return tuple(float(np.mean([x[i] for x in xs])) for i in range(3))
-
-    # ---------- 줄 도킹 (D103: ros-repo-2 방식, 독립 검토 2건 같음) ----------
-    def odom_se2(self):
-        o = self.odom
-        if o is None:
-            return None
-        p, q = o.pose.pose.position, o.pose.pose.orientation
-        return dc.se2(p.x, p.y, dc.q_yaw(np.array([q.x, q.y, q.z, q.w])))
-
-    def measure_table(self, frames=15, timeout=3.0):
-        """멈춘 채 테이블 마커를 여러 장 → 중앙값 → 가르친 최종 자리의 odom 자세 (없으면 None)."""
-        self.stop_wheels()
-        time.sleep(0.3)
-        recs, last_t, t_end = [], 0.0, time.time() + timeout
-        while len(recs) < frames and time.time() < t_end:
-            v = self.fresh('table', since=last_t, age=0.5)
-            if v:
-                last_t = v[1]
-                p, q = pose_tuple(v[0])
-                r = quat_to_rpy(q)
-                recs.append({'x': p[0], 'y': p[1], 'z': p[2], 'roll': r[0], 'pitch': r[1], 'yaw': r[2]})
-            time.sleep(0.02)
-        if len(recs) < max(3, frames // 2):
-            return None
-        med = dc.median_pose(recs)
-        rel = dc.dock_error(dc.marker_in_base(med, self.cam, self.cam_q), dc.marker_in_base(self.final_rec, self.cam, self.cam_q))
-        return dc.se2_compose(self.odom_se2(), rel)
-
-    def goal_live(self, goal, alpha=0.15):
-        """움직이는 중 새 테이블 사진이 오면 목표를 살짝 고침 (가까워서 믿을 만함, ros-repo-2: 가까울수록 많이 믿음)."""
-        v = self.fresh('table', age=0.15)
-        if not v or v[1] == getattr(self, '_live_t', None):
-            return goal
-        self._live_t = v[1]
-        p, q = pose_tuple(v[0])
-        r = quat_to_rpy(q)
-        rec = {'x': p[0], 'y': p[1], 'z': p[2], 'roll': r[0], 'pitch': r[1], 'yaw': r[2]}
-        rel = dc.dock_error(dc.marker_in_base(rec, self.cam, self.cam_q), dc.marker_in_base(self.final_rec, self.cam, self.cam_q))
-        g2 = dc.se2_compose(self.odom_se2(), rel)
-        dth = math.atan2(math.sin(g2[2] - goal[2]), math.cos(g2[2] - goal[2]))
-        return dc.se2(goal[0] + alpha * (g2[0] - goal[0]), goal[1] + alpha * (g2[1] - goal[1]), goal[2] + alpha * dth)
-
-    def drive_lane(self, goal, forward=True, stop_at=0.0, max_dist=0.9, live=True):
-        """줄을 따라 곧게: 앞으로면 남은 거리가 stop_at 이 될 때까지, 뒤로면 남은 거리가 stop_at 이상이 될 때까지."""
-        p0 = self.odom_se2()
-        while True:
-            p = self.odom_se2()
-            if math.hypot(p[0] - p0[0], p[1] - p0[1]) > max_dist:
-                self.stop_wheels()
-                raise RuntimeError(f'{max_dist * 100:.0f} cm 넘게 감 → 멈춤')
-            if live and forward:
-                goal = self.goal_live(goal)
-            remain, _, _ = dc.lane_offset(p, goal)
-            if (forward and remain <= stop_at) or (not forward and remain >= stop_at):
-                self.stop_wheels()
-                return goal
-            v = self.speed if forward else -self.speed
-            if forward and remain < 0.05:
-                v = max(0.015, self.speed * remain / 0.05)       # 끝 5 cm 는 천천히
-            v, w = dc.lane_cmd(p, goal, v)
-            t = Twist()
-            t.linear.x, t.angular.z = v, w
-            self.pub_cmd.publish(t)
-            time.sleep(0.02)
-
-    def turn_to(self, heading, tol=math.radians(0.3), timeout=8.0):
-        t_end = time.time() + timeout
-        while time.time() < t_end:
-            e = math.atan2(math.sin(heading - self.odom_se2()[2]), math.cos(heading - self.odom_se2()[2]))
-            if abs(e) < tol:
+        final = None
+        for entry in range(1, 4):
+            info['entries'] = entry
+            final = self.settle_mid(info)
+            if final is None:
+                info['why'] = '중간점에서 줄을 못 맞춤'
+                log('⚠️', info['why'])
+                return False, info
+            log('🎯', f'4/5 줄 따라 거의 직진으로 {self.s_mid * 100:.0f} cm (최대 {self.entry_steer:.0f}° 기울임)')
+            final = self.drive_lane(final, forward=True, stop_at=0.0, steer_deg=self.entry_steer, live=self.final_rec)
+            m = self.measure('table', frames=15)
+            if m is None:
+                info['why'] = '최종에서 id10 이 안 보임'
+                log('⚠️', info['why'])
+                return False, info
+            fin = dc.goal_from_marker(self.odom_se2(), m, self.final_rec, self.cam, self.cam_q)
+            fx, fy, fyaw = dc.lane_offset(self.odom_se2(), fin)
+            if abs(fy) <= self.tol_xy and abs(fyaw) <= math.radians(3.0):
                 break
-            t = Twist()
-            t.angular.z = max(-0.2, min(0.2, 1.5 * e))
-            if abs(t.angular.z) < 0.05:
-                t.angular.z = math.copysign(0.05, e)
-            self.pub_cmd.publish(t)
-            time.sleep(0.02)
-        self.stop_wheels()
+            if entry == 3:
+                break
+            log('↩️', f'최종 옆 {fy * 100:+.1f} cm·{math.degrees(fyaw):+.1f}° → 중간점으로 곧게 빠졌다 다시')
+            self.drive_lane(fin, forward=False, stop_at=self.s_mid)
+        if abs(fyaw) > math.radians(0.5):
+            self.turn_to(fin[2])                            # 작은 각만 (3° 넘으면 위에서 빠졌다 다시)
+        if abs(fx) > 0.004:
+            self.drive_lane(fin, forward=fx > 0, stop_at=0.0, steer_deg=self.entry_steer)
+        m = self.measure('table', frames=15)
+        if m is None:
+            info['why'] = '확인 실패: id10 이 안 보임'
+            log('⚠️', info['why'])
+            return False, info
+        fin = dc.goal_from_marker(self.odom_se2(), m, self.final_rec, self.cam, self.cam_q)
+        fx, fy, fyaw = dc.lane_offset(self.odom_se2(), fin)
+        good = abs(fx) <= self.tol_xy and abs(fy) <= self.tol_xy and abs(fyaw) <= self.tol_yaw
+        info.update(final={'along_mm': -fx * 1000, 'lat_mm': fy * 1000, 'yaw_deg': math.degrees(fyaw)},
+                    sec=time.time() - t0)
+        log('✅' if good else '⚠️', f'5/5 도킹 끝 {info["sec"]:.0f}초 · 가르친 자리에서: 앞뒤 {-fx * 1000:+.1f} mm, 옆 {fy * 1000:+.1f} mm, '
+            f'각도 {math.degrees(fyaw):+.2f}° (목표 ±{self.tol_xy * 1000:.0f} mm·±{math.degrees(self.tol_yaw):.0f}°, 다시 들어감 {info["entries"] - 1}번)')
+        self._final = fin
+        return good, info
+
+    def write(self, ok, info):
+        os.makedirs(os.path.dirname(self.log_file), exist_ok=True)
+        row = dict(t=time.strftime('%Y-%m-%d %H:%M:%S'), station=self.station, ok=ok, teach_t=self.teach.get('t'), **info)
+        with open(self.log_file, 'a') as f:
+            f.write(json.dumps(row, ensure_ascii=False) + '\n')
 
     def run(self):
-        t_end = time.time() + 3.0
-        while self.arm is None and time.time() < t_end:
-            time.sleep(0.1)
-        if self.arm != 'idle':
-            log('⛔', f'팔이 idle 이 아님 ({self.arm}) → "핑키야, 제자리로 가" 뒤 다시')
+        if not self.wait_ready():
             return False
-        t0 = time.time()
-        if not self.skip_align:
-            log('🧭', '1/4 천장 마커로 시작점 정렬')
-            ok, code = self.dock('assembly_align', 'ceiling', check=False)
+        log('📂', f'가르치기 {self.teach.get("t")} ({self.teach_path}): 중간점 {self.s_mid * 100:.1f} cm·시작점 {self.s_start * 100:.1f} cm')
+        rows = []
+        for n in range(1, self.repeat + 1):
+            if self.repeat > 1:
+                log('🔁', f'{n}/{self.repeat}번째')
+            self._final = None
+            ok, info = False, {'run': n}
+            try:
+                ok, info = self.run_once(n)
+            finally:
+                self.stop_wheels()
+                self.write(ok, info)
+            rows.append((ok, info))
             if not ok:
-                log('⚠️', f'정렬 실패 (error {code}): 천장 마커가 보이는지')
-                return False
-        log('➡️', f'2/4 곧게 천천히 전진 ({self.speed:.2f} m/s, 최대 {self.max_fwd * 100:.0f} cm) — 테이블 아래 마커 찾기')
-        st, d = self.forward_until_table()
-        if st != 'found':
-            log('⚠️', f'{d * 100:.0f} cm 가도 테이블 아래 마커가 안 잡힘 → 멈춤')
-            return False
-        for attempt in range(1, 4):
-            goal = self.measure_table()
-            if goal is None:
-                log('⚠️', '멈춰서 테이블 마커를 못 잼 → 멈춤')
-                return False
-            remain, lat, dth = dc.lane_offset(self.odom_se2(), goal)
-            log('📏', f'3/4 줄 재기 ({attempt}번째): 남은 {remain * 100:.1f} cm, 옆 {lat * 100:+.1f} cm, 방향 {math.degrees(dth):+.1f}°')
-            if abs(dth) > math.radians(6):                       # 크게 틀어졌으면 먼저 제자리에서 (마커가 안 나갈 만큼만)
-                self.turn_to(goal[2])
-            log('🎯', '4/4 줄 따라 곧게 들어감 (옆 오차만 최대 6° 기울여 고침)')
-            goal = self.drive_lane(goal, forward=True, stop_at=0.0)
-            fin = self.measure_table()
-            if fin is None:
-                log('⚠️', '끝에서 마커를 못 잼')
-                return False
-            fx, fy, fyaw = dc.lane_offset(self.odom_se2(), fin)
-            if abs(fy) <= self.tol_xy:
                 break
-            if attempt == 3:
-                break
-            log('↩️', f'옆 {fy * 100:+.1f} cm → 25 cm 빠졌다가 다시 들어감')
-            self.drive_lane(fin, forward=False, stop_at=0.25, live=False)
-        if abs(fyaw) > math.radians(0.5):                          # 방향 마무리 (제자리)
-            self.turn_to(fin[2])
-        if abs(fx) > 0.004:                                        # 앞뒤 마무리 (곧게)
-            self.drive_lane(fin, forward=fx > 0, stop_at=0.0, live=False)
-        fin2 = self.measure_table()
-        if fin2 is None:
-            log('⚠️', '확인 실패: 마커가 안 보임')
-            return False
-        fx, fy, fyaw = dc.lane_offset(self.odom_se2(), fin2)
-        good = abs(fx) <= self.tol_xy and abs(fy) <= self.tol_xy and abs(fyaw) <= self.tol_yaw
-        log('✅' if good else '⚠️', f'도킹 끝 {time.time() - t0:.0f}초 · 가르친 자리에서: 앞뒤 {-fx * 100:+.1f} cm, 옆 {fy * 100:+.1f} cm, '
-            f'각도 {math.degrees(fyaw):+.1f}° (목표 ±{self.tol_xy * 100:.0f} cm·±{math.degrees(self.tol_yaw):.0f}°)')
-        return good
-
-
-def restamp(m, odom):
-    """도킹 서버로 넘길 마커 자세의 시각을 '마지막으로 받은 바퀴 위치(odom) 시각'보다 늦지 않게 (12-14 실기).
-    빅핑키 odom TF 가 와이파이로 0.1~0.25초 늦게 와서, 사진 시각의 TF 를 찾던 도킹 서버가 'extrapolation into the future' 로 포기함
-    (Nav2 docking_server 엔 기다려 주는 설정이 없음). 4 cm/s 에서 0.1초 = 4 mm, 멈춘 최종 자리에선 0."""
-    if odom is None:
-        return m
-    t_m = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
-    t_o = odom.header.stamp.sec + odom.header.stamp.nanosec * 1e-9
-    if t_m <= t_o:
-        return m
-    out = PoseStamped()
-    out.header.frame_id = m.header.frame_id
-    out.header.stamp = odom.header.stamp
-    out.pose = m.pose
-    return out
-
-
-def default_final_marker():
-    """설치된 config/docking_assembly.yaml 의 dock_assembly.final_marker (dock_make_config 가 씀). 없으면 0."""
-    try:
-        import yaml
-        from ament_index_python.packages import get_package_share_directory
-        d = yaml.safe_load(open(get_package_share_directory('mobile_robot_docking') + '/config/docking_assembly.yaml'))
-        return [float(v) for v in d['dock_assembly']['ros__parameters']['final_marker']]
-    except Exception:                                    # noqa: BLE001
-        return [0.0] * 6
-
-
-def quat_to_rpy(q):
-    x, y, z, w = q
-    roll = math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
-    pitch = math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x))))
-    yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
-    return roll, pitch, yaw
+            if n < self.repeat:
+                if not self.arm_ok():
+                    log('⛔', f'팔이 idle 이 아님 ({self.arm}) → 반복 멈춤')
+                    break
+                log('⬅️', f'시작점으로 곧게 빠짐 ({self.s_start * 100:.0f} cm)')
+                self.drive_lane(self._final, forward=False, stop_at=self.s_start)
+                time.sleep(1.0)
+        fins = [r[1]['final'] for r in rows if 'final' in r[1]]
+        if len(fins) > 1:
+            def s(k):
+                a = np.array([f[k] for f in fins])
+                return f'평균 {a.mean():+.1f}·퍼짐(표준편차) {a.std(ddof=1):.1f}·최대 {np.abs(a).max():.1f}'
+            log('📊', f'{len(fins)}판 — 앞뒤 mm {s("along_mm")} / 옆 mm {s("lat_mm")} / 각도° {s("yaw_deg")} → {self.log_file}')
+        return all(r[0] for r in rows) and len(rows) == self.repeat
 
 
 def main():
-    from rclpy.signals import SignalHandlerOptions
-    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)   # Ctrl+C 를 우리가 받아 취소·0 을 보냄
-    node = DockAssembly()
-    ex = MultiThreadedExecutor()
-    ex.add_node(node)
-    th = threading.Thread(target=ex.spin, daemon=True)
-    th.start()
-    ok = False
-    try:
-        ok = node.run()
-    except KeyboardInterrupt:
-        log('🛑', '멈춤 (Ctrl+C)')
-        node.cancel()
-    except Exception as e:                                 # noqa: BLE001 — 무엇이든 바퀴는 세움
-        log('⛔', str(e))
-        node.cancel()
-    finally:
-        node.stop_wheels()
-        ex.shutdown(timeout_sec=1.0)
-        node.destroy_node()
-        if rclpy.ok():
-            rclpy.shutdown()
-    sys.exit(0 if ok else 1)
+    spin_and_run(DockAssembly)
 
 
 if __name__ == '__main__':

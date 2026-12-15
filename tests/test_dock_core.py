@@ -166,3 +166,127 @@ def test_median_pose_unwraps_angles():
             for i, a in enumerate([179, -179, 178, -178, 179.5])]
     m = dc.median_pose(recs)
     assert abs(abs(math.degrees(m['roll'])) - 179.5) < 1e-6 and m['n'] == 5
+
+
+# ---------- 뒤로 빠지며 가르치기 + 중간점 (D104) ----------
+def test_back_gate_lost_after_gap_keeps_last_seen_distance():
+    g = dc.BackGate(max_back=1.2, lost_gap=0.5)
+    t, s, out = 0.0, 0.0, 'go'
+    while out == 'go':
+        det = t if s < 0.40 else None                              # 40 cm 빠지면 화면 밖
+        out = g.update(t, det if det is not None else g.last_t, s)
+        t += 0.02
+        s += 0.03 * 0.02
+    assert out == 'lost' and abs(g.last_s - 0.40) < 0.002 and g.n > 100
+
+
+def test_back_gate_no_marker_and_limit():
+    assert dc.BackGate().update(1.0, None, 0.05) == 'no_marker'
+    g = dc.BackGate(max_back=0.5)
+    assert g.update(0.0, 0.0, 0.0) == 'go' and g.update(0.1, 0.1, 0.51) == 'too_far'
+
+
+def test_plan_teach():
+    assert np.allclose(dc.plan_teach(0.40), (0.30, 0.60))
+    with pytest.raises(ValueError):
+        dc.plan_teach(0.15)                                       # 15 cm 만 빠져도 안 보이면 중간점 둘 곳 없음
+
+
+def test_rec_stats_median_and_std():
+    recs = [{'x': v, 'y': 0.0, 'z': 1.0, 'roll': 3.14, 'pitch': 0.0, 'yaw': 0.0} for v in (0.1, 0.2, 0.3, 5.0)]
+    r = dc.rec_stats(recs)
+    assert abs(r['x'] - 0.25) < 1e-9 and r['n'] == 4 and r['x_std'] > 1 and r['y_std'] == 0
+
+
+@pytest.mark.parametrize('pose', [(0, 0, 0), (1.0, -2.0, 40), (-0.3, 0.6, -150)])
+def test_mid_and_final_come_back_from_marker(pose):
+    """가르칠 때: 최종 F 에서 곧게 s_mid 후진한 곳 M 에서 id10 을 봄. 도킹 때 로봇이 아무 데나(odom) 있어도
+    지금 본 id10 으로 계산한 중간점 = M, 최종 = M + s_mid 앞 = F."""
+    cq = dc.camera_quat(36.0)
+    s_mid = 0.30
+    th = math.radians(pose[2])
+    F = dc.se2(pose[0], pose[1], th)
+    M = dc.se2_compose(F, dc.se2(-s_mid, 0, 0))
+    # 마커는 세상에 고정: 가르칠 때 M 에서 본 마커(로봇 기준) = mid 기록
+    pm, qm = dc.marker_in_base(FINAL, CAM, cq)                       # 아무 마커 자세 (로봇 기준)
+    mid_rec = FINAL
+    # 로봇이 M 에서 옆 2 cm·3° 틀어진 R 에 있으면 마커는 R 기준으로 다르게 보임 → 그 기록을 만들어 넣음
+    R = dc.se2_compose(M, dc.se2(0.01, 0.02, math.radians(3)))
+    rel = dc.se2_compose(dc.se2_inv(R), M)                           # R 기준 M
+    c, s = math.cos(rel[2]), math.sin(rel[2])
+    p_now = np.array([c * pm[0] - s * pm[1] + rel[0], s * pm[0] + c * pm[1] + rel[1], pm[2]])
+    q_now = dc.q_mul(dc.q_axis('z', rel[2]), qm)
+    now_rec = rec_from_base(p_now, q_now, cq)
+    g = dc.goal_from_marker(R, now_rec, mid_rec, CAM, cq)
+    assert np.allclose(g[:2], M[:2], atol=1e-6) and abs(dc.se2(0, 0, g[2] - M[2])[2]) < 1e-6
+    f = dc.final_from_mid(g, s_mid)
+    assert np.allclose(f[:2], F[:2], atol=1e-6)
+
+
+def rec_from_base(p, q, cq):
+    """로봇 기준 마커 → 카메라 기준 기록 (marker_in_base 의 반대, 시험용)."""
+    pc = dc.q_rot(dc.q_inv(cq), np.asarray(p) - np.asarray(CAM))
+    r = dc.quat_to_rpy(dc.q_mul(dc.q_inv(cq), q))
+    return {'x': pc[0], 'y': pc[1], 'z': pc[2], 'roll': r[0], 'pitch': r[1], 'yaw': r[2]}
+
+
+def test_mid_check_order():
+    g = (0.0, 0.0, 0.0)
+    assert dc.mid_check((0.0, 0.008, 0.0), g)[0] == 'side'
+    assert dc.mid_check((0.0, 0.002, math.radians(1)), g)[0] == 'turn'
+    assert dc.mid_check((-0.02, 0.002, 0.0), g)[0] == 'along'
+    assert dc.mid_check((-0.005, 0.002, 0.001), g)[0] == 'ok'
+
+
+@pytest.mark.parametrize('lat0,th0', [(0.02, 0.0), (-0.03, 1.0), (0.04, 0.0)])
+def test_side_fix_at_mid_then_straight_entry(lat0, th0):
+    """중간점(테이블 밖)에서 옆 2~4 cm: 줄 따라 20 cm 빠졌다 다시 오기를 최대 3번 → 5 mm 안,
+    그다음 최종까지 30 cm 는 3° 한도로 거의 직진 → 옆 ±3 mm·0.5° 안 (끝에서 몸을 틀 일이 없음)."""
+    final, s_mid = (0.30, 0.0, 0.0), 0.30
+    p = (0.0, lat0, math.radians(th0))
+    for _ in range(3):
+        if abs(dc.lane_offset(p, final)[1]) < 0.005:
+            break
+        p = sim_lane(p, final, -0.03, stop_at=s_mid + 0.20)
+        p = sim_lane(p, final, 0.03, stop_at=s_mid)
+    assert abs(dc.lane_offset(p, final)[1]) < 0.005
+    worst = 0.0
+    for _ in range(4000):
+        remain, lat, dth = dc.lane_offset(p, final)
+        if remain <= 0:
+            break
+        worst = max(worst, abs(math.degrees(dth)))
+        v, w = dc.lane_cmd(p, final, 0.03, steer_max_deg=3.0)
+        p = dc.se2(p[0] + v * math.cos(p[2]) * 0.02, p[1] + v * math.sin(p[2]) * 0.02, p[2] + w * 0.02)
+    _, lat, dth = dc.lane_offset(p, final)
+    assert abs(lat) < 0.003 and abs(math.degrees(dth)) < 0.5 and worst < 1.5
+
+
+def test_launch_mux_option_for_dock_only():
+    """도킹만 시험 (D105): mux:=true 면 robot.launch 와 같은 twist_mux 설정·출력 + wheel_guard 팔 잠금 끔."""
+    x = open(os.path.join(ROOT, 'mobile_robot_docking', 'launch', 'docking.launch.xml')).read()
+    assert '<arg name="mux" default="false"/>' in x                     # 기본은 robot 과 같이 (twist_mux 하나만)
+    g = x.split('<group if="$(var mux)">')[1].split('</group>')[0]
+    assert 'mobile_robot_safety)/config/twist_mux.yaml' in g and '<remap from="cmd_vel_out" to="/cmd_vel"/>' in g
+    assert '<param name="use_arm" value="false"/>' in g
+    # wheel_guard 는 멈춤 잠금 ON 으로 시작 → 음성 노드 대신 한 번만 풀어 줌 (12-15 실기: 안 풀어서 바퀴가 안 움직임)
+    assert '/robot/stop_lock std_msgs/msg/Bool' in g and "'{data: false}'" in g and '--once' in g and 'transient_local' in g
+
+
+# ---------- C++ 전환 (D107) ----------
+def test_cpp_golden_is_up_to_date():
+    """C++ gtest 가 읽는 정답 파일이 지금 파이썬 결과와 같음 (파이썬을 바꾸면 python3 tests/dock_golden.py)."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import dock_golden
+    with open(dock_golden.OUT) as f:
+        assert f.read() == dock_golden.text()
+
+
+def test_cpp_package_installs_nodes_and_fallbacks():
+    c = open(os.path.join(ROOT, 'mobile_robot_docking', 'CMakeLists.txt')).read()
+    for n in ('dock_teach', 'dock_assembly', 'odom_tf_relay'):
+        assert os.path.exists(os.path.join(ROOT, 'mobile_robot_docking', 'scripts', n + '_py'))
+        assert n in c
+    assert 'scripts/dock_make_config' in c and 'ament_python_install_package' in c
+    x = open(os.path.join(ROOT, 'mobile_robot_docking', 'package.xml')).read()
+    assert '<build_type>ament_cmake</build_type>' in x

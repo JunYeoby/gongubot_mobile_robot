@@ -42,6 +42,15 @@ def q_rot(q, v):
     return q_mul(q_mul(q, p), q_inv(q))[:3]
 
 
+def quat_to_rpy(q):
+    """(x, y, z, w) → ROS roll·pitch·yaw."""
+    x, y, z, w = q
+    roll = math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y))
+    pitch = math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x))))
+    yaw = math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
+    return roll, pitch, yaw
+
+
 def q_yaw(q):
     x, y, z, w = q
     return math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z))
@@ -206,3 +215,74 @@ def median_pose(recs):
         out[k] = float(np.median(col))
     out['n'] = len(recs)
     return out
+
+
+# ---------- 뒤로 빠지며 가르치기 (12-15 D104: ros-repo-2 dock_record 방식, 사용자 안) ----------
+# 사람은 최종 자리에 반듯하게 두기만 → 로봇이 곧게 천천히 후진하며 전부 기록:
+#   최종(id10 가까이) → id10 이 안 보이게 될 때까지 후진(그 거리 = s_lost) → 중간점 = s_lost − 여유 (id10 이 확실히 보이는 곳)
+#   → 시작점 = s_lost + 더 (천장 정렬이 끝나는 곳, 여기서 중간점까지 곧게 들어가며 몸이 줄에 정리됨).
+# 도킹: 천장 → 시작점 → 곧게 중간점 → 멈춰서 id10 으로 '줄' 계산·테이블 밖에서 옆 고침 → 거의 직진으로 최종.
+# 줄(최종 자세) = 중간점에서 잰 자세 + 가르칠 때 곧게 뒤로 간 거리 (ros-repo-2: d3 = n15 + s_out).
+class BackGate:
+    """가르치기 후진: 테이블 마커가 lost_gap 초 넘게 새로 안 잡히면 'lost' (마지막으로 잡힌 후진 거리 = last_s),
+    처음부터 안 보이면 'no_marker', max_back 을 넘으면 'too_far', 그 밖엔 'go'."""
+
+    def __init__(self, max_back=1.2, lost_gap=0.5):
+        self.max_back, self.lost_gap = max_back, lost_gap
+        self.last_t, self.last_s, self.n = None, 0.0, 0
+
+    def update(self, now, det_t, s):
+        """now = 지금 시각, det_t = 테이블 마커가 마지막으로 잡힌 시각(없으면 None), s = 지금까지 후진한 거리 m."""
+        if det_t is not None and det_t != self.last_t:
+            self.last_t, self.last_s, self.n = det_t, s, self.n + 1
+        if self.last_t is None:
+            return 'no_marker' if s > 0.03 else 'go'
+        if now - self.last_t > self.lost_gap:
+            return 'lost'
+        if s >= self.max_back:
+            return 'too_far'
+        return 'go'
+
+
+def plan_teach(s_lost, mid_margin=0.10, start_extra=0.20, min_mid=0.10):
+    """마지막으로 id10 이 보인 후진 거리 → (중간점 후진 거리, 시작점 후진 거리).
+    중간점은 안 보이게 된 곳보다 mid_margin 앞 (천장 정렬이 ±3 cm 틀어져도 id10 이 보이게)."""
+    s_mid = s_lost - mid_margin
+    if s_mid < min_mid:
+        raise ValueError(f'id10 이 {s_lost * 100:.0f} cm 만 빠져도 안 보임 → 중간점을 둘 곳이 없음 (마커·카메라 확인)')
+    return s_mid, s_lost + start_extra
+
+
+def rec_stats(recs):
+    """여러 장의 마커 기록 → 중앙값 + 흔들림(표준편차). dock_pose_stats 저장 형식과 같은 키 (x..yaw, *_std, n)."""
+    out = median_pose(recs)
+    for k in ('x', 'y', 'z', 'roll', 'pitch', 'yaw'):
+        col = [r[k] for r in recs]
+        if k in ('roll', 'pitch', 'yaw'):
+            col = [c - 2 * math.pi * round((c - col[0]) / (2 * math.pi)) for c in col]
+        out[k + '_std'] = float(np.std(col, ddof=1)) if len(col) > 1 else 0.0
+    return out
+
+
+def goal_from_marker(odom, now_rec, taught_rec, cam_xyz, cam_q):
+    """지금 odom 자세 + 지금 본 마커 + 가르칠 때 본 마커 → 가르친 로봇 자리의 odom 자세 (x, y, yaw)."""
+    rel = dock_error(marker_in_base(now_rec, cam_xyz, cam_q), marker_in_base(taught_rec, cam_xyz, cam_q))
+    return se2_compose(odom, rel)
+
+
+def final_from_mid(mid_goal, s_mid):
+    """중간점 자세에서 그 방향으로 곧게 s_mid 앞 = 최종 자리 (가르칠 때 곧게 그만큼 후진했으니)."""
+    return se2_compose(mid_goal, se2(s_mid, 0.0, 0.0))
+
+
+def mid_check(pose, mid_goal, tol_lat=0.005, tol_along=0.01, tol_yaw_deg=0.5):
+    """중간점에서 잰 결과 → 고칠 것. 'side' (옆: 줄 따라 빠졌다 다시 들어오며), 'turn' (방향만), 'along' (앞뒤만), 'ok'.
+    옆을 먼저 (테이블 밖에서만 고칠 수 있음), 방향·앞뒤는 들어가는 줄이 잡아 주니 느슨하게."""
+    remain, lat, dth = lane_offset(pose, mid_goal)
+    if abs(lat) > tol_lat:
+        return 'side', remain, lat, dth
+    if abs(dth) > math.radians(tol_yaw_deg):
+        return 'turn', remain, lat, dth
+    if abs(remain) > tol_along:
+        return 'along', remain, lat, dth
+    return 'ok', remain, lat, dth

@@ -13,6 +13,7 @@ import rclpy
 from geometry_msgs.msg import TransformStamped
 from nav_msgs.msg import Odometry
 from rclpy.node import Node
+from rclpy.qos import qos_profile_sensor_data
 from tf2_ros import TransformBroadcaster
 
 
@@ -24,7 +25,8 @@ class OdomTfRelay(Node):
         self.stale = self.declare_parameter('stale_sec', 0.5).value
         self.last, self.last_t = None, 0.0
         self.br = TransformBroadcaster(self)
-        self.create_subscription(Odometry, '/odom', self.on_odom, 20)
+        # best effort (12-15 D106): reliable 은 와이파이에서 빠진 패킷을 다시 받을 때까지 뒤 메시지가 줄 서서 0.5초 넘게 끊겨 보임
+        self.create_subscription(Odometry, '/odom', self.on_odom, qos_profile_sensor_data)
         self.create_timer(1.0 / self.declare_parameter('rate', 50.0).value, self.tick)
 
     def on_odom(self, m):

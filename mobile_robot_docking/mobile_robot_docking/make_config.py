@@ -100,7 +100,10 @@ def main():
     ap.add_argument('--dir', default='~/dock_snaps')
     ap.add_argument('--cam-x', type=float, default=0.13)
     ap.add_argument('--cam-z', type=float, default=0.61)
-    ap.add_argument('--pitch', type=float, default=None)
+    ap.add_argument('--pitch', type=float, default=None,
+                    help='카메라 위로 기운 각. 안 주면 가르치기 기록(dock_teach_assembly.json)의 값 → 없으면 36 (launch TF 와 같음). '
+                         '마커로 다시 계산하려면 --pitch-from-markers')
+    ap.add_argument('--pitch-from-markers', action='store_true')
     ap.add_argument('--vmax', type=float, default=0.05)
     ap.add_argument('--out', default='~/dock_snaps/docking_assembly.yaml')
     a = ap.parse_args()
@@ -108,11 +111,26 @@ def main():
     start = json.load(open(os.path.join(d, 'dock_pose_assembly_start.json')))
     final = json.load(open(os.path.join(d, 'dock_pose_assembly_final.json')))
     import time
-    text, pitch = build(start, final, a.cam_x, a.cam_z, a.pitch, a.vmax, made=time.strftime('%Y-%m-%d %H:%M'))
+    # 12-15 D109: 마커로 매번 다시 계산하면 천장 마커 잡음에 따라 33.9° 처럼 바뀌는데, launch 의 카메라 TF 는 36° 고정 → 도킹 서버가 어긋난 목표를 봄.
+    # 그래서 기본은 가르칠 때 쓴 값 (= launch TF 와 같아야 함) 을 그대로 씀
+    pitch = a.pitch
+    if pitch is None and not a.pitch_from_markers:
+        pitch = teach_pitch(os.path.join(d, 'dock_teach_assembly.json'))
+    text, pitch = build(start, final, a.cam_x, a.cam_z, pitch, a.vmax, made=time.strftime('%Y-%m-%d %H:%M'))
     out = os.path.expanduser(a.out)
     with open(out, 'w') as f:
         f.write(text)
-    print(f'카메라 위로 {pitch:.1f}° → {out}')
+    est, err = dc.pitch_from_markers([start, final])
+    print(f'카메라 위로 {pitch:.1f}° (마커로 계산하면 {est:.1f}°, 차이가 2° 넘으면 카메라 쐐기 확인) → {out}')
+
+
+def teach_pitch(path, default=36.0):
+    """가르치기 기록의 카메라 기울기 (없으면 launch TF 와 같은 36°)."""
+    try:
+        with open(path) as f:
+            return float(json.load(f)['cam']['pitch_deg'])
+    except (OSError, KeyError, ValueError, TypeError):
+        return default
 
 
 if __name__ == '__main__':

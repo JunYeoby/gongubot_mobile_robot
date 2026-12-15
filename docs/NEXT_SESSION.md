@@ -1,9 +1,23 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-14 10:50** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-15 15:50** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-15 (D104) — 조립대 도킹: 뒤로 빠지며 가르치기 + 중간점
+- 12-14 저녁 D100~D103: 아래 카메라 보정(fx 748), 도킹 패키지 `mobile_robot_docking`, odom_tf_relay(D102), 줄 방식(D103, 실기 전).
+- **D104 (사용자 안)**: `dock_teach` = 최종 자리에 손으로 두면 로봇이 곧게 후진하며 중간점·시작점을 스스로 정해 기록.
+  `dock_assembly` = 천장 → 곧게 중간점 → **테이블 밖에서 줄에 맞춤** → 3° 한도 직진 → 확인 (옆 1 cm 넘으면 빠졌다 다시).
+  판마다 `~/dock_logs/dock_assembly.jsonl`, `-p repeat:=10` 반복 측정. 가짜 로봇 시뮬 OK, **실기 전**.
+- **D105~D107**: 도킹만 시험 = `docking.launch mux:=true` + `-p need_arm:=false` (robot 없이). /odom best effort.
+  **도킹 C++ 전환 (D107)**: dock_teach·dock_assembly·odom_tf_relay = C++ (판단은 ROS 없는 dock_core·dock_machine·dock_io, gtest 20개),
+  되돌리기 `*_py`. 패키지가 ament_cmake 로 바뀜 → 노트북 `rm -rf build/mobile_robot_docking install/mobile_robot_docking` 뒤 빌드.
+- 12-15 실기까지: 가르치기 파이썬판으로 id10 45.5 cm 까지 보임·중간점 35.1 cm 기록 (흔들림 옆 1.5 mm·0.58°), 시작점으로 가다 /odom 공백으로 멈춤 → C++ 로 다시.
+- **14:55 C++ 첫 도킹 실기 OK**: 앞뒤 −3.6·옆 +2.6 mm·+0.80°, 61초 (조립대 목표 안). 중간점 회전이 왔다 갔다 → **D108 고침** + **라이다 바깥 측정**.
+- **D109**: 천장 정렬 = 우리 상태 머신 (Nav2 도킹 서버가 시작점 위에서 좌우로 흔들다 실패), dock_make_config 카메라 각도 = 가르칠 때 값.
+- 다음: 빌드 → **가르치기 다시** (라이다 정답 스캔 저장) → dock_make_config → 도킹 1판 (바닥 테이프+자로 카메라·라이다 확인)
+  → `-p repeat:=10` → jsonl 읽고 정리 → 오픈암 좌·우 (mm, 기둥 판 마커).
 
 ## ★ 12-14 오전 (D83·D84)
 - 끝: 라이다 전선 정리·아래 카메라 쐐기 고정 (사용자). 도킹 = **천장 마커** (4X4_50 18 cm, id 0·1·2), 사진 도구 `scripts/dock_snap.py` (D83).

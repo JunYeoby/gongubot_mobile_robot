@@ -5,6 +5,8 @@
     CAM=$(readlink -f /dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._Lenovo_FHD_Webcam_Audio_SN0001-video-index0)
     ros2 launch mobile_robot_docking docking.launch.xml video_device:=$CAM
   한 번 도킹: ros2 run mobile_robot_docking dock_assembly
+  도킹만 시험 (12-15 D105, robot 없이·팔 없이): mux:=true → 바퀴 중재(twist_mux) + 바퀴 안전(wheel_guard, 팔 잠금 끔)을 여기서 같이 켬.
+    도킹 노드는 -p need_arm:=false. "멈춰"(음성)가 없으니 멈춤은 Ctrl+C. robot 을 같이 켤 땐 mux:=false (twist_mux 가 둘이 되면 안 됨)
   나오는 것: /camera/image_raw·camera_info (1280x720, 보정 hand_cam.yaml), /dock/marker/ceiling (id0 18 cm), /dock/marker/table (id10 5 cm),
             docking_server (/dock_robot 액션, 바퀴 → /cmd_vel_dock → twist_mux)
 -->
@@ -15,6 +17,23 @@
   <!-- 카메라 위치: 바퀴 축 아래 바닥(base_local = base_footprint 와 같은 자리) 기준 앞 13 cm·높이 61 cm, 위로 36°, 거꾸로 (D100). 회전은 dock_core.camera_quat(36) -->
   <arg name="cam_x" default="0.13"/>
   <arg name="cam_z" default="0.61"/>
+  <arg name="mux" default="false"/>
+
+  <!-- 도킹만 시험: robot.launch 와 같은 twist_mux 설정 + wheel_guard (use_arm false = 팔 상태가 없어도 안 막음, 팔 상태가 오면 규칙대로) -->
+  <group if="$(var mux)">
+    <node pkg="twist_mux" exec="twist_mux" name="twist_mux" output="screen">
+      <param from="$(find-pkg-share mobile_robot_safety)/config/twist_mux.yaml"/>
+      <remap from="cmd_vel_out" to="/cmd_vel"/>
+    </node>
+    <node pkg="mobile_robot_safety" exec="wheel_guard" name="wheel_guard" output="screen">
+      <param name="use_arm" value="false"/>
+    </node>
+    <!-- wheel_guard 는 멈춤 잠금을 켠 채 시작 (첫 값 전엔 잠금). 평소엔 command_node(음성)가 켤 때 false 를 latched 로 보냄 →
+         도킹만 켤 땐 그 노드가 없어 바퀴가 영원히 막힘 (12-15 실기). 같은 일을 한 번만: wheel_guard 가 구독하길 기다렸다 false 하나.
+         한 번만 보내므로 시험 중 수동 잠금(data: true)을 다시 덮어쓰지 않음 -->
+    <executable name="stop_lock_release" output="screen"
+      cmd="ros2 topic pub --once -w 1 --qos-durability transient_local --qos-reliability reliable /robot/stop_lock std_msgs/msg/Bool '{data: false}'"/>
+  </group>
 
   <!-- 빅핑키 odom TF 는 와이파이로 늦게 와서 도킹 서버가 '지금' TF 를 못 찾음 (D102) → 노트북 시계로 다시 찍은 odom_local → base_local -->
   <node pkg="mobile_robot_docking" exec="odom_tf_relay" name="odom_tf_relay" output="screen"/>

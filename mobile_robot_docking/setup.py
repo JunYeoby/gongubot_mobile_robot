@@ -23,6 +23,7 @@ setup(
     entry_points={
         'console_scripts': [
             'dock_assembly = mobile_robot_docking.dock_assembly:main',
+            'dock_teach = mobile_robot_docking.dock_teach:main',
             'dock_make_config = mobile_robot_docking.make_config:main',
             'odom_tf_relay = mobile_robot_docking.odom_tf_relay:main',
         ],
