@@ -165,6 +165,36 @@ std::array<double, 2> lane_cmd(const SE2 & pose, const SE2 & goal, double v, dou
   return {v, clamp(k_head * err, -w_max, w_max)};
 }
 
+double ramp_speed(double v_prev, double left, double v_max, double dt, double accel, double v_min, double k_dec)
+{
+  const double v = std::min({v_max, v_min + k_dec * std::max(0.0, left), std::fabs(v_prev) + accel * dt});
+  return std::max(std::min(v_min, v_max), v);
+}
+
+std::array<double, 2> ramp_speed_j(double v_prev, double a_prev, double left, double v_max, double dt, double accel,
+  double jerk, double v_min, double k_dec)
+{
+  const double stop_cap = v_min + k_dec * std::max(0.0, left);   // 멈출 자리 한도는 바로 지킴
+  const double v0 = std::fabs(v_prev);
+  // 최고 속도가 낮아져도 가속·jerk 제한으로 서서히 (D122: 예전엔 한 틱에 0.15 → 0.075 '뚝')
+  // 목표 가속 = 부호(차)·√(2·jerk·|차|): 차가 줄면 가속도도 미리 줄여 넘치지 않음 (jerk 제한 S자의 표준식)
+  const double e = std::min(v_max, stop_cap) - v0;
+  const double a_want = std::copysign(std::min(accel, std::sqrt(2.0 * jerk * std::fabs(e))), e);
+  double a = std::max(a_prev - jerk * dt, std::min(a_prev + jerk * dt, a_want));
+  a = std::max(-accel, std::min(a, accel));
+  double v = std::min(stop_cap, v0 + a * dt);
+  if (v0 <= v_max) {v = std::min(v, v_max);}                     // 밑에서 올라올 땐 최고 속도를 안 넘음
+  v = std::max(std::min(v_min, v_max), v);
+  return {v, (v - v0) / std::max(dt, 1e-9)};
+}
+
+double ramp_turn(double w_prev, double err, double w_max, double dt, double alpha, double w_min, double k)
+{
+  const double prev = w_prev * err > 0 ? std::fabs(w_prev) : 0.0;
+  const double w = std::min({w_max, k * std::fabs(err), prev + alpha * dt});
+  return std::copysign(std::max(w_min, w), err);
+}
+
 // ---------- 여러 장 ----------
 Rec median_pose(const std::vector<Rec> & recs)
 {
@@ -189,6 +219,16 @@ SE2 goal_from_marker(const SE2 & odom, const Rec & now_rec, const Rec & taught_r
 {
   const auto rel = dock_error(marker_in_base(now_rec, cam_xyz, cam_q), marker_in_base(taught_rec, cam_xyz, cam_q));
   return se2_compose(odom, SE2{rel[0], rel[1], rel[2]});
+}
+
+SE2 goal_from_marker_th(const SE2 & odom, const Rec & now_rec, const Rec & taught_rec, const Vec3 & cam_xyz,
+  const Quat & cam_q, double th)
+{
+  const auto pn = marker_in_base(now_rec, cam_xyz, cam_q).p;
+  const auto pt = marker_in_base(taught_rec, cam_xyz, cam_q).p;
+  const double d = std::atan2(std::sin(th - odom.th), std::cos(th - odom.th));
+  const double c = std::cos(d), s = std::sin(d);
+  return se2_compose(odom, se2(pn[0] - (c * pt[0] - s * pt[1]), pn[1] - (s * pt[0] + c * pt[1]), d));
 }
 
 SE2 final_from_mid(const SE2 & mid_goal, double s_mid)

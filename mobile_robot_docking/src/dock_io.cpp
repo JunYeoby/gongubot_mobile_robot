@@ -187,6 +187,31 @@ std::string run_json(const RunResult & r, const std::string & t, const std::stri
   return o.str();
 }
 
+std::string yaw_calib_json(const std::string & t, double k, const std::vector<std::array<double, 2>> & pairs_rad)
+{
+  std::ostringstream o;
+  o << "{\"t\": " << str(t) << ", \"yaw_scale\": " << num(k) << ", \"samples\": [";
+  for (size_t i = 0; i < pairs_rad.size(); ++i) {
+    o << (i ? ", " : "") << "[" << num(pairs_rad[i][0] * 180.0 / 3.14159265358979323846) << ", "
+      << num(pairs_rad[i][1] * 180.0 / 3.14159265358979323846) << "]";
+  }
+  o << "], \"note\": \"real rotation = yaw_scale x odom rotation (dock_assembly calib_turn_deg, D113)\"}\n";
+  return o.str();
+}
+
+std::optional<double> read_yaw_scale(const std::string & path)
+{
+  try {
+    if (!fs::exists(path)) {return std::nullopt;}
+    const YAML::Node n = YAML::LoadFile(path);
+    const double k = n["yaw_scale"].as<double>();
+    if (!(k > 0.5 && k < 2.0)) {return std::nullopt;}
+    return k;
+  } catch (const std::exception &) {
+    return std::nullopt;
+  }
+}
+
 TeachFile read_teach(const std::string & path)
 {
   try {

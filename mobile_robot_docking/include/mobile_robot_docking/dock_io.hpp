@@ -46,6 +46,9 @@ TeachFile read_teach(const std::string & path);
 // 찾는 순서: given → ~/dock_snaps/dock_teach_<station>.json → share_data/dock_teach_<station>.json
 std::optional<std::string> find_teach(const std::string & given, const std::string & station,
   const std::string & share_data);
+// 회전 보정 (D113): ~/dock_snaps/odom_calib.json — {"t", "yaw_scale", "samples": [[odom_deg, real_deg], ...]}
+std::string yaw_calib_json(const std::string & t, double k, const std::vector<std::array<double, 2>> & pairs_rad);
+std::optional<double> read_yaw_scale(const std::string & path);   // 파일이 없거나 이상하면 nullopt
 // 설치된 config/docking_assembly.yaml 의 dock_assembly 카메라 값 (없으면 nullopt)
 std::optional<CamInfo> read_cam_yaml(const std::string & path);
 

@@ -290,3 +290,47 @@ def test_cpp_package_installs_nodes_and_fallbacks():
     assert 'scripts/dock_make_config' in c and 'ament_python_install_package' in c
     x = open(os.path.join(ROOT, 'mobile_robot_docking', 'package.xml')).read()
     assert '<build_type>ament_cmake</build_type>' in x
+
+
+def test_ramp_speed_starts_gently_and_slows_near_end():
+    """D111 핑키 식: 출발은 가속 제한, 끝은 남은 거리 비례, 최고 v_max, 가장 느려도 v_min."""
+    v, xs = 0.0, []
+    for _ in range(200):
+        v = dc.ramp_speed(v, 0.5, 0.08, 0.02)
+        xs.append(v)
+    assert xs[0] == pytest.approx(0.012)                       # 첫 틱 = 굴러가는 최저
+    assert max(b - a for a, b in zip(xs, xs[1:])) <= 0.15 * 0.02 + 1e-12
+    assert xs[-1] == pytest.approx(0.08)
+    assert dc.ramp_speed(0.08, 0.01, 0.08, 0.02) == pytest.approx(0.012 + 1.2 * 0.01)
+    assert dc.ramp_speed(0.08, -0.01, 0.08, 0.02) == pytest.approx(0.012)
+    assert dc.ramp_speed(0.0, 0.5, 0.01, 0.02) == pytest.approx(0.01)   # v_max 가 v_min 보다 작으면 v_max
+
+
+def test_ramp_turn_signs_and_limits():
+    assert dc.ramp_turn(0.0, 1.0, 0.3, 0.02) == pytest.approx(0.05)     # 처음엔 최저
+    assert dc.ramp_turn(0.29, 1.0, 0.3, 0.02) == pytest.approx(0.3)
+    assert dc.ramp_turn(0.2, -1.0, 0.3, 0.02) == pytest.approx(-0.05)   # 넘어가서 방향 바뀌면 0 에서 다시
+    assert dc.ramp_turn(0.3, 0.04, 0.3, 0.02) == pytest.approx(0.06)    # 남은 각 비례
+
+
+def test_goal_from_marker_th_matches_full_when_heading_is_right():
+    """방향을 맞게 주면 마커 방향으로 구한 것과 같고, 틀린 방향은 위치에 '거리 × 각' 만큼만 (D114)."""
+    cq = dc.camera_quat(36.0)
+    cam = [0.13, 0.0, 0.61]
+    now = {'x': 0.03, 'y': -0.12, 'z': 0.45, 'roll': 3.0, 'pitch': 0.1, 'yaw': 0.2}
+    taught = {'x': 0.0, 'y': -0.10, 'z': 0.42, 'roll': 3.05, 'pitch': 0.05, 'yaw': 0.15}
+    odom = dc.se2(1.0, 2.0, 0.3)
+    full = dc.goal_from_marker(odom, now, taught, cam, cq)
+    held = dc.goal_from_marker_th(odom, now, taught, cam, cq, full[2])
+    assert held == pytest.approx(full, abs=1e-12)
+
+
+def test_ramp_speed_j_slows_gently_when_v_max_drops():
+    """D122: 최고 속도가 0.15 → 0.075 로 바뀌어도 한 틱에 뚝 떨어지지 않고 가속·jerk 한도로 서서히."""
+    v, a, vs = 0.15, 0.0, []
+    for _ in range(200):
+        v, a = dc.ramp_speed_j(v, a, 0.5, 0.075, 0.02, accel=0.15, jerk=0.5)
+        vs.append(v)
+    assert vs[0] > 0.149
+    assert max(p - q for p, q in zip(vs, vs[1:])) <= 0.15 * 0.02 + 1e-12
+    assert vs[-1] == pytest.approx(0.075, abs=2e-4)

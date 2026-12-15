@@ -205,6 +205,41 @@ def lane_cmd(pose, goal, v, steer_max_deg=6.0, k_lat=3.0, k_head=2.5, w_max=0.25
     return v, max(-w_max, min(w_max, k_head * err))
 
 
+def ramp_speed(v_prev, left, v_max, dt, accel=0.15, v_min=0.012, k_dec=1.2):
+    """부드러운 직진 속도 크기 (부호는 부르는 쪽). 핑키 ros-repo-2 corridor·table_dock 과 같은 모양 (D111):
+    출발은 가속 제한(accel m/s²: 급출발하면 바퀴가 미끄러져 옆·방향이 틀어짐), 끝은 남은 거리에 비례해 줄임
+    (v_min + k_dec·남은 거리), 최고 v_max. 가장 느려도 v_min (그보다 느리면 바퀴가 안 굴러감)."""
+    v = min(v_max, v_min + k_dec * max(0.0, left), abs(v_prev) + accel * dt)
+    return max(min(v_min, v_max), v)
+
+
+def ramp_speed_j(v_prev, a_prev, left, v_max, dt, accel=0.25, jerk=1.0, v_min=0.012, k_dec=1.2):
+    """S자 직진 속도 크기 (D117): ramp_speed 에 가속도 변화(jerk) 제한을 더함 → 출발·속도 바뀜이 미끄러움 (실무 AMR 의 S-curve).
+    멈출 자리 쪽 한도(v_min + k_dec·남은 거리)는 안전 때문에 그대로 지킴. → (속도, 이번 가속도)."""
+    stop_cap = v_min + k_dec * max(0.0, left)              # 멈출 자리 한도: 안전 때문에 바로 지킴
+    cap = min(v_max, stop_cap)
+    v0 = abs(v_prev)
+    # 최고 속도가 낮아져도(가까워져 절반으로) 가속·jerk 제한으로 서서히 줄임 (D122: 예전엔 한 틱에 0.15 → 0.075 '뚝')
+    # 목표 가속 = 부호(차)·√(2·jerk·|차|): 차가 줄면 가속도도 미리 줄여 넘치지 않음 (jerk 제한 S자 곡선의 표준식)
+    e = cap - v0
+    a_want = math.copysign(min(accel, math.sqrt(2.0 * jerk * abs(e))), e)
+    a = max(a_prev - jerk * dt, min(a_prev + jerk * dt, a_want))
+    a = max(-accel, min(a, accel))
+    v = min(stop_cap, v0 + a * dt)
+    if v0 <= v_max:
+        v = min(v, v_max)                                   # 밑에서 올라올 땐 최고 속도를 안 넘음
+    v = max(min(v_min, v_max), v)
+    return v, (v - v0) / max(dt, 1e-9)
+
+
+def ramp_turn(w_prev, err, w_max, dt, alpha=0.8, w_min=0.05, k=1.5):
+    """부드러운 제자리 회전 속도 (부호 있음, D111): 각가속 제한 alpha rad/s², 남은 각에 비례(k), 최고 w_max, 가장 느려도 w_min.
+    방향이 바뀌면(넘어갔으면) 0 에서 다시 올림."""
+    prev = abs(w_prev) if w_prev * err > 0 else 0.0
+    w = min(w_max, k * abs(err), prev + alpha * dt)
+    return math.copysign(max(w_min, w), err)
+
+
 def median_pose(recs):
     """여러 장의 마커 기록(x,y,z,roll,pitch,yaw) → 중앙값 (각도는 첫 값 기준으로 펼쳐서)."""
     out = {}
@@ -268,6 +303,16 @@ def goal_from_marker(odom, now_rec, taught_rec, cam_xyz, cam_q):
     """지금 odom 자세 + 지금 본 마커 + 가르칠 때 본 마커 → 가르친 로봇 자리의 odom 자세 (x, y, yaw)."""
     rel = dock_error(marker_in_base(now_rec, cam_xyz, cam_q), marker_in_base(taught_rec, cam_xyz, cam_q))
     return se2_compose(odom, rel)
+
+
+def goal_from_marker_th(odom, now_rec, taught_rec, cam_xyz, cam_q, th):
+    """방향 th (odom 기준, 따로 잰 값) 를 주고 위치만 마커 위치로 (D114, 핑키 corridor.match 의 phi_fixed).
+    goal_from_marker 는 마커 방향 오차 × 마커까지 거리 만큼 자리가 튐 (천장 3 m 면 1° 에 5 cm) → 방향은 여러 번 잰 평균으로 고정."""
+    pn, _ = marker_in_base(now_rec, cam_xyz, cam_q)
+    pt, _ = marker_in_base(taught_rec, cam_xyz, cam_q)
+    d = math.atan2(math.sin(th - odom[2]), math.cos(th - odom[2]))
+    c, s = math.cos(d), math.sin(d)
+    return se2_compose(odom, (float(pn[0] - (c * pt[0] - s * pt[1])), float(pn[1] - (s * pt[0] + c * pt[1])), d))
 
 
 def final_from_mid(mid_goal, s_mid):

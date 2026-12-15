@@ -1,5 +1,6 @@
 // 도킹 노드 공통 (ROS, 얇게) — 12-15 D107. 판단은 전부 dock_machine (ROS 없음).
-// 받기: /dock/marker/{table,ceiling} (콜백에서 전부 쌓음), /odom (best effort, D106), /arm/state
+// 받기: /dock/marker/{table,ceiling} (콜백에서 전부 쌓음), /odom (best effort, D106), /arm/state,
+//       /camera/camera_info (아래 카메라가 살아 있나: 장/초만 셈, 영상 자체는 안 받음 — D111)
 // 보내기: /cmd_vel_dock (twist_mux 55), /detected_dock_pose (천장 정렬 중에만 천장 마커를 도킹 서버로)
 // Ctrl+C: rclcpp 가 먼저 통신을 끊지 않게 직접 받아 0 을 보낸 뒤 끔 (approach_node 와 같은 방식)
 #pragma once
@@ -11,6 +12,7 @@
 #include <cmath>
 #include <optional>
 #include <chrono>
+#include <deque>
 #include <csignal>
 #include <cstdio>
 #include <ctime>
@@ -23,6 +25,7 @@
 #include "mobile_robot_docking/dock_io.hpp"
 #include "mobile_robot_docking/dock_machine.hpp"
 #include "nav_msgs/msg/odometry.hpp"
+#include "sensor_msgs/msg/camera_info.hpp"
 #include "sensor_msgs/msg/laser_scan.hpp"
 #include "std_msgs/msg/string.hpp"
 #include "tf2_ros/buffer.h"
@@ -81,9 +84,31 @@ public:
     common_.cam = {declare_parameter<double>("cam_x", cam.x), 0.0, declare_parameter<double>("cam_z", cam.z)};
     common_.cam_pitch = declare_parameter<double>("cam_pitch_deg", cam.pitch_deg);
     common_.speed = declare_parameter<double>("speed", 0.03);
+    // 속도 3단·부드럽게 (D111): 멀리 가는 줄·들어가는 줄·가속·회전 (핑키 ros-repo-2 식)
+    common_.speed_far = declare_parameter<double>("speed_far", common_.speed_far);
+    common_.speed_enter = declare_parameter<double>("speed_enter", common_.speed_enter);
+    common_.accel = declare_parameter<double>("accel", common_.accel);
+    common_.turn_max = declare_parameter<double>("turn_max", common_.turn_max);
+    common_.jerk = declare_parameter<double>("jerk", common_.jerk);
+    common_.turn_accel = declare_parameter<double>("turn_accel", common_.turn_accel);
+    common_.min_radius = declare_parameter<double>("min_radius", common_.min_radius);   // D119: 0 = 끔
+    common_.cam_min_hz = declare_parameter<double>("cam_min_hz", common_.cam_min_hz);   // 0 이면 카메라 검사 끔
+    // 회전 보정 (D113): 주면 그 값, 안 주면(0) ~/dock_snaps/odom_calib.json (dock_assembly calib_turn_deg 로 잰 값), 없으면 1.0
+    const double ys = declare_parameter<double>("yaw_scale", 0.0);
+    calib_path_ = home_dir("dock_snaps") + "/odom_calib.json";
+    if (ys > 0) {
+      common_.yaw_scale = ys;
+      print_line("🔧", "회전 보정 ×" + std::to_string(ys).substr(0, 5) + " (yaw_scale 파라미터)");
+    } else if (auto k = read_yaw_scale(calib_path_)) {
+      common_.yaw_scale = *k;
+      print_line("🔧", "회전 보정 ×" + std::to_string(*k).substr(0, 5) + " (" + calib_path_ + ")");
+    } else {
+      print_line("🔧", "회전 보정 없음 (×1.0) — 재려면 dock_assembly --ros-args -p calib_turn_deg:=10.0");
+    }
     // 팔 없이 도킹만 시험 (D105): false 면 팔 상태가 안 와도 시작, 오는데 idle 이 아니면 거부
     common_.need_arm = declare_parameter<bool>("need_arm", true);
-    common_.odom_stale = declare_parameter<double>("odom_stale", 0.5);
+    // 0.5 → 0.8초 (D121, 12-15 20:11 실기: 와이파이로 0.52초 끊겨 멈춤). 들어갈 땐 0.075 m/s 라 0.8초면 6 cm
+    common_.odom_stale = declare_parameter<double>("odom_stale", 0.8);
     station_ = declare_parameter<std::string>("station", "assembly");
     // 라이다 바깥 측정 (D108): approach_node 와 같은 토픽·프레임. 로봇 몸·전선은 lidar_r_min 안이라 뺌
     base_frame_ = declare_parameter<std::string>("base_frame", "base_link");
@@ -95,10 +120,10 @@ public:
         [this](sensor_msgs::msg::LaserScan::ConstSharedPtr m) {on_scan(*m);});
 
     sub_table_ = create_subscription<geometry_msgs::msg::PoseStamped>("/dock/marker/table", 10,
-        [this](geometry_msgs::msg::PoseStamped::ConstSharedPtr m) {in_.table.push_back({rec_of(*m), steady_now()});});
+        [this](geometry_msgs::msg::PoseStamped::ConstSharedPtr m) {in_.table.push_back(frame_of(*m));});
     sub_ceil_ = create_subscription<geometry_msgs::msg::PoseStamped>("/dock/marker/ceiling", 10,
         [this](geometry_msgs::msg::PoseStamped::ConstSharedPtr m) {
-          in_.ceiling.push_back({rec_of(*m), steady_now()});
+          in_.ceiling.push_back(frame_of(*m));
           if (machine() && machine()->stage() == "ceiling") {pub_det_->publish(*m);}   // 천장 정렬 중에만
         });
     // best effort (D106): reliable 은 와이파이에서 빠진 패킷을 다시 받을 때까지 뒤 메시지가 줄 서서 공백이 생김
@@ -109,6 +134,11 @@ public:
           in_.odom = se2(p.x, p.y, q_yaw({q.x, q.y, q.z, q.w}));
           in_.odom_rx = steady_now();
         });
+    // 카메라 살아 있나 (D111, 12-15 17:08: 15 → 1.5장/초로 떨어지다 죽음 → '마커 안 보임'으로만 보였음)
+    const auto cam_info_topic = declare_parameter<std::string>("cam_info_topic", "/camera/camera_info");
+    t_cam_sub_ = steady_now();
+    sub_cam_ = create_subscription<sensor_msgs::msg::CameraInfo>(cam_info_topic, rclcpp::SensorDataQoS(),
+        [this](sensor_msgs::msg::CameraInfo::ConstSharedPtr) {cam_rx_.push_back(steady_now());});
     sub_arm_ = create_subscription<std_msgs::msg::String>("/arm/state", 10,
         [this](std_msgs::msg::String::ConstSharedPtr m) {in_.arm = m->data;});
     pub_cmd_ = create_publisher<geometry_msgs::msg::Twist>("/cmd_vel_dock", 10);
@@ -138,6 +168,18 @@ public:
   }
 
 protected:
+  // 마커 결과 → Frame. 찍은 시각(사진 헤더, 시스템 시계) 을 steady 시계로: 받은 지금 − (시스템 지금 − 헤더) (D114)
+  Frame frame_of(const geometry_msgs::msg::PoseStamped & m)
+  {
+    Frame f;
+    f.rec = rec_of(m);
+    f.t = steady_now();
+    const double stamp = static_cast<double>(m.header.stamp.sec) + 1e-9 * static_cast<double>(m.header.stamp.nanosec);
+    const double age = now().seconds() - stamp;
+    if (stamp > 0 && age > -0.05 && age < 10.0) {f.t_cap = f.t - std::max(0.0, age);}
+    return f;
+  }
+
   // 라이다 → 로봇 좌표 점 (TF 는 한 번만: 빅핑키 robot_state_publisher 의 고정 위치)
   void on_scan(const sensor_msgs::msg::LaserScan & m)
   {
@@ -176,6 +218,9 @@ protected:
   Output step_machine()
   {
     in_.now = steady_now();
+    while (!cam_rx_.empty() && cam_rx_.front() < in_.now - 2.0) {cam_rx_.pop_front();}
+    // 켠 뒤 2초는 셀 수가 모자라 모름(-1)
+    in_.cam_hz = in_.now - t_cam_sub_ < 2.0 ? -1.0 : static_cast<double>(cam_rx_.size()) / 2.0;
     const Output o = machine()->step(in_);
     in_.table.clear();
     in_.ceiling.clear();
@@ -187,7 +232,7 @@ protected:
   virtual void after_step() {}
 
   Common common_;
-  std::string station_, share_, base_frame_;
+  std::string station_, share_, base_frame_, calib_path_;
   Input in_;
   ScanParams scan_;
   double lidar_r_min_{0.30};
@@ -200,6 +245,9 @@ protected:
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr sub_table_, sub_ceil_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr sub_odom_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr sub_arm_;
+  rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_cam_;
+  std::deque<double> cam_rx_;
+  double t_cam_sub_{0};
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr pub_cmd_;
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_det_;
   rclcpp::TimerBase::SharedPtr timer_;

@@ -112,6 +112,8 @@ TEST(DockGolden, GoalFromMarkerAndFinal)
         md::camera_quat(c["pitch"].as<double>()));
     expect_se2(g, c["out"]);
     expect_se2(md::final_from_mid(g, c["s_mid"].as<double>()), c["final"]);
+    expect_se2(md::goal_from_marker_th(se2(c["odom"]), rec(c["now"]), rec(c["taught"]), vec3(c["cam"]),
+      md::camera_quat(c["pitch"].as<double>()), c["th"].as<double>()), c["out_th"]);
   }
 }
 
@@ -131,6 +133,25 @@ TEST(DockGolden, Se2AndLane)
     EXPECT_NEAR(o[0], c["out"][0].as<double>(), kTol);
     EXPECT_NEAR(o[1], c["out"][1].as<double>(), kTol);
   }
+}
+
+TEST(DockGolden, Ramp)
+{
+  for (const auto & c : golden()["ramp_speed"]) {
+    EXPECT_NEAR(md::ramp_speed(c["v_prev"].as<double>(), c["left"].as<double>(), c["v_max"].as<double>(),
+      c["dt"].as<double>()), c["out"].as<double>(), kTol);
+  }
+  for (const auto & c : golden()["ramp_speed_j"]) {
+    const auto o = md::ramp_speed_j(c["v_prev"].as<double>(), c["a_prev"].as<double>(), c["left"].as<double>(),
+      c["v_max"].as<double>(), c["dt"].as<double>());
+    EXPECT_NEAR(o[0], c["out"][0].as<double>(), kTol);
+    EXPECT_NEAR(o[1], c["out"][1].as<double>(), kTol);
+  }
+  for (const auto & c : golden()["ramp_turn"]) {
+    EXPECT_NEAR(md::ramp_turn(c["w_prev"].as<double>(), c["err"].as<double>(), c["w_max"].as<double>(),
+      c["dt"].as<double>()), c["out"].as<double>(), kTol);
+  }
+  EXPECT_GE(golden()["ramp_speed"].size(), 100u);
 }
 
 TEST(DockGolden, RecStats)

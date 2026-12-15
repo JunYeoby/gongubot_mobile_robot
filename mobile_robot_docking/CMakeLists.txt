@@ -39,7 +39,7 @@ target_link_libraries(dock_core ${YAML_TARGET})
 foreach(n dock_teach dock_assembly)
   add_executable(${n} src/${n}_node.cpp)
   target_include_directories(${n} PRIVATE src)
-  target_link_libraries(${n} dock_core)
+  target_link_libraries(${n} dock_core ${YAML_TARGET})
   ament_target_dependencies(${n} rclcpp rclcpp_action geometry_msgs nav_msgs std_msgs nav2_msgs sensor_msgs tf2_ros
     ament_index_cpp)
 endforeach()

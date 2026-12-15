@@ -63,6 +63,15 @@ std::array<double, 3> lane_offset(const SE2 & pose, const SE2 & goal);
 // 줄 따라 곧게: 옆으로 벗어난 만큼만 살짝 기울임 → (v, w)
 std::array<double, 2> lane_cmd(const SE2 & pose, const SE2 & goal, double v, double steer_max_deg = 6.0,
   double k_lat = 3.0, double k_head = 2.5, double w_max = 0.25);
+// 부드러운 직진 속도 크기 (부호는 부르는 쪽, D111) — 핑키 ros-repo-2 corridor 식: 가속 제한 + 남은 거리 비례 감속
+double ramp_speed(double v_prev, double left, double v_max, double dt, double accel = 0.15, double v_min = 0.012,
+  double k_dec = 1.2);
+// S자 직진 (D117): ramp_speed + 가속도 변화(jerk) 제한 → {속도, 이번 가속도}
+std::array<double, 2> ramp_speed_j(double v_prev, double a_prev, double left, double v_max, double dt, double accel = 0.25,
+  double jerk = 1.0, double v_min = 0.012, double k_dec = 1.2);
+// 부드러운 제자리 회전 (부호 있음, D111): 각가속 제한·남은 각 비례·최저 w_min. 방향이 바뀌면 0 에서 다시
+double ramp_turn(double w_prev, double err, double w_max, double dt, double alpha = 0.8, double w_min = 0.05,
+  double k = 1.5);
 
 // ---------- 여러 장 ----------
 Rec median_pose(const std::vector<Rec> & recs);    // 중앙값 (각도는 첫 값 기준으로 펼침), n
@@ -71,6 +80,9 @@ Rec rec_stats(const std::vector<Rec> & recs);      // 중앙값 + 흔들림(표�
 // ---------- 중간점 도킹 (D104) ----------
 SE2 goal_from_marker(const SE2 & odom, const Rec & now_rec, const Rec & taught_rec, const Vec3 & cam_xyz,
   const Quat & cam_q);
+// 방향 th 를 주고 위치만 마커 위치로 (D114, 핑키 phi_fixed): 마커 방향 오차 × 거리 만큼 튀지 않음
+SE2 goal_from_marker_th(const SE2 & odom, const Rec & now_rec, const Rec & taught_rec, const Vec3 & cam_xyz,
+  const Quat & cam_q, double th);
 SE2 final_from_mid(const SE2 & mid_goal, double s_mid);
 
 struct MidCheck

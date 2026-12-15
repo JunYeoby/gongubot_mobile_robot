@@ -60,8 +60,10 @@ def build(seed=7):
         odom = rse2(rng)
         gm = dc.goal_from_marker(odom, a, b, cam, cq)
         s_mid = rng.uniform(0.1, 0.6)
+        th = rng.uniform(-math.pi, math.pi)
         g['goal_from_marker'].append({'odom': q(odom), 'now': a, 'taught': b, 'cam': cam, 'pitch': pitch,
-                                      'out': q(gm), 's_mid': s_mid, 'final': q(dc.final_from_mid(gm, s_mid))})
+                                      'out': q(gm), 's_mid': s_mid, 'final': q(dc.final_from_mid(gm, s_mid)),
+                                      'th': th, 'out_th': q(dc.goal_from_marker_th(odom, a, b, cam, cq, th))})
     g['se2'] = []
     for _ in range(60):
         a, b = rse2(rng), rse2(rng)
@@ -75,6 +77,29 @@ def build(seed=7):
         steer = rng.choice([6.0, 3.0, 1.0])
         g['lane_cmd'].append({'pose': q(pose), 'goal': q(goal), 'v': v, 'steer': steer,
                               'out': q(dc.lane_cmd(pose, goal, v, steer_max_deg=steer))})
+    g['ramp_speed'] = []
+    for _ in range(150):
+        v_prev = rng.choice([0.0, rng.uniform(-0.09, 0.09)])
+        left = rng.choice([rng.uniform(-0.01, 0.02), rng.uniform(0.0, 0.8)])
+        v_max = rng.choice([0.03, 0.05, 0.08, 0.01])
+        dt = rng.choice([0.02, 0.05])
+        g['ramp_speed'].append({'v_prev': v_prev, 'left': left, 'v_max': v_max, 'dt': dt,
+                                'out': dc.ramp_speed(v_prev, left, v_max, dt)})
+    g['ramp_speed_j'] = []
+    for _ in range(150):
+        v_prev = rng.choice([0.0, rng.uniform(0.0, 0.22)])
+        a_prev = rng.choice([0.0, rng.uniform(-0.5, 0.3)])
+        left = rng.choice([rng.uniform(-0.01, 0.03), rng.uniform(0.0, 0.8)])
+        v_max = rng.choice([0.03, 0.075, 0.2])
+        g['ramp_speed_j'].append({'v_prev': v_prev, 'a_prev': a_prev, 'left': left, 'v_max': v_max, 'dt': 0.02,
+                                  'out': list(dc.ramp_speed_j(v_prev, a_prev, left, v_max, 0.02))})
+    g['ramp_turn'] = []
+    for _ in range(150):
+        w_prev = rng.choice([0.0, rng.uniform(-0.35, 0.35)])
+        err = rng.choice([rng.uniform(-0.05, 0.05), rng.uniform(-3.0, 3.0)])
+        w_max = rng.choice([0.2, 0.3])
+        g['ramp_turn'].append({'w_prev': w_prev, 'err': err, 'w_max': w_max, 'dt': 0.02,
+                               'out': dc.ramp_turn(w_prev, err, w_max, 0.02)})
     g['rec_stats'] = []
     for _ in range(40):
         n = rng.randint(1, 31)

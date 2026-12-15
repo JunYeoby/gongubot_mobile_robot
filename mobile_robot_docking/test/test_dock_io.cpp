@@ -90,3 +90,15 @@ TEST(DockIo, RunRowHasOnlyWhatHappened)
   l.lidar_lat_mm = -1.5;
   EXPECT_NE(md::run_json(l, "t", "a", "tt").find("\"lidar\": {\"ok\": true"), std::string::npos);
 }
+
+TEST(DockIo, YawCalibRoundTrip)
+{
+  const std::string path = std::string(TEST_OUT_DIR) + "/odom_calib.json";
+  std::remove(path.c_str());
+  EXPECT_FALSE(md::read_yaw_scale(path).has_value());
+  md::save_text(path, md::yaw_calib_json("t", 1.4625, {{{0.1745, 0.2552}}, {{-0.1745, -0.2550}}}));
+  ASSERT_TRUE(md::read_yaw_scale(path).has_value());
+  EXPECT_NEAR(*md::read_yaw_scale(path), 1.4625, 1e-9);
+  md::save_text(path, "{\"yaw_scale\": 7.0}");          // 말이 안 되는 값은 안 씀
+  EXPECT_FALSE(md::read_yaw_scale(path).has_value());
+}
