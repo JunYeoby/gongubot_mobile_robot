@@ -1,4 +1,4 @@
-# 다음 세션 시작 프롬프트 (12-14 밤 작성, 12-15 새 세션에 그대로 붙여 넣기)
+# 다음 세션 시작 프롬프트 (12-15 13:20 갱신 — yeob 노트북 새 세션에 그대로 붙여 넣기)
 
 ---
 
@@ -7,11 +7,11 @@
 팀 저장소 addinedu-physicalai-2nd/final-repo-2 브랜치 feat/mobile-robot 의 ros_ws/src/mobile_robot/ 는 내 저장소 사본 (올릴 땐 scripts/sync_to_team.sh, 푸시는 내가 노트북에서).
 
 [먼저 읽기 — 읽고 브리핑만 하고, 내가 확인하면 작업 시작]
-1. docs/NEXT_SESSION.md 맨 위 "12-14" — 된 것·켜는 법
-2. docs/ENGINEERING_LOG.md D91~D103 (12-14: 팀 연결 link, 손 높이 건네기 되살림, 음성 명령 정리, 도킹 방식 결정·실기 4판)
+1. docs/NEXT_SESSION.md 맨 위 "12-15 (D104)" 와 "12-14" — 된 것·켜는 법
+2. docs/ENGINEERING_LOG.md D38(3T 층 구조), D91~D104 (12-14 도킹 실기 4판, 12-15 중간점 도킹)
 3. docs/PRECISION_DOCKING.md, mobile_robot_docking/README.md
 4. 예전 팀 저장소 addinedu-physicalai-2nd/ros-repo-2 의 ros_ws/src/fleet_agent/docking (dock_record·corridor·table_dock) + fleet_msgs/docs/record_json_format.md
-   — 같은 핑키로 도킹에 성공한 방식. 지금 줄(lane) 도킹(D103)이 이걸 따름
+   — 같은 핑키로 도킹에 성공한 방식. 줄(lane) 도킹(D103)과 중간점 기록(D104, record_all 의 D3→N15)이 이걸 따름
 5. docs/PRINCIPLES.md 37~40장, docs/PORTFOLIO.md, docs/VOICE_COMMANDS.md
 
 [어제(12-14) 끝 상태]
@@ -27,22 +27,30 @@
 - 새로 본 것 (19:54 dock_snap): **어떤 자리에서는 천장 id0(38 px)과 테이블 아래 id10(151 px)이 한 화면에 같이 보임** → 두 마커를 잇는 '겹치는 구간'이 있음.
   검토에서 짚은 위험(줄 시작점이 id10 이 확실히 보이는 곳이어야 함)을 여기서 풀 수 있을지 확인
 
+[12-15 오전 끝 상태 (D104)]
+- 중간점 도킹 코드 끝, 실기 전 (커밋 ad84708): 새 노드 dock_record_lane (최종 자리에 손으로 → 3 cm 씩 곧게 후진하며 멈춰 재고 → 데이터로 중간점),
+  dock_assembly = 천장 정렬 → 전진해 id10 → 중간점에서 멈춘 채 옆 3 mm·방향 0.3° → 거의 직진(조향 1.5°) → 확인, 틀어지면 중간점까지 빠졌다 다시.
+  id10 이 후진 중 사라지는 건 정상 (id0 만 3걸음 보이면 기록 끝). 독립 검토 2건 같음. 시험 285 통과.
+- 자리 이름 확정 (형과): assembly · openarm_l · openarm_r. 팀 규격의 왼·오른 구분은 팀원이 고침 (나중에 확인만), 오픈암 load_tool 코드도 팀원이 올림.
+  우리 음성 해석(D98)·link 의 area 'openarm' 은 오픈암 차례에 grep 으로 맞춤.
+
 [오늘 할 일 — 순서]
-1. 조립대 줄 도킹 첫 실기 (dock_assembly 4단계): 천장 정렬 → 전진해 id10 → 멈춰서 15장 재고 줄 계산 → 줄 따라 곧게(옆만 최대 6°) → 끝에서 재고 마무리·다시
-   - 안 되면 추측 말고 로그·사진으로 원인부터. 시작점을 '두 마커가 같이 보이는 구간'으로 다시 가르칠지도 같이 판단
-2. 되면 반복 정밀도: 10번, 트레이 위치를 자로 (목표 ±1 cm·±1°, D97: 완성품 지름 2.5 cm, 트레이 10×14 cm, 회전 중심 → 트레이 25.5 cm)
-3. 링크 연결: mobile_robot_link 의 go_area(assembly) → dock_assembly (끝나면 SUCCEEDED)
-4. 아래 카메라 같이 쓰기: 지금 도킹은 hand_give:=false 로만 됨 (usb_cam 이 카메라를 잡음) →
-   robot 의 camera_source:=topic 을 1280×720·hand_cam 보정으로 맞춰 손 인식과 도킹이 같은 영상을 쓰게
-5. 맵(SLAM) + Nav2 로 시작점 근처까지 → 구역(작업장·조립대 시작점·오픈암 시작점) 좌표
-6. 오픈암 왼·오른 도킹 (천장 id1·id2 + 기둥 판 마커, 공구를 좌표로 실으니 더 정밀할 수 있음 → 허용 오차 먼저 계산)
+1. 노트북: git pull → venv 빌드 → 조립대 줄 기록 실기 (dock_record_lane, 로봇을 최종 자리에 손으로 반듯하게) → 걸음별 표·중간점 확인
+   - 안 되면 추측 말고 로그·기록 json(~/dock_snaps/dock_lane_assembly.json)·사진으로 원인부터
+2. 조립대 도킹 실기 (dock_assembly) → 되면 반복 정밀도 10번, 트레이 위치를 자로 (목표 ±1 cm·±1°, D97)
+3. 오픈암 왼·오른 도킹 (openarm_l·openarm_r): 천장 id1·id2 + 기둥 판 마커 붙이기 → dock_snap 으로 보이는지 → 같은 기록 도구(자리 이름으로)로 중간점
+   - 허용 오차 계산에 필요한 숫자(칸 안쪽 크기, 공구 폭, 바퀴 축 → slot1·2 중심 거리)는 그때 사용자가 잼
+4. (뒤로) 링크 go_area → 도킹, 아래 카메라 같이 쓰기(camera_source:=topic), 맵(SLAM)+Nav2 로 시작점 근처까지
 - 안 할 것 (내 결정): /mobile/slots, /mobile/pose
 - 작은 것: dock_snap 이 카메라를 다른 프로그램이 잡고 있으면 '못 찾음' (안내 문구), track_marker 가 끌 때 exit -11 (해 없음), dock_assembly 끝날 때 'exception never retrieved' 정리
 
 [방향성 — 중요]
-- 로봇 기업·실력 있는 개발자들이 짜는 구조와 비슷하게. 새 모듈은 바로 짜지 말고 공개 저장소(Nav2, ROS 2 공식, ROBOTIS, 빅핑키 기본 vicpinky_docking, 예전 팀 ros-repo-2 등)부터 비교.
+- 전체 구조 = 3T (Gat 1998) 층 나누기 (D38): 계획(팀 main_service·ai_service) / 순서(우리 임무층, C++ mission_node) / 반응(다가가기·팔·정책·인식·도킹)
+  + 장치층은 ROBOTIS 그대로 (ros2_control, dynamixel_hardware_interface, OMX). 정책/실행 나누기는 ROBOTIS·LeRobot 코드 비교로 정함 (D70·D71).
+  새 기능도 이 층 중 어디에 들어가는지 먼저 정하고, 층을 건너뛰지 않게 (예: 도킹 = 반응층 기술, 임무·link 가 부름).
+- 로봇 기업·실력 있는 개발자들이 짜는 구조와 비슷하게. 새 모듈은 바로 짜지 말고 공개 저장소(Nav2·opennav_docking, ROS 2 공식, ROBOTIS(open_manipulator·dynamixel_hardware_interface·physical_ai_tools), LeRobot, 빅핑키 기본 vicpinky_docking, Open-RMF·VDA 5050, 예전 팀 ros-repo-2 등)부터 비교.
 - 우리 구조가 그것과 어떻게 같고 다른지, 왜 그런지 포트폴리오에서 설명할 수 있게 정리한 뒤 짜.
-- 판단 로직은 ROS 없는 라이브러리 + 얇은 ROS 노드 (도킹: dock_core.py 시험 22개), 파이썬→C++ 는 파이썬을 정답으로 parity 시험, 되돌리기(*_py) 남김.
+- 판단 로직은 ROS 없는 라이브러리 + 얇은 ROS 노드 (도킹: dock_core.py 시험 33개), 파이썬→C++ 는 파이썬을 정답으로 parity 시험, 되돌리기(*_py) 남김.
 - 외부 라이브러리를 쓸 땐 그 라이브러리가 '언제·무엇을' 조회하는지 소스로 확인하고 설계 (D102: Nav2 controller 의 now TF 조회를 놓쳐 실기 2판 날림).
 
 [작업 규칙 — 꼭 지킬 것]
@@ -68,6 +76,7 @@
 - 도메인 ID: 서버 50, 오픈암 51, 조립 52, 모바일 53 (빅핑키 .bashrc 도 53). 노트북·빅핑키는 같은 와이파이여야 함 (다르면 토픽 이름만 보이고 데이터가 안 옴)
 - 빅핑키 bringup 이 'Failed to set velocity mode'·'Failed to open serial port' 면 껐다 다시 켜면 됨. 도킹엔 OMX 12V 필요 (팔이 offline 이면 바퀴가 잠김)
 - 아래 카메라 장치: /dev/v4l/by-id/usb-Sonix_Technology_Co.__Ltd._Lenovo_FHD_Webcam_Audio_SN0001-video-index0 → usb_cam 엔 readlink -f 로 /dev/videoN
-- 도킹 켜는 법: robot ... hand_give:=false → ros2 launch mobile_robot_docking docking.launch.xml video_device:=$CAM → ros2 run mobile_robot_docking dock_assembly
+- 도킹 켜는 법: robot ... hand_give:=false → ros2 launch mobile_robot_docking docking.launch.xml video_device:=$CAM → (처음·테이블 옮긴 뒤) ros2 run mobile_robot_docking dock_record_lane → ros2 run mobile_robot_docking dock_assembly
+- Claude 세션은 한 컴퓨터에 묶임: yeob 노트북 작업공간을 보려면 yeob 에서 새 세션 + Add folder (~/vicpinky_ws/src/vicpinky_voice, ~/dock_snaps)
 - 마이크(MATA)는 지금 시험용으로 모바일 노트북에 꽂혀 있고, 최종은 5090 수신기 (VOICE_LLM_DESIGN 안 2)
 - 칸 내용은 나중에 DB 가 앎
