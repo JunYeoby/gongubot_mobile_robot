@@ -29,8 +29,8 @@
    (FollowPath.critics 에 ObstacleFootprint + scale 0.02, max_vel_x·max_speed_xy 0.15, xy_goal_tolerance 0.10) 를 넣은 설정 전체를
    mobile_robot_navigation/params/nav2_params_vic1.yaml 로 저장·커밋. launch 기본값을 이 파일로.
    make_nav2_safe.sh·start_nav.sh 는 지움 (도메인 53 은 .bashrc, README 에만). 실행 = ros2 launch mobile_robot_navigation navigation.launch.xml
-2. 빌드·시험·문서(D125) → 커밋·푸시 → 팀 브랜치 반영 명령 안내.
-3. 그 다음: 모바일 agent 가 /mobile/task/command 의 go_area 를 받아 Nav2 로 시작점 → 도킹 → TaskEvent SUCCEEDED (구역 이름은 팀원 것 확인 후).
+2. 빌드·시험·문서(D125) → 내 저장소 커밋·푸시 → 팀 브랜치(feat/mobile-robot) 반영·푸시.
+3. 오픈암 openarm_l·openarm_r 도킹 (조립대 도킹과 같은 방식: 천장 id1·id2 + 근접 마커, 가르치기 → 한 번에 들어가기). go_area 연결은 그 뒤.
 
 [방향성 — 중요]
 - 전체 구조 = 3T (Gat 1998) 층 나누기 (D38): 계획(팀 main_service·ai_service) / 순서(우리 임무층, C++ mission_node) / 반응(다가가기·팔·정책·인식·도킹)
