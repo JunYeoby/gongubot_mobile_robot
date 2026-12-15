@@ -5,6 +5,12 @@
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
 
+## ★ 12-15 13:10 (D104) — 중간점 도킹 코드 끝, 실기 전
+- 새 노드 `dock_record_lane`: 최종 자리에 손으로 → 곧게 후진하며 걸음마다 재고 → 중간점을 데이터로 고름 → `~/dock_snaps/dock_lane_assembly.json`.
+- `dock_assembly`: 중간점에서 멈춘 채 옆·방향을 다 맞추고 거의 직진 (조향 1.5°), 틀어지면 중간점까지 빠졌다 다시. 기록이 없으면 시작 안 함.
+- 자리 이름 확정 (형과): `assembly`·`openarm_l`·`openarm_r` (팀 규격 고침은 팀원이, 우리 음성 해석·link 의 `openarm` 은 오픈암 차례에 grep 으로 맞춤).
+- 이 세션은 MacBook 에 묶여 있어 yeob 노트북을 못 봄 → yeob 에서 새 세션으로 이어감.
+
 ## ★ 12-14 밤 끝 상태 — 내일 시작은 docs/NEXT_SESSION_PROMPT.md
 - 도킹 (D99~D103): Nav2 docking_server(천장 정렬) + 우리 줄(lane) 방식(최종). `mobile_robot_docking` (dock_core 시험 22개).
   실기: 천장 정렬·전진해 id10 잡기 OK, 최종 단계는 줄 방식으로 바꾼 뒤 **아직 실기 안 함**. 19:54 사진: 천장 id0·테이블 id10 이 한 화면에 같이 보이는 자리 있음.

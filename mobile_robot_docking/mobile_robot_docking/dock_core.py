@@ -206,3 +206,116 @@ def median_pose(recs):
         out[k] = float(np.median(col))
     out['n'] = len(recs)
     return out
+
+
+# ---------- 중간점 (12-15 D104): 최종에서 곧게 후진하며 멈춰 재고, 데이터로 줄 시작점을 고름 ----------
+# 사용자 안 + ros-repo-2 record_all(D3 → 곧게 나와 N15) 와 같은 생각, 독립 검토 2건 같음.
+# 넓은 중간점에서 멈춘 채 옆·방향을 다 맞추고, 테이블 아래로는 거의 직진만 (들어가며 고치면 몸을 틀어 테이블에 비빔·마커 놓침, D103).
+def marker_px(rec, K, size=0.05, W=1280, H=720):
+    """카메라 기준 마커 (x, y, z) → 화면 위 마커 가운데 (u, v) 와 화면 끝까지 남은 px (마커 반쪽만큼 뺌)."""
+    fx, cx, fy, cy = K[0], K[2], K[4], K[5]
+    z = max(rec['z'], 1e-3)
+    u, v = fx * rec['x'] / z + cx, fy * rec['y'] / z + cy
+    half = 0.5 * size * fx / z
+    return u, v, float(min(u, W - u, v, H - v) - half)
+
+
+class RecordGate:
+    """후진 기록에서 한 걸음마다: 'go' 계속 / 'done' 정상 끝 / 'abort:이유' 안전 멈춤.
+    id10 이 사라지는 건 당연히 오는 순간 (12-15 사용자) → id10 이 끊긴 뒤 id0 만 n_ceiling 걸음 연속 보이면 정상 끝.
+    두 마커 사이가 잠깐 비는 곳이 있을 수 있어서, 둘 다 안 보이는 걸음이 n_blind 번 이어질 때만 멈춤. 최대 거리 넘으면 멈춤."""
+
+    def __init__(self, max_back=1.0, n_ceiling=3, n_blind=3, lost_rate=0.5, ok_ceiling=0.6):
+        self.max_back, self.n_ceiling, self.n_blind = max_back, n_ceiling, n_blind
+        self.lost_rate, self.ok_ceiling = lost_rate, ok_ceiling
+        self.table_lost = False
+        self.run, self.blind = 0, 0
+
+    def update(self, s, table_rate, ceiling_rate):
+        """s = 최종에서 뒤로 간 거리 m, *_rate = 그 걸음에서 멈춰 잰 1초 동안 잡힌 비율 (0~1)."""
+        table_ok = table_rate >= self.lost_rate
+        ceil_ok = ceiling_rate >= self.ok_ceiling
+        if not table_ok:
+            self.table_lost = True
+        self.blind = 0 if (table_ok or ceil_ok) else self.blind + 1
+        if self.blind >= self.n_blind:
+            return f'abort:{self.n_blind} 걸음 연속 테이블 마커도 천장 마커도 안 보임'
+        if table_ok:
+            self.run = 0                                  # 다시 보이면 처음부터 셈 (테이블 끝에서 깜빡임)
+        elif self.table_lost:
+            self.run = self.run + 1 if ceil_ok else 0
+            if self.run >= self.n_ceiling:
+                return 'done'
+        if s >= self.max_back:
+            return f'abort:{self.max_back * 100:.0f} cm 넘게 후진'
+        return 'go'
+
+
+def pick_mid(steps, min_rate=0.95, max_lat_std=0.002, max_yaw_std=math.radians(0.3), min_edge_px=120.0,
+             lost_margin=0.10, inward=0.05, min_mid=0.15, max_mid=0.60):
+    """후진 기록(걸음마다 멈춰 잰 통계) → 중간점.
+    steps: [{s, table_rate, ceiling_rate, lat_std, yaw_std, edge_px, lat_bias, yaw_bias}] (s 오름차순, s = 최종에서 뒤로 m)
+    규칙 (검토 2건): 최종에서부터 끊김 없이 조건을 다 만족하는 가장 먼 걸음 → id10 이 사라지는 곳보다 lost_margin 안쪽 → inward 만큼 더 안쪽.
+    돌려줌: {'ok', 's_mid', 's_good', 's_lost', 'overlap': (s0, s1) 또는 None, 'why'}"""
+    steps = sorted(steps, key=lambda d: d['s'])
+    s_lost = next((d['s'] for d in steps if d['table_rate'] < 0.5), steps[-1]['s'] if steps else 0.0)
+
+    def good(d):
+        return (d['table_rate'] >= min_rate and d['lat_std'] <= max_lat_std and d['yaw_std'] <= max_yaw_std
+                and d['edge_px'] >= min_edge_px)
+    s_good, why = None, ''
+    for d in steps:
+        if not good(d):
+            why = (f"{d['s'] * 100:.0f} cm 에서 조건 벗어남 (잡힘 {d['table_rate'] * 100:.0f}%, 옆 흔들림 {d['lat_std'] * 1000:.1f} mm, "
+                   f"각도 흔들림 {math.degrees(d['yaw_std']):.2f}°, 화면 끝 {d['edge_px']:.0f} px)")
+            break
+        s_good = d['s']
+    ov = [d['s'] for d in steps if d['table_rate'] >= min_rate and d['ceiling_rate'] >= 0.8]
+    out = {'s_good': s_good, 's_lost': s_lost, 'overlap': (min(ov), max(ov)) if ov else None, 'why': why}
+    if s_good is None:
+        return {**out, 'ok': False, 's_mid': None, 'why': why or '기록 없음'}
+    s_mid = min(s_good, s_lost - lost_margin) - inward
+    s_mid = min(s_mid, max_mid)
+    if s_mid < min_mid:
+        return {**out, 'ok': False, 's_mid': s_mid, 'why': f'중간점이 너무 가까움 ({s_mid * 100:.0f} cm < {min_mid * 100:.0f} cm) — {why}'}
+    return {**out, 'ok': True, 's_mid': float(s_mid)}
+
+
+def mid_pose(goal, s_mid):
+    """가르친 최종 자리(odom) 에서 곧게 s_mid 뒤 = 중간점 (같은 방향). ros-repo-2: d3 = n15 − s_out 와 같은 줄."""
+    return se2_compose(goal, (-float(s_mid), 0.0, 0.0))
+
+
+def side_fix_plan(lat, remain, alpha_max_deg=8.0, min_straight=0.20):
+    """중간점에서 옆 오차 고치기 (차동 바퀴는 옆으로 못 감): 작게 돌고(α) → 비스듬히 d → 원래 방향.
+    lat = 줄에서 왼쪽(+) 어긋남, remain = 최종까지 남은 거리. 앞으로 가면 남은 직진이 min_straight 아래가 될 때는 뒤로.
+    돌려줌 (줄 방향에 더할 각 rad, 움직일 거리 m: + 앞 / − 뒤)."""
+    a = math.radians(alpha_max_deg)
+    d = abs(lat) / math.sin(a)
+    sgn = 1.0 if lat > 0 else -1.0
+    if remain - d * math.cos(a) >= min_straight:
+        return -sgn * a, d                     # 앞으로 가며 오른쪽(왼쪽으로 어긋났으면)으로
+    return sgn * a, -d                         # 뒤로 가며: 왼쪽으로 어긋났으면 머리를 왼쪽으로 돌려 후진 = 오른쪽으로
+
+
+def step_stats(s, table_recs, n_ceiling, n_expected, pose, start, final_rec, cam, cam_q, K):
+    """후진 기록의 한 걸음 (멈춘 채 1초): 그 자리에서 잰 테이블 마커들로 '최종 자리'를 다시 계산해
+    처음(손으로 둔 진짜 최종, odom start) 과 비교 → 흔들림(std)·치우침(median, odom 미끄러짐 포함).
+    table_recs = 카메라 기준 마커 기록들, n_ceiling = 천장 마커 잡힌 장수, n_expected = 1초 동안 와야 할 장수."""
+    rate = min(1.0, len(table_recs) / max(1.0, n_expected))
+    out = {'s': float(s), 'table_rate': rate, 'ceiling_rate': min(1.0, n_ceiling / max(1.0, n_expected)),
+           'lat_std': float('inf'), 'yaw_std': float('inf'), 'lat_bias': None, 'yaw_bias': None, 'along_bias': None,
+           'edge_px': -1.0, 'n': len(table_recs)}
+    if len(table_recs) < 3:
+        return out
+    fb = marker_in_base(final_rec, cam, cam_q)
+    errs = []
+    for r in table_recs:
+        g = se2_compose(pose, dock_error(marker_in_base(r, cam, cam_q), fb))
+        errs.append(se2_compose(se2_inv(start), g))
+    e = np.array(errs)
+    med = median_pose(table_recs)
+    out.update(lat_std=float(np.std(e[:, 1])), yaw_std=float(np.std(e[:, 2])), along_bias=float(np.median(e[:, 0])),
+               lat_bias=float(np.median(e[:, 1])), yaw_bias=float(np.median(e[:, 2])), edge_px=marker_px(med, K)[2],
+               marker=med)
+    return out

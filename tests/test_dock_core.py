@@ -166,3 +166,130 @@ def test_median_pose_unwraps_angles():
             for i, a in enumerate([179, -179, 178, -178, 179.5])]
     m = dc.median_pose(recs)
     assert abs(abs(math.degrees(m['roll'])) - 179.5) < 1e-6 and m['n'] == 5
+
+
+# ---------- 중간점 (12-15 D104) ----------
+def rpy_of(q):
+    x, y, z, w = q
+    return (math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)),
+            math.asin(max(-1.0, min(1.0, 2 * (w * y - z * x)))),
+            math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)))
+
+
+def seen_from(pose_rel_final, cam_q):
+    """최종 자리에서 본 테이블 마커(FINAL)를, 최종 기준 pose_rel_final 에 선 로봇의 카메라에서 본 기록으로."""
+    pb, qb = dc.marker_in_base(FINAL, CAM, cam_q)
+    x, y, th = pose_rel_final
+    c, s = math.cos(-th), math.sin(-th)
+    d = pb[:2] - np.array([x, y])
+    pn = np.array([c * d[0] - s * d[1], s * d[0] + c * d[1], pb[2]])
+    qn = dc.q_mul(dc.q_axis('z', -th), qb)
+    pc = dc.q_rot(dc.q_inv(cam_q), pn - np.array(CAM))
+    qc = dc.q_mul(dc.q_inv(cam_q), qn)
+    r, p, y_ = rpy_of(qc)
+    return {'x': pc[0], 'y': pc[1], 'z': pc[2], 'roll': r, 'pitch': p, 'yaw': y_}
+
+
+K = [748.0, 0, 618.8, 0, 746.3, 372.1, 0, 0, 1]
+
+
+def test_step_stats_finds_final_from_backed_spot():
+    """곧게 s 뒤에서 잰 마커로 다시 계산한 최종 자리 = 처음 자리 (치우침 0), 흔들림 없으면 std 0."""
+    cq = dc.camera_quat(36.0)
+    start = dc.se2(1.0, 2.0, 0.5)                             # odom 아무 데나
+    for s in (0.0, 0.1, 0.25):
+        pose = dc.se2_compose(start, (-s, 0.0, 0.0))
+        recs = [seen_from((-s, 0.0, 0.0), cq)] * 15
+        st = dc.step_stats(s, recs, 0, 15, pose, start, FINAL, CAM, cq, K)
+        assert st['table_rate'] == 1.0 and st['lat_std'] < 1e-9 and st['yaw_std'] < 1e-9
+        assert abs(st['lat_bias']) < 1e-9 and abs(st['along_bias']) < 1e-9 and abs(st['yaw_bias']) < 1e-9
+
+
+def test_step_stats_bias_shows_odom_slip():
+    """odom 이 옆으로 1 cm 틀렸으면(미끄러짐) 치우침에 1 cm 가 나옴 = 같은 줄이 아님을 알림."""
+    cq = dc.camera_quat(36.0)
+    start = dc.se2(0.0, 0.0, 0.0)
+    real = (-0.2, 0.01, 0.0)                                   # 실제로는 옆으로 1 cm 밀림
+    st = dc.step_stats(0.2, [seen_from(real, cq)] * 10, 0, 10, dc.se2(-0.2, 0.0, 0.0), start, FINAL, CAM, cq, K)
+    assert abs(st['lat_bias'] + 0.01) < 1e-6
+
+
+def test_record_gate_ends_when_only_ceiling_left():
+    g = dc.RecordGate(max_back=1.0, n_ceiling=3)
+    seq = [(0.03 * i, 1.0, 0.0) for i in range(10)] + [(0.33, 1.0, 1.0), (0.36, 0.3, 1.0), (0.39, 0.0, 1.0), (0.42, 0.0, 0.9)]
+    out = [g.update(*x) for x in seq]
+    assert out[:-1] == ['go'] * (len(seq) - 1) and out[-1] == 'done'
+
+
+def test_record_gate_short_blind_gap_is_ok_long_is_abort():
+    g = dc.RecordGate(n_blind=3)
+    assert g.update(0.3, 0.0, 0.0) == 'go' and g.update(0.33, 0.0, 0.0) == 'go'      # 두 마커 사이 잠깐 빔
+    assert g.update(0.36, 0.0, 1.0) == 'go'
+    g2 = dc.RecordGate(n_blind=3)
+    assert [g2.update(0.3 + 0.03 * i, 0.0, 0.1) for i in range(3)][-1].startswith('abort')
+
+
+def test_record_gate_table_flicker_then_back_is_not_done_and_max_back():
+    g = dc.RecordGate(max_back=0.5, n_ceiling=3)
+    assert g.update(0.30, 0.2, 1.0) == 'go'
+    assert g.update(0.33, 1.0, 1.0) == 'go'                   # 다시 보임 → 세기 안 함
+    assert g.update(0.36, 0.0, 1.0) == 'go' and g.update(0.39, 0.0, 1.0) == 'go'
+    assert g.update(0.5, 1.0, 0.0).startswith('abort')
+
+
+def stp(s, rate=1.0, lat=0.0005, yaw=0.001, edge=300.0, ceil=0.0):
+    return {'s': s, 'table_rate': rate, 'ceiling_rate': ceil, 'lat_std': lat, 'yaw_std': yaw, 'edge_px': edge}
+
+
+def test_pick_mid_farthest_good_minus_margins():
+    steps = [stp(0.03 * i) for i in range(15)] + [stp(0.45, edge=80)] + [stp(0.48 + 0.03 * i, rate=0.2) for i in range(3)]
+    r = dc.pick_mid(steps)
+    assert r['ok'] and abs(r['s_good'] - 0.42) < 1e-9 and abs(r['s_lost'] - 0.48) < 1e-9
+    assert abs(r['s_mid'] - (0.38 - 0.05)) < 1e-9             # id10 사라짐 48 − 10 = 38 → 5 cm 안쪽
+    assert '화면 끝' in r['why']
+
+
+def test_pick_mid_stops_at_first_bad_even_if_later_good():
+    steps = [stp(0.03 * i) for i in range(8)] + [stp(0.24, lat=0.004)] + [stp(0.27 + 0.03 * i) for i in range(5)]
+    r = dc.pick_mid(steps)
+    assert abs(r['s_good'] - 0.21) < 1e-9 and r['ok'] and abs(r['s_mid'] - 0.16) < 1e-9
+
+
+def test_pick_mid_too_close_fails_and_overlap_reported():
+    r = dc.pick_mid([stp(0.03 * i) for i in range(5)] + [stp(0.15, rate=0.1)])
+    assert not r['ok']
+    r2 = dc.pick_mid([stp(0.03 * i, ceil=1.0 if i >= 10 else 0.0) for i in range(20)] + [stp(0.6, rate=0.0, ceil=1.0)])
+    assert r2['overlap'] == (0.3, 0.57) and r2['s_mid'] <= 0.60
+
+
+def test_side_fix_plan_moves_onto_line():
+    """작게 돌고 비스듬히 → 원래 방향: 옆이 0 으로 (앞으로 남는 직진이 짧으면 뒤로)."""
+    for lat, remain in ((0.02, 0.6), (-0.03, 0.6), (0.02, 0.22), (-0.01, 0.15)):
+        dh, d = dc.side_fix_plan(lat, remain)
+        y = lat + d * math.sin(dh)
+        x_left = remain - d * math.cos(dh)
+        assert abs(y) < 1e-9 and abs(math.degrees(dh)) <= 8.0 + 1e-9
+        assert x_left >= 0.20 or d < 0                          # 앞으로 갔으면 직진 20 cm 는 남음
+
+
+def test_mid_pose_is_on_same_line():
+    g = dc.se2(1.0, -0.5, 0.3)
+    m = dc.mid_pose(g, 0.3)
+    remain, lat, dth = dc.lane_offset(m, g)
+    assert abs(remain - 0.3) < 1e-9 and abs(lat) < 1e-9 and abs(dth) < 1e-9
+
+
+def test_entry_straight_with_small_steer_after_mid_fix():
+    """중간점에서 옆 2 mm·0.2° 로 맞춘 뒤 조향 1.5° 한도로 들어가면 끝에서 ±1 cm·±1° 안, 1.5° 넘게 안 틈."""
+    goal = (0.35, 0.0, 0.0)
+    p = (0.0, 0.002, math.radians(0.2))
+    worst = 0.0
+    for _ in range(3000):
+        remain, _, dth = dc.lane_offset(p, goal)
+        if remain <= 0:
+            break
+        worst = max(worst, abs(math.degrees(dth)))
+        v, w = dc.lane_cmd(p, goal, 0.04, steer_max_deg=1.5)
+        p = dc.se2(p[0] + v * math.cos(p[2]) * 0.02, p[1] + v * math.sin(p[2]) * 0.02, p[2] + w * 0.02)
+    _, lat, dth = dc.lane_offset(p, goal)
+    assert abs(lat) < 0.003 and abs(math.degrees(dth)) < 1.0 and worst < 1.6
