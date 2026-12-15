@@ -23,7 +23,7 @@
 결과: 판마다 `~/dock_logs/dock_assembly.jsonl`. `-p repeat:=10` = 10번 반복 (판마다 시작점으로 곧게 빠짐) + 평균·퍼짐 요약.
 '가르친 자리에서' 값은 로봇 카메라로 잰 것 → **라이다 바깥 측정 (D108)**: 가르칠 때 최종 자리 스캔을 정답으로 저장, 도킹 끝에 겹쳐(점-선 ICP,
 ros-repo-2 `scan_match`) 실제 자리를 따로 잼 → 로그 🛰️·jsonl `lidar`·요약에 카메라−라이다 차이 (차이가 크면 카메라·마커가 움직였다는 신호).
-라이다 파라미터: `scan_topic`(/scan_filtered), `base_frame`(base_link), `lidar_r_min`(0.30 m, 몸·전선 뺌), `scan_r`(2.0 m).
+라이다 파라미터: `scan_topic`(/scan_filtered), `base_frame`(base_link), `lidar_r_min`(0.30 m, 몸·전선 뺌), `scan_r`(1.0 m, D110: 1 m 밖 사람은 안 봄).
 
 ## 코드 (C++ 노드, D107 — 판단은 ROS 없는 라이브러리, 노드는 얇게)
 - `src/scan_match.cpp` — 라이다 점-선 ICP (정답 = `scan_match.py`, ros-repo-2 사용자 코드 그대로)

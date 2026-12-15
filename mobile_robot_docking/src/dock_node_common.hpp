@@ -88,7 +88,8 @@ public:
     // 라이다 바깥 측정 (D108): approach_node 와 같은 토픽·프레임. 로봇 몸·전선은 lidar_r_min 안이라 뺌
     base_frame_ = declare_parameter<std::string>("base_frame", "base_link");
     lidar_r_min_ = declare_parameter<double>("lidar_r_min", 0.30);
-    scan_.r = declare_parameter<double>("scan_r", 2.0);
+    // 1.0 m (D110): 12-15 실기 정답 스캔으로 계산 — 1 m 안 256점, 예상 흔들림 0.5·0.6 mm·0.05°, 1 m 밖 사람은 안 봄 (2.0 m 는 56% 겹침)
+    scan_.r = declare_parameter<double>("scan_r", 1.0);
     const auto scan_topic = declare_parameter<std::string>("scan_topic", "/scan_filtered");
     sub_scan_ = create_subscription<sensor_msgs::msg::LaserScan>(scan_topic, rclcpp::SensorDataQoS(),
         [this](sensor_msgs::msg::LaserScan::ConstSharedPtr m) {on_scan(*m);});
