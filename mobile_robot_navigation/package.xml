@@ -3,7 +3,7 @@
 <package format="3">
   <name>mobile_robot_navigation</name>
   <version>0.1.0</version>
-  <description>Team map (finalproject_map) + Nav2 safe params for vic1 (ROS_DOMAIN_ID 53). Wraps vicpinky_navigation.</description>
+  <description>Team map (finalproject_map) + Nav2 params for vic1 (ROS_DOMAIN_ID 53). Wraps vicpinky_navigation.</description>
   <maintainer email="junyeoby@users.noreply.github.com">JunYeoby</maintainer>
   <license>Apache-2.0</license>
   <buildtool_depend>ament_cmake</buildtool_depend>
