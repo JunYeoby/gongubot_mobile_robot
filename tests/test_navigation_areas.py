@@ -41,7 +41,7 @@ def _areas():
 
 def test_area_names():
     a = _areas()
-    for k in ('assembly', 'home', 'workspace', 'openarm_l', 'openarm_r'):
+    for k in ('assembly', 'home', 'workspace', 'openarm'):
         assert 'yaw' in a[k], k
     for k in ('node5', 'node6'):
         assert 'yaw' not in a[k], k
@@ -58,6 +58,13 @@ def test_all_on_free_cells_and_clear():
             assert _body_clearance(OX, OY, r, v['x'], v['y'], v['yaw']) >= MARGIN, k
         else:  # 경유점: 어느 방향으로 지나가도 (가운데 ~ 모서리 0.46 m)
             assert float(np.hypot(OX - v['x'], OY - v['y']).min()) - r / 2 >= math.hypot(HALF_L, HALF_W), k
+
+
+def test_main_service_area_names():
+    # main_service(feat/main-service) 의 go_area area 값: assembly · openarm · workspace (12-16 오픈암 자리 하나로)
+    a = _areas()
+    assert {'assembly', 'openarm', 'workspace'} <= set(a)
+    assert not {'openarm_l', 'openarm_r'} & set(a)
 
 
 def test_clearance_check_catches_team_raw_openarm_r():
