@@ -6,6 +6,7 @@
 |---|---|
 | `maps/finalproject_map.pgm`·`.yaml` | 팀 맵 (353×348칸, 5 cm/칸). 손으로 정리한 맵 — 막아 둔 경계 일부는 실제 벽이 아님(라이다에 안 보임), SLAM 원본과 ~5 cm 다를 수 있음 |
 | `params/nav2_params_vic1.yaml` | 빅핑키 제조사 `vicpinky_navigation/params/nav2_params.yaml` 전체 + 팀원이 바꾼 3가지 (아래) |
+| `config/areas.yaml` | go_area 자리 (assembly·home·workspace·openarm_l·openarm_r, 경유점 node5·node6). 팀원이 잡은 값, openarm_l·r 은 벽에서 몸 테두리 20 cm 띄우려 옆으로만 13·26 cm 옮김 |
 | `launch/navigation.launch.xml` | `vicpinky_navigation/bringup_launch.xml` 에 팀 맵·이 설정을 기본값으로 넣음 |
 
 설정 파일은 저장소에 그대로 둠 (실무 방식: 로봇별 설정 파일을 패키지에 넣고 launch 기본값으로, 실행할 때 만들지 않음 — D125).
