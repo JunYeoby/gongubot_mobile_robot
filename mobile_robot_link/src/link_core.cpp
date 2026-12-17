@@ -23,19 +23,9 @@ std::string LinkCore::stage_name(const std::string & s)
   static const std::map<std::string, std::string> N = {
     {"CHECK", "확인"}, {"PICK", "집기"}, {"FIND_HAND", "손 찾기"}, {"FIT_DIST", "거리 맞추기"}, {"GIVE", "건네기"},
     {"WAIT_TAKE", "가져가길 기다림"}, {"RELEASE", "놓기"}, {"TURN_BACK", "몸 되돌리기"}, {"PUT_BACK", "제자리에 넣기"},
-    {"READY", "준비"}, {"RECEIVE", "받기"}, {"GRIP", "쥐기"}, {"STOPPED", "멈춤"}};
+    {"READY", "준비"}, {"RECEIVE", "받기"}, {"GRIP", "쥐기"}, {"PUT", "칸에 넣기"}, {"STOPPED", "멈춤"}};
   auto it = N.find(s);
   return it == N.end() ? "" : it->second;
-}
-
-std::string LinkCore::go_area_stage(const std::string & l)
-{
-  if (l.find("↩️") != std::string::npos) {return "빠지기";}                // 도킹해 있던 자리에서 먼저 빠짐 (12-16)
-  if (l.find("🔌") != std::string::npos || l.find("도킹 시작") != std::string::npos) {return "도킹";}
-  if (l.find("✅") != std::string::npos && l.find("도착") != std::string::npos) {return "도착";}
-  if (l.find("🚗") != std::string::npos) {return "이동";}
-  if (l.find("🧭") != std::string::npos) {return "경로";}
-  return "";
 }
 
 std::string LinkCore::area_word(const std::string & a)
@@ -127,11 +117,11 @@ Out LinkCore::on_command(const Command & c)
     return reject("다른 작업 중: " + active_->id + " (" + active_->type + ")");
   }
 
-  const std::set<std::string> uses_mission = {"fetch_tool", "store_tool", "arm_home"};
+  const std::set<std::string> uses_mission = {"fetch_tool", "store_tool", "arm_home", "move_to_aux"};
   if (uses_mission.count(c.type) && mission_ == "STOPPED" && c.type != "arm_home") {
     return reject("멈춘 작업이 있음 → confirm(됐어) 또는 arm_home 으로 먼저 정리");
   }
-  if ((c.type == "fetch_tool" || c.type == "store_tool") && mission_busy()) {
+  if ((c.type == "fetch_tool" || c.type == "store_tool" || c.type == "move_to_aux") && mission_busy()) {
     return reject("현장(음성) 작업 중(" + mission_ + ")");          // 받아 놓고 실패시키지 않고 바로 이유를 알림
   }
   if ((c.type == "support_tray" || c.type == "come_to_person") && mission_busy()) {
@@ -155,6 +145,14 @@ Out LinkCore::on_command(const Command & c)
     r.set("task_id", c.task_id);
     o.actions.push_back(lock(false));
     o.actions.push_back(mission(r));
+  } else if (c.type == "move_to_aux") {              // 반납 (12-17): OMX 가 주슬롯(1) → 보조슬롯(2), 오픈암 오른팔이 2번에서 집어 감
+    r.set("cmd", "move");
+    r.set("tool", c.tool);
+    r.set("from", 1);
+    r.set("to", c.slot > 0 ? c.slot : 2);
+    r.set("task_id", c.task_id);
+    o.actions.push_back(lock(false));
+    o.actions.push_back(mission(r));
   } else if (c.type == "arm_home") {
     r.set("cmd", "home");
     r.set("task_id", c.task_id);
@@ -167,11 +165,6 @@ Out LinkCore::on_command(const Command & c)
     o.actions.push_back(Action{Action::SELECT, "", false});
   } else if (c.type == "go_area") {
     if (c.area.empty()) {return reject("area 없음");}
-    if (!go_areas_.count(c.area)) {
-      std::string have;
-      for (const auto & a : go_areas_) {have += (have.empty() ? "" : ", ") + a;}
-      return reject("go_area(" + c.area + ") 는 아직 없음 (되는 자리: " + have + ")");
-    }
     if (mission_busy()) {return reject("임무 중(" + mission_ + ")");}
     // 팔이 밖에 나와 있으면 움직이지 않음 (받치는 중·움직이는 중·멈춤·오류). 팔 노드가 없거나(빈 값) 꺼져 있으면(offline) 감
     if (!(arm_.empty() || arm_ == "idle" || arm_ == "offline")) {return reject("팔이 제자리가 아님 (" + arm_ + ")");}
@@ -181,14 +174,16 @@ Out LinkCore::on_command(const Command & c)
     o.says.push_back(area_word(c.area) + (c.area == "assembly" ? "로 갈게요." : "으로 갈게요."));
   } else {
     return reject("모르는 type: " + c.type +
-             " (fetch_tool / store_tool / support_tray / confirm / arm_home / come_to_person / go_area / cancel)");
+             " (fetch_tool / store_tool / move_to_aux / support_tray / confirm / arm_home / come_to_person / go_area / cancel)");
   }
   active_ = Task{c.task_id, c.type};
   last_stage_.clear();
   std::string what = c.type == "fetch_tool" ? "공구 가져오기 " + c.tool :
     c.type == "store_tool" ? "칸에 넣기 " + (c.slot > 0 ? std::to_string(c.slot) + "번 칸" : c.tool) :
     c.type == "arm_home" ? "팔 제자리로" : c.type == "support_tray" ? "트레이 받쳐 주기" :
-    c.type == "go_area" ? "자리 이동 " + c.area : "사람에게 다가가기";
+    c.type == "go_area" ? "자리 이동 " + c.area :
+    c.type == "move_to_aux" ? "보조슬롯으로 옮기기 " + c.tool + " (1→" + std::to_string(c.slot > 0 ? c.slot : 2) + "번 칸)" :
+    "사람에게 다가가기";
   o.events.push_back(make(c.task_id, ev::ACCEPTED, "", 0.0f, what));
   o.logs.push_back("서버 명령 " + c.task_id + ": " + what);
   return o;
@@ -225,7 +220,9 @@ Out LinkCore::on_mission_state(const std::string & s)
 {
   Out o;
   mission_ = s;
-  if (active_ && !active_->finished && (active_->type == "fetch_tool" || active_->type == "store_tool")) {
+  if (active_ && !active_->finished &&
+    (active_->type == "fetch_tool" || active_->type == "store_tool" || active_->type == "move_to_aux"))
+  {
     std::string st = stage_name(s);
     if (!st.empty() && st != last_stage_ && s != "STOPPED") {
       last_stage_ = st;
@@ -314,18 +311,18 @@ Out LinkCore::on_go_area_stage(const std::string & stage, const std::string & me
   return o;
 }
 
-Out LinkCore::on_go_area_exit(int code, const std::string & last_line)
+Out LinkCore::on_go_area_result(uint8_t code, bool docked, const std::string & message)
 {
   Out o;
   if (!active_ || active_->finished || active_->type != "go_area") {return o;}
   const std::string w = area_word(go_area_);
   if (code == 0) {
-    finish(o, ev::SUCCEEDED, last_stage_ == "도킹" ? "도착·도킹 완료" : "도착");
-    o.says.push_back(w + (last_stage_ == "도킹" ? "에 도킹했어요." : "에 도착했어요."));
-  } else if (active_->cancel_requested) {
-    finish(o, ev::CANCELED, "서버 취소로 멈춤");
+    finish(o, ev::SUCCEEDED, docked ? "도착·도킹 완료" : "도착");
+    o.says.push_back(w + (docked ? "에 도킹했어요." : "에 도착했어요."));
+  } else if (code == 2 || active_->cancel_requested) {
+    finish(o, ev::CANCELED, message.empty() ? "서버 취소로 멈춤" : message);
   } else {
-    finish(o, ev::FAILED, last_line.empty() ? "go_area 실패 (종료 코드 " + std::to_string(code) + ")" : last_line);
+    finish(o, code == 3 ? ev::REJECTED : ev::FAILED, message.empty() ? "go_area 실패" : message);
     o.says.push_back(w + (go_area_ == "assembly" ? "로" : "으로") + " 못 갔어요.");
   }
   return o;

@@ -1,4 +1,4 @@
-# vic1(모바일, ROS_DOMAIN_ID 53) Nav2 설정 — 팀 맵(finalproject_map) 용 (D125)
+# vic1(모바일, ROS_DOMAIN_ID 53) Nav2 설정 — 팀 맵 용 (D125, 12-17 맵 map_1217_clean)
 # 바탕: 빅핑키 제조사 vicpinky_navigation/params/nav2_params.yaml (노트북 ~/vicpinky_ws/src/vic_pinky, 12-16 그대로 복사)
 # 원본과 다른 곳 (나머지는 원본 그대로, tests/test_navigation_params.py 가 확인):
 #  [팀원 vic2 12-15, 문틀 충돌]

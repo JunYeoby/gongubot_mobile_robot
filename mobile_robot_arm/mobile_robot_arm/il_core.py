@@ -1,6 +1,6 @@
 """모방학습(잡기 구간) 공용 계산: 녹화·실행이 같은 규칙을 쓰게 (D29·D30). ROS·LeRobot 없음 (테스트 가능).
 
-단위는 ROS 그대로 (rad, 관절 이름 joint1~5·gripper_joint_1). 저장 경로(~/tray_seq.json, LeRobot 단위)는 to_rad 로 바꿔 씀.
+단위는 ROS 그대로 (rad, 관절 이름 joint1~5·gripper_joint_1). 저장 경로(mobile_robot_arm/config/tray_seq.json, LeRobot 단위)는 to_rad 로 바꿔 씀.
 """
 import math
 

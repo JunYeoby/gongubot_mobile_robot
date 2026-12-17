@@ -90,7 +90,7 @@ def test_launch_defaults_and_smoother_in_chain():
     args = {a.get('name'): a.get('default') for a in root.findall('arg')}
     assert args['params_file'] == '$(find-pkg-share mobile_robot_navigation)/params/nav2_params_vic1.yaml'
     assert args['cmd_vel_out'] == '/cmd_vel'
-    nodes = {n.get('exec'): n for n in root.findall('node') if n.get('exec') != 'lifecycle_manager'}
+    nodes = {n.get('exec'): n for n in root.findall('node') if n.get('exec') not in ('lifecycle_manager', 'go_area_server')}
     remap = {k: {r.get('from'): r.get('to') for r in v.findall('remap')} for k, v in nodes.items()}
     # 바퀴 명령은 반드시 다듬기를 거침: controller·behavior → raw → velocity_smoother → 밖
     assert remap['controller_server'] == {'cmd_vel': '/cmd_vel_nav_raw'}

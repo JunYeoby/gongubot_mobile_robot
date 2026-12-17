@@ -1831,3 +1831,41 @@ flowchart TB
 - 시작: START 뒤 38 cm, 오른 5 cm, 방향 +20.6° (Nav2 가 대충 놓은 것처럼) → 겹침 55% 로 찾음 → 제자리로 돌고 0.98 m 합류 → 입구 통과 옆 +1.1 cm, +0.1°.
 - 도착 앞뒤 −0.2 / 옆 +0.4 cm / +0.17° (겹침 95%), 72 초. 칸 자리 학습 왼 1.74 → 1.56 cm (수렴).
 - 오늘 결과 (12-16 21:43 첫 완주 → 12-17): 162 초·옆 +2.4 cm → 72 초 (대기 자리부터)·0.4 cm. 도킹·언도킹·출구 직진 모두 실기 확인.
+
+## D148 (12-17 16:00~17:30) go_area 를 C++ 액션 서버로 · 새 맵 · 로봇에서 도는 파이썬 정리 (묶음 A)
+- 사용자: 로봇 코드는 C++ (3T, 회사 저장소 구조) — 파이썬 go_area 는 "무조건 고쳤어야". 설계는 독립 에이전트 검증 (선택지 섞어서):
+  P (C++ 실행 파일 + 종료 코드) / **Q (GoArea 액션 서버, 도킹은 당분간 자식)** / R (도킹까지 액션 서버). → Q:
+  Nav2 opennav_docking 의 DockRobot (대기 자리까지 이동 → 도킹) 과 같은 모양, 취소·결과가 액션으로, R 은 실기 검증된 도킹을 다시 깨뜨릴 위험.
+- 검토가 찾은 지금 구조의 구멍 (코드로 확인): link 는 취소 20 초 뒤 go_area(파이썬)에 SIGTERM → 파이썬은 Ctrl+C 만 처리 → Nav2 목표 취소·도킹 자식 정리 없이 죽음.
+  오픈암 도킹은 `mobile_robot_docking/dock_<이름>` 만 찾아 부를 수 없었음. 도킹이 중간에 끝나도 상태 파일에 예전 값 → 칸 안에서 Nav2 로 출발 가능.
+- 만든 것: `GoArea.action` (area, skip_dock / code SUCCEEDED·FAILED·CANCELED·REJECTED, docked, message / stage·message·distance_remaining),
+  `go_area_core` (ROS 없음: areas·docks 읽기, 도킹 상태 3단계, 단계 계획, 경유점, BT 반경, save_area 글 고치기, 맵 여유 검사, localize 판단) + gtest 18,
+  `go_area_server` (Nav2 액션 클라이언트·도킹 자식 PR_SET_PDEATHSIG(SIGINT)·취소는 Nav2·자식이 다 선 뒤 CANCELED·한 번에 하나), navigation.launch 가 같이 켬.
+  `config/docks.yaml` = 도킹 이름 → 실행 파일·인자·빠질 때 인자 (조립대 stop_at_start, 오픈암 undock:=true + motion.yaml).
+  도킹 상태 unknown (도킹·언도킹 중 끝남) 이면 움직이지 않고 REJECTED → 사람이 칸 밖으로 옮긴 뒤 `rm ~/.ros/mobile_dock_state`.
+- link: 자식 프로세스·출력 줄 읽기 → 액션 클라이언트 (피드백 stage = RUNNING, 결과 code = 끝 상태). 자리 이름은 서버 한 곳 (link 의 go_areas 파라미터 없앰).
+  목표가 받아지기 전에 온 취소도 받아 둠. 음성 command_node(파이썬 유지 범위)도 같은 액션으로.
+- save_area·localize 도 C++ (판단은 go_area_core). 예전 save_area 는 뒤로 옮긴 뒤 '움직인 양' 을 재서 back>5 cm 면 늘 거절 → 옮기기 전 평균으로.
+- marker_watch → C++ 컴포넌트 (`mobile_robot_docking`, 판단 marker_core + gtest 3). docking.launch 의 dock_cam 컨테이너에 같이 = 영상을 복사 없이 (D116).
+  터미널 2 의 marker_watch 는 이제 안 켬 (docking.launch 가 켬, 사진 save_every 0.5).
+- 새 맵 map_1217_clean (팀, 236×325) → areas.yaml 좌표는 모두 다시 (save_area). 맵 여유 검사(빈 칸·몸 테두리 20 cm)를 pytest → gtest.
+- 정리 (사용자 동의): 되돌리기용 파이썬 *실행 파일* (dock_*_py·odom_tf_relay_py·approach_node_py·wheel_guard_py) 과 그 노드 파일, 예전 가르치기
+  (openarm_teach·teach_core·repeat_core), 조사 주행 (survey_snaps·drive_route·routes.yaml), 같은 YOLO 3벌 → perception/models 한 벌, vicpinky_arm/, test.wav.
+  남김: 정답 계산 파이썬 (smooth.py·mux_core.py·dock_core.py·scan_match.py: gtest 정답 만들기·다른 pytest), 음성·인식·정책·보정 도구 (D90 결정).
+- 가르친 값 = 저장소, 실기마다 배우는 값·기록 = 홈: 오픈암 길 `config/openarm_route.txt` (빌드하면 openarm_dock 이 읽음, build_openarm_route 가 여기에 씀).
+  마커 기준값·칸 자리 학습은 실기마다 바뀌어 ~/dock_snaps 그대로. 조립대 가르친 값(~/dock_snaps 12-15 판)은 저장소 판(12-14)과 다른데
+  가짜 로봇 시험 1개가 12-14 숫자에 묶여 있어 이번엔 안 옮김 (할 일).
+- 시험 (여기서 돌림): go_area 18 · link 15→17 · marker 3 · openarm 21 (길 파일 config 에서) · 조립대 도킹 57 · pytest 295. rclcpp 노드는 노트북 빌드에서 확인.
+
+## D149 (12-17 16:30~17:40) 칸 옮기기 (반납: OMX 가 1번 → 2번) · tray_seq 저장소로 (묶음 B)
+- 팀 main_service 가 이미 정함: 반납 = mobile `go_area(openarm)` → **mobile `move_to_aux(tool, slot=2)`** → openarm `hang_tool(slot=2)`.
+  '옮김 끝' 은 move_to_aux 의 TaskEvent SUCCEEDED 로 충분 (새 인터페이스 없음). 칸: 1 = 주슬롯 (받쳐줘 트레이 옆, 건넬 공구), 2 = 보조슬롯 (늘 비움).
+- 데이터로 확인: tray_seq.json 의 pick_slot1·pick_slot2 마지막 점(7번)이 **같은 자세** (−3.2, −16.3, 7.3, 43.1, 0.2) = 나르는 자세.
+  → 새로 가르치지 않고 `pick_slot1` 정방향(쥐기) + `pick_slot2` 거꾸로(칸 위 → 5번에서 열기 → home) 로 이어짐 (StoreMission·put_back 과 같은 재생).
+- MoveMission (mission_core): 집기 = 가져와줘와 같은 규칙 (정책이 켜진 칸이면 act_grasp_slot1 → 안 되면 좌표, 빈손이면 한 번 더), 넣기 = 좌표 (D49).
+  두 경로 끝 자세가 2° 넘게 다르면 시작 안 함 (팔이 경로 밖으로 곧게 가는 것 막기). 멈춘 뒤 "됐어": 넣던 중이면 2번, 집던 중이면 1번 칸에.
+  `{"cmd":"move","tool","from":1,"to":2,"task_id"}`, link `move_to_aux` → 이 요청. gtest 7 (실제 tray_seq 로 가짜 팔), link gtest 2.
+- tray_seq.json → `mobile_robot_arm/config/tray_seq.json` (사용자 12-17: 홈 말고 저장소에서 관리). 읽고 쓰는 곳 11군데 (C++ arm_node·mission_node,
+  파이썬 도구·보정) 를 한 경로로 (환경변수 TRAY_SEQ 로 바꿀 수 있음). 가르치기·보정 도구가 같은 파일에 쓰므로 빌드 없이 바로 적용 (예전과 같음).
+- 적재표 `slots: ['', '']` (공구는 팀 서버 장부가 칸 번호로 보냄). 되돌리기 실행 파일 arm_node_py·mission_node_py 지움 (모듈은 정답·pytest 용 남김).
+- 아직: main 이 보내는 `take_tool` (트레이 → 1번) 과 `/mobile/slots` 는 없음 (REJECTED). 실기 전.

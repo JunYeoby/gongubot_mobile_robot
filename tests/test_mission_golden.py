@@ -44,6 +44,7 @@ def test_cpp_node_declares_python_params():
     cpp_src = (ROOT / 'mobile_robot_mission/src/mission_node.cpp').read_text()
     cpp = {name: t for t, name in re.findall(r'declare_parameter<([\w:<>]+)>\("(\w+)"', cpp_src)}
     cpp['policy_slots'] = 'str'                            # dynamic_typing (launch 가 숫자로 바꿔도 받음)
+    cpp.pop('seq_file', None)                              # C++ 만: 팔 경로 파일 (12-17 저장소 config, 파이썬은 SEQ_FILE 상수)
     tmap = {'bool': 'bool', 'double': 'float', 'std::string': 'str', 'int64_t': 'int', 'std::vector<std::string>': 'list',
             'std::vector<double>': 'list'}
     assert set(py) == set(cpp), set(py) ^ set(cpp)

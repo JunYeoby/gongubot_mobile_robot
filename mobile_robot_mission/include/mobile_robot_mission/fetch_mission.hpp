@@ -174,6 +174,26 @@ protected:
   std::string go_home_empty(const Json & pts);
 };
 
+// 칸 → 칸 옮기기 (12-17, 반납: OMX 가 1번(주슬롯) → 2번(보조슬롯), 오픈암 오른팔이 2번에서 집어 감).
+// 집기 = 가져와줘와 같음 (정책이 켜진 칸이면 정책으로 쥐고 RESUME 부터, 아니면 pick_slot<from> 좌표) → pick_slot<from> 끝 자세.
+// 넣기 = pick_slot<to> 를 거꾸로 (끝 자세 → 칸 위 → 그리퍼 열기 → home, 넣기는 좌표 D49).
+// 두 경로의 끝 자세가 같아야만 함 (tray_seq.json: pick_slot1·2 의 7번 점이 같은 '나르는 자세') — 다르면 팔이 경로 밖으로
+// 곧게 가므로 시작하지 않음. 멈춘 뒤 "됐어": 넣는 중이었으면 to 칸에, 집는 중이었으면 from 칸에 넣음 (place_pick·place_slot).
+class MoveMission : public FetchMission
+{
+public:
+  MoveMission(MissionIO & io, const std::string & tool, int from, int to, MissionOptions o = {});
+  std::string run() override;
+  bool placing = false;                                   // 넣는 중 (멈추면 to 칸으로 정리)
+  int from_slot, to_slot;
+  static constexpr double SAME_POSE_DEG = 2.0;            // 끝 자세가 같다고 보는 관절 차이 (그리퍼 빼고)
+
+protected:
+  std::string run_body() override;
+};
+// 두 경로의 끝 자세 관절 차이 중 가장 큰 값 (그리퍼 빼고, 도). 경로가 비면 nullopt
+std::optional<double> end_pose_gap(const Json & a, const Json & b);
+
 // STOPPED 뒤 "됐어": 공구를 제자리에
 std::string recover(MissionIO & io, const std::string & tool, const std::string & gave, double yaw,
   const std::string & pick, std::optional<int> slot, bool by_policy, bool policy_mid, bool near_slot);

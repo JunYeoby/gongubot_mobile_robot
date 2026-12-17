@@ -52,10 +52,10 @@ LR = {v: k for k, v in JOINTS.items()}     # ROS 이름 → LeRobot 이름
 
 
 def slot_path(d, slot):
-    """칸 위로 가는 경로 pick_slot<N> (~/tray_seq.json)."""
+    """칸 위로 가는 경로 pick_slot<N> (mobile_robot_arm/config/tray_seq.json)."""
     name = f'pick_slot{slot}'
     if name not in d or len(d[name]) < 6:
-        sys.exit(f'{name} 경로가 없거나 짧습니다 (~/tray_seq.json)')
+        sys.exit(f'{name} 경로가 없거나 짧습니다 (mobile_robot_arm/config/tray_seq.json)')
     return [c.to_rad(w['q']) for w in d[name]]
 
 

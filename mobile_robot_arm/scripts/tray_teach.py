@@ -40,7 +40,7 @@ import time
 
 from lerobot.robots.omx_follower import OmxFollower, OmxFollowerConfig
 
-FILE = os.path.expanduser('~/tray_seq.json')
+FILE = (os.environ.get('TRAY_SEQ') or os.path.expanduser('~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm/config/tray_seq.json'))   # 저장소 (12-17)
 MOTORS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper']
 ARM = MOTORS[:-1]
 VEL_NORMAL, VEL_FINE = 20.0, 5.0             # 단위/초 (약 36°/s, 9°/s), 가장 많이 움직이는 모터 기준
