@@ -18,6 +18,7 @@
   <depend>tf2_ros</depend>
   <!-- go_area 액션 서버·save_area·localize (12-17 C++) -->
   <depend>rclcpp_action</depend>
+  <depend>std_srvs</depend>
   <depend>nav2_msgs</depend>
   <depend>ament_index_cpp</depend>
   <depend>mobile_robot_interfaces</depend>

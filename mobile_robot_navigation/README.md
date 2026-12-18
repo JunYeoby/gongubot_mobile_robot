@@ -12,10 +12,8 @@
 | `launch/navigation.launch.xml` | Nav2 노드를 직접 켬 (팀 맵·이 설정 기본). 제조사 bringup_launch 는 안 씀 — 기본(composition)은 velocity_smoother 가 빠져 있고, 다른 쪽은 수명 관리자 이름이 겹침 |
 
 설정 파일은 저장소에 그대로 둠 (실무 방식: 로봇별 설정 파일을 패키지에 넣고 launch 기본값으로, 실행할 때 만들지 않음 — D125).
-원본과 다른 곳 (시험 `tests/test_navigation_params.py` 가 목록 밖 변경을 막음):
-1. 팀원: `FollowPath.critics` 에 `ObstacleFootprint` + `ObstacleFootprint.scale: 0.02` (몸 테두리 전체로 충돌 검사), `xy_goal_tolerance` 0.25 → 0.10 m
-2. 사용자 12-16: 최고 0.15(팀원) → **0.225 m/s** (1.5배)
-3. 부드럽게: velocity_smoother 가속 0.3·감속 0.4 m/s²·회전 0.8 rad/s²·회전 최고 0.6, OPEN_LOOP. FollowPath 가속 한도도 같게
+**12-17: 제조사 원본 그대로** (예전에 바꾼 6가지 — 팀원 `ObstacleFootprint`·도착 오차 0.10, 속도 0.225·가감속, amcl 2.0 — 모두 되돌림).
+`ObstacleFootprint`(몸 사각형 전체 충돌 검사)로 한쪽 여유 5 cm 문에서 길이 막혔음 (D150). `tests/test_navigation_params.py` 가 원본과 같은지 확인.
 
 바퀴 명령: controller·behavior → `/cmd_vel_nav_raw` → velocity_smoother → `cmd_vel_out` (기본 `/cmd_vel`).
 바퀴 중재(twist_mux: docking.launch `mux:=true` 또는 robot)와 같이 켤 땐 `cmd_vel_out:=/cmd_vel_nav` (우선 10, 팔 작업·"멈춰" 잠금에 막힘).
@@ -33,7 +31,7 @@
 - Nav2 (빈 터미널, SLAM·텔레옵 끈 상태): `ros2 launch mobile_robot_navigation navigation.launch.xml`
   (다른 설정·맵: `params_file:=…` `map:=…`, twist_mux 와 같이: `cmd_vel_out:=/cmd_vel_nav`)
 - RViz: `ros2 launch vicpinky_navigation nav2_view.launch.xml` → 2D Pose Estimate → 라이다 점이 문틀과 겹치는지 → 비상정지 옆에 사람 두고 Nav2 Goal
-- 확인: `ros2 param get /controller_server FollowPath.critics` 에 `ObstacleFootprint`, `ros2 param get /controller_server FollowPath.max_vel_x` = 0.225, `ros2 topic info /cmd_vel -v` 발행자 = velocity_smoother 하나
+- 확인: `ros2 param get /controller_server FollowPath.critics` 에 `ObstacleFootprint` 없음, `ros2 param get /controller_server FollowPath.max_vel_x` = 0.25 (제조사), `ros2 topic info /cmd_vel_nav -v` 발행자 = velocity_smoother 하나
 
 알려진 문제 (팀원 기록): bringup `Failed to set velocity mode` → Ctrl+C 후 다시. 문 앞 정렬 좌표 명령이 한 번 ABORTED (원인 모름).
 구역 이름은 main_service 와 같음: `assembly`·`openarm`(12-16 하나로)·`workspace`. 대기(충전) 자리는 팀원이 정하면 `home` 을 바꿈.
@@ -48,7 +46,10 @@ Nav2 opennav_docking 의 DockRobot 과 같은 모양: [빠지기] → Nav2 대�
 1. 도킹 상태 `~/.ros/mobile_dock_state` = `docked <자리>` / `undocked` / `unknown <자리>`. 도킹·언도킹 시작 때 unknown → 성공하면 docked·undocked.
    **unknown 이면 움직이지 않고 REJECTED** (칸에 반쯤 들어갔을 수 있음): 로봇을 칸 밖으로 옮긴 뒤 `rm ~/.ros/mobile_dock_state`.
 2. 다른 자리에 도킹해 있으면 그 자리 도킹 노드를 빠지기 인자로 먼저 (docks.yaml `undock_args`: 조립대 `stop_at_start:=true`, 오픈암 `undock:=true` → 출구).
-3. Nav2 planner 로 경로를 한 번 받아, 경로가 경유점(방향 없는 자리)에서 `via_radius`(1.5 m) 안으로 지나가면 그 점을 넣어 `NavigateThroughPoses`
+3. **정해 둔 길** (12-17, `areas.yaml` 의 `routes`: `"출발>도착": [경유점 순서]`): 출발 = 이번에 빠진 도킹의 origin (오픈암 칸 = `home`) 또는
+   지금 자리에서 1.5 m 안 자리. 길이 있으면 그 순서로 `NavigateThroughPoses` (서지 않고 지나감) — 예: 작업장 → 오픈암 = 3 → 2 → 1 → 대기 자리
+   (Nav2 가 오픈암 통로를 거슬러 가지 않게). 길이 없을 때만 아래처럼 고름. 터미널에 `🗺️ 출발 … : 정해 둔 길` 이 나옴.
+   Nav2 planner 로 경로를 한 번 받아, 경로가 경유점(방향 없는 자리)에서 `via_radius`(1.5 m) 안으로 지나가면 그 점을 넣어 `NavigateThroughPoses`
    (경유점 `pass_radius` 0.3 m 안으로 다가가야 '지남', 설치된 기본 BT 에서 이 값만 바꿔 `~/.ros/go_area_through_poses.xml`). 아니면 `NavigateToPose`.
 4. 도킹 자리면 docks.yaml 의 실행 파일을 자식으로 (종료 코드 0 = 성공). 서버가 죽어도 자식은 SIGINT 를 받아 바퀴 0 뒤 끝 (PR_SET_PDEATHSIG).
 - 취소 = Nav2 목표 취소 + 도킹 자식 Ctrl+C → 둘 다 선 뒤에만 CANCELED. 하는 중에 온 목표는 거절.

@@ -21,6 +21,7 @@ public:
     p.max_back = declare_parameter<double>("max_back", 1.2);
     p.mid_margin = declare_parameter<double>("mid_margin", 0.10);
     p.start_extra = declare_parameter<double>("start_extra", 0.20);
+    p.min_mid = declare_parameter<double>("min_mid", 0.10);
     p.scan = scan_;
     m_ = std::make_unique<TeachMachine>(common_, p, print_line);
     timer_ = create_wall_timer(std::chrono::milliseconds(20), [this]() {

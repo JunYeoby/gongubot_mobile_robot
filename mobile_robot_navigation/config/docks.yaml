@@ -11,5 +11,6 @@ docks:
     package: mobile_robot_navigation
     exec: openarm_dock
     params_file: config/motion.yaml
+    origin: home                  # 칸(home)에서 언도킹 → 출구 에서 출발하는 길은 areas.yaml routes 의 "home>…"
     args: []
     undock_args: ["undock:=true"]

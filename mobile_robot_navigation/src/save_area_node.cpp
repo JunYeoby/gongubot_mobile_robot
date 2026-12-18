@@ -5,6 +5,7 @@
 //      (back: 몸 방향 반대로 그만큼 뒤를 저장 — 도킹 시작점보다 조금 뒤에 Nav2 를 세워 도착 오차가 뒤쪽에 나게)
 //      → 2초 동안 map→base_footprint 평균 → 저장소 config/areas.yaml 의 그 줄만 바꿈 (dock 등 다른 값·주석은 그대로)
 //   4) 빌드해야 go_area 가 새 값을 씀 (share 의 areas.yaml 을 읽음)
+//   경유점 (문 앞 등, 12-17): -p name:=door1 -p via:=true → {x, y} 만 저장 (방향 없음). 경로가 1.5 m 안으로 지날 때만 찍고 감
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -51,6 +52,7 @@ int main(int argc, char ** argv)
   const double secs = n->declare_parameter("seconds", 2.0);
   const std::string base = n->declare_parameter<std::string>("base_frame", "base_footprint");
   const double back = n->declare_parameter("back", 0.0);
+  const bool via = n->declare_parameter("via", false);
   int code = 1;
   [&]() {
     if (name.empty()) {
@@ -106,14 +108,18 @@ int main(int argc, char ** argv)
     std::strftime(when, sizeof(when), "%m-%d %H:%M", std::localtime(&now));
     std::snprintf(b, sizeof(b), "%.0f cm 뒤", back * 100);
     const std::string note = std::string(when) + " save_area (로봇 자리" + (back != 0 ? std::string("에서 ") + b : "") + ")";
-    const std::string out = ga::set_area(text.str(), name, p, note);
+    const std::string out = ga::set_area(text.str(), name, p, via ? "경유점 " + note : note, via);
     {
       std::ofstream f(path + ".tmp", std::ios::trunc);
       f << out;
     }
     std::rename((path + ".tmp").c_str(), path.c_str());
-    std::snprintf(b, sizeof(b), ": x %.3f, y %.3f, yaw %.3f (%.1f°), %zu개 평균 → ", p.x, p.y, p.yaw, p.yaw * 180 / M_PI,
-      poses.size());
+    if (via) {
+      std::snprintf(b, sizeof(b), " (경유점): x %.3f, y %.3f, %zu개 평균 → ", p.x, p.y, poses.size());
+    } else {
+      std::snprintf(b, sizeof(b), ": x %.3f, y %.3f, yaw %.3f (%.1f°), %zu개 평균 → ", p.x, p.y, p.yaw, p.yaw * 180 / M_PI,
+        poses.size());
+    }
     say("💾", name + b + path);
     say("🔧", "빌드해야 go_area 가 새 값을 씀: python -m colcon build --packages-select mobile_robot_navigation");
     code = 0;

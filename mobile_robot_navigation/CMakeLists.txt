@@ -24,6 +24,7 @@ find_package(rclcpp_action REQUIRED)
 find_package(nav2_msgs REQUIRED)
 find_package(ament_index_cpp REQUIRED)
 find_package(mobile_robot_interfaces REQUIRED)
+find_package(std_srvs REQUIRED)
 find_package(yaml_cpp_vendor REQUIRED)
 find_package(yaml-cpp REQUIRED)
 if(TARGET yaml-cpp::yaml-cpp)
@@ -51,13 +52,14 @@ target_link_libraries(go_area_core ${YAML_TARGET})
 
 add_executable(go_area_server src/go_area_server.cpp)
 target_link_libraries(go_area_server go_area_core)
-ament_target_dependencies(go_area_server rclcpp rclcpp_action geometry_msgs nav2_msgs ament_index_cpp mobile_robot_interfaces)
+ament_target_dependencies(go_area_server rclcpp rclcpp_action geometry_msgs sensor_msgs nav2_msgs tf2 tf2_ros ament_index_cpp mobile_robot_interfaces std_srvs)
 
 add_executable(save_area src/save_area_node.cpp)
 target_link_libraries(save_area go_area_core)
 ament_target_dependencies(save_area rclcpp tf2 tf2_ros geometry_msgs)
 
 add_executable(localize src/localize_node.cpp)
+target_link_libraries(localize go_area_core)       # 판단 (모였나) = go_area_core
 ament_target_dependencies(localize rclcpp rclcpp_action geometry_msgs nav2_msgs)
 
 install(TARGETS openarm_core go_area_core ARCHIVE DESTINATION lib LIBRARY DESTINATION lib)
