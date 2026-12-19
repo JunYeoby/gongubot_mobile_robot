@@ -202,6 +202,7 @@ public:
   : Node("mission_node")
   {
     take_timeout_ = declare_parameter<double>("take_timeout", 30.0);
+    take_wait_ = declare_parameter<double>("take_wait", 120.0);   // 트레이 받기: 들고 confirm 기다리는 최대 초 (12-19, 넘으면 트레이에 도로 놓고 실패)
     slots_ = declare_parameter<std::vector<std::string>>("slots", {"driver", "wrench"});
     {                                                    // 팔 경로 파일 = arm_node 와 같은 곳 (12-17 저장소 config)
       const char * env_seq = std::getenv("TRAY_SEQ");
@@ -974,7 +975,7 @@ private:
     }
     if (!d.log.empty()) {log(d.log);}
     if (!d.say.empty()) {say(d.say);}
-    if (d.act.empty() && !d.say.empty() && (cmd == "fetch" || cmd == "store" || cmd == "move")) {
+    if (d.act.empty() && !d.say.empty() && (cmd == "fetch" || cmd == "store" || cmd == "move" || cmd == "take")) {
       mission_event(tid, "failed", d.say);
     }
     if (d.act == "cancel") {
@@ -1043,6 +1044,28 @@ private:
       last_tool_ = d.tool.empty() ? "tool" : d.tool;
       auto m = std::make_shared<mm::MoveMission>(*this, d.tool, *d.slot, *d.to, o);
       start([this, m]() {                              // 멈춘 뒤 "됐어" = 넣던 중이면 to 칸, 집던 중이면 from 칸에 좌표로
+          std::string r;
+          try {
+            r = m->run();
+          } catch (...) {
+            keep_last(*m, true);
+            last_pick_ = m->pick;
+            last_slot_ = m->slot;
+            throw;
+          }
+          keep_last(*m, true);
+          last_pick_ = m->pick;
+          last_slot_ = m->slot;
+          return r;
+        }, tid);
+    } else if (d.act == "take") {                        // 오픈암 트레이에서 받기 (12-19): 3 → 들고 기다림(confirm) → 1
+      mm::MissionOptions o;
+      o.grasp_min = grasp_min_;
+      o.approach_up = approach_up_;
+      o.start_up = start_up_;
+      last_tool_ = d.tool.empty() ? "tool" : d.tool;
+      auto m = std::make_shared<mm::TakeMission>(*this, d.tool, *d.slot, *d.to, take_wait_, o);
+      start([this, m]() {                              // 멈춘 뒤 "됐어" = 쥐고 있었으면 to 칸에 좌표로
           std::string r;
           try {
             r = m->run();
@@ -1128,6 +1151,7 @@ private:
   }
 
   // 파라미터
+  double take_wait_ = 120.0;
   double take_timeout_, policy_timeout_, approach_up_, start_up_, grasp_min_, cam_x_, dist_tol_, dist_max_move_,
     dist_speed_;
   std::vector<std::string> slots_;

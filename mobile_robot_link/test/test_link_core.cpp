@@ -323,3 +323,33 @@ TEST(LinkCore, MoveToAuxRejectedWhenBusyOrStopped)
   c.on_mission_state("PICK");
   EXPECT_EQ(last_state(c.on_command(cmd("m-3", "move_to_aux", "axe", 2))), lk::ev::REJECTED);
 }
+
+// ---------- take_from_tray (12-19): 오픈암 트레이(3번 칸)에서 정책으로 쥠 → 들고 WAITING → confirm(트레이 치움) → 1번 칸 ----------
+TEST(LinkCore, TakeFromTrayWaitsForConfirm)
+{
+  lk::LinkCore c;
+  auto o = c.on_command(cmd("t-1", "take_from_tray", "hammer", 0));
+  EXPECT_EQ(last_state(o), lk::ev::ACCEPTED);
+  EXPECT_TRUE(has_action(o, lk::Action::MISSION, "\"cmd\": \"take\""));
+  EXPECT_TRUE(has_action(o, lk::Action::MISSION, "\"from\": 3"));
+  EXPECT_TRUE(has_action(o, lk::Action::MISSION, "\"to\": 1"));
+  EXPECT_TRUE(has_action(o, lk::Action::MISSION, "\"tool\": \"hammer\""));
+  c.on_mission_state("PICK");
+  o = c.on_mission_state("WAIT_CLEAR");                            // 쥐고 최고점에서 들고 있음
+  EXPECT_EQ(o.events.back().stage, "공구 들고 트레이 치우길 기다림");
+  EXPECT_EQ(c.state().state, lk::ms::WAITING);
+  o = c.on_command(cmd("c-1", "confirm", "", 0));                   // 메인: 트레이 치웠음
+  EXPECT_EQ(last_state(o), lk::ev::SUCCEEDED);
+  EXPECT_TRUE(has_action(o, lk::Action::MISSION, "\"cmd\": \"confirm\""));
+  c.on_mission_state("PUT");
+  o = c.on_mission_event(R"({"task": "t-1", "event": "done", "message": ""})");
+  EXPECT_EQ(last_state(o), lk::ev::SUCCEEDED);
+}
+
+TEST(LinkCore, TakeFromTrayNeedsToolAndIdle)
+{
+  lk::LinkCore c;
+  EXPECT_EQ(last_state(c.on_command(cmd("t-2", "take_from_tray", "", 0))), lk::ev::REJECTED);
+  c.on_mission_state("PICK");
+  EXPECT_EQ(last_state(c.on_command(cmd("t-3", "take_from_tray", "axe", 0))), lk::ev::REJECTED);
+}

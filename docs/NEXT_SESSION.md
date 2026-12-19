@@ -1,9 +1,17 @@
 # 다음 세션 인수인계 (모바일 로봇 모듈 전체)
 
-마지막 갱신: **2026-12-17 17:40** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
+마지막 갱신: **2026-12-17 23:30** · 담당: 이준엽 (GitHub `JunYeoby`) · 저장소: `JunYeoby/gongubot_mobile_robot` (노트북 `~/vicpinky_ws/src/vicpinky_voice`)
 **작업 브랜치: `feat/il-mission`** (`feat/il-ros` 에서 땀: 미션에 모방학습 연결, D40 — **실기 확인 전**). `feat/il-ros` 는 로봇에서 확인 끝, main 에 합쳐도 됨
 
 새 세션은 이 문서 → `docs/ENGINEERING_LOG.md`(결정 기록, 모방학습은 D29~D37) 순서로 읽고 시작한다.
+
+## ★ 12-18 02:20 (D152) — 현장 화면 mobile_robot_hmi (포트 8090, robot.launch 가 같이 켬). 빌드 전
+- 화면: 지금 하는 일 · 위치(단순 평면도) · 로그. 아침 빌드에 mobile_robot_hmi 넣기 → 브라우저 http://localhost:8090 → 로봇 점이 평면도와 맞는지 보기.
+
+## ★ 12-17 밤 (D150·D151) — 문 통과 두 가지 준비, 실기 전. 아침 순서는 docs/HANDOFF_1218_morning.md
+- 노트북 파일만 바뀜 (git 커밋 안 함): 아침에 `git checkout -b feat/nav-smac-rpp` → 빌드·검사 → 실기 → 커밋.
+- 1순위 `nav:=smac` (Smac Hybrid-A* + RPP), 차선책 `door_transit:=true` (go_area 가 작업장 문을 '서서 보고 곧게'). 둘 다 빼면 오늘 저녁 설정.
+- 터미널 3 은 꼭 `mux:=true`. 실행은 `gar <자리> [true]` (기록 nav_dbg/). 원인·결정은 ENGINEERING_LOG D150·D151.
 
 ## ★ 12-17 17:40 (D148·D149) — go_area C++ 액션 서버 · 새 맵 · 칸 옮기기(move_to_aux) · 파이썬 정리. 노트북 빌드·실기 전
 - **먼저**: 이 변경은 패치로 넣음 → 빌드 (interfaces → docking·navigation·mission·arm·link·voice·bringup·perception) → `colcon test` (gtest).

@@ -1869,3 +1869,53 @@ flowchart TB
   파이썬 도구·보정) 를 한 경로로 (환경변수 TRAY_SEQ 로 바꿀 수 있음). 가르치기·보정 도구가 같은 파일에 쓰므로 빌드 없이 바로 적용 (예전과 같음).
 - 적재표 `slots: ['', '']` (공구는 팀 서버 장부가 칸 번호로 보냄). 되돌리기 실행 파일 arm_node_py·mission_node_py 지움 (모듈은 정답·pytest 용 남김).
 - 아직: main 이 보내는 `take_tool` (트레이 → 1번) 과 `/mobile/slots` 는 없음 (REJECTED). 실기 전.
+
+## D150 (12-17 18:00~22:10) 정해 둔 길(routes) 실기 · Nav2 파라미터를 몸 실측에 · 오픈암 마지막 접근 · 기록 스크립트
+- 정해 둔 길 (Open-RMF 길 그래프 생각): areas.yaml `routes: "출발>도착": [경유점]`. 출발 = 지금 TF 자리에서 가장 가까운 저장 자리 (from_radius 100),
+  정해 둔 길이면 경로 계획(ComputePath) 없이 그 순서 (18:08 곧장 가는 경로가 막혀 '경로 못 찾음' 이던 것).
+- 원인을 데이터로 (nav_dbg, `gar` = go_area + 토픽·로그 기록 한 줄):
+  ① 21:18 바퀴가 안 움직임 = 터미널 3 에 `mux:=true` 빠져 twist_mux 없음 (/cmd_vel 발행자 0) → 명령에 꼭 넣음.
+  ② 21:24 오픈암 시작점에서 엉덩이가 통로에 닿음 = 몸을 ±0.35 대칭으로 봄 (실측 축 앞 0.12·뒤 0.52) + 방향 오차 3° 로 크게 돎.
+  ③ 21:46·21:50 Nav2 spin(odom 만 봄) 이 -66° 시켜 약 -110° 돎 → 시작점 35~43 cm 옆. ④ 22:02 문 앞 라이다 점이 global costmap 에서 문틈을 막아 경로 4번 실패.
+- 바꾼 것: nav2_params_vic1 footprint 실측 · DWB ObstacleFootprint · goal yaw 0.15 · controller transform_tolerance 1.0 · amcl update 0.1/0.1 ·
+  behavior spin 0.5 rad/s · global costmap static+inflation 만 (tests/test_navigation_params.py CHANGED).
+  오픈암: `pre: openarm_pre` (시작점 0.4 m 위 넓은 곳, 오던 방향 그대로 섬) → `approach()` = map 자리 20 Hz 로 보며 목적지 직선 따라 붙기 (최대 0.35 rad/s,
+  /cmd_vel_nav_raw → smoother → mux), 끝에 🎯 도착 오차. home {goal: false} 자리 + gar_home.sh (도킹 성공하면 save_area home).
+- 실수: 21:49 코드 수정 중 멤버 선언 3줄을 지워 빌드 실패 → 그동안 옛 코드로 돎 (22:00 고침). 교훈: 빌드 뒤 `grep -c <새 파라미터 이름> install/.../go_area_server` 로 새 코드 확인.
+- 남은 것: 22:08 home → 작업장 문(door3→door4)을 NavFn+DWB 가 못 지남 → D151.
+
+## D151 (12-17 22:15~ 밤) 문 통과: 1순위 Smac Hybrid-A* + RPP (nav:=smac), 차선책 '서서 보고 곧게' (door_transit:=true). 실기 전
+- 원인 (오프라인, tools/route_feasibility.py — Smac Hybrid 흉내, 우리 맵·몸 +3 cm): 제자리 회전 지름 1.2 m > 문 0.75·통로 0.72.
+  전진만 회전 반경 0.35 → 문 지나는 길 6개 실패, 0.20 → 정해 둔 길 8개 모두 됨, 후진 허용이면 0.35 도 됨. NavFn(점 로봇) 은 몸을 모름.
+- 독립 에이전트 교차 검증 (선택지 5개 섞어서): Smac Hybrid + RPP 선택 (몸 사각형 검사 + 노트북 CPU 가벼움. MPPI 는 DWB 도 12 Hz 라 무거움).
+- 1순위 `params/nav2_params_smac.yaml` (vic1 과 planner·controller·inflation 만 다름, tests/test_navigation_smac.py): SmacPlannerHybrid DUBIN r 0.20,
+  allow_unknown false · RPP 0.20 m/s, use_rotate_to_heading false, allow_reversing false, collision detection · goal yaw 0.35 · inflation 0.65 (몸 외접원 0.60 이상).
+  파라미터 이름은 Nav2 Jazzy 소스(parameter_handler.cpp·smac_planner_hybrid.cpp)와 대조. launch `nav:=vic1|smac`.
+- 차선책 `door_transit:=true` (go_area): areas.yaml `doors: [[door3, door4]]` — 정해 둔 길에서 연달아 나오면 Nav2 로 a 까지 (b 를 보고 섬) →
+  맵으로 미리 보기 (지금 자리에서 돌고 b 까지 곧게 가는 동안 몸 여유 ≥ 2 cm, transit_clearance) → approach() 로 곧게 b 까지.
+  approach 에 라이다 앞 막힘 (몸 앞 3~25 cm·폭 안에 점이 있으면 서서 기다림, 15초 넘으면 멈춤, front_stop:=0 이면 끔).
+- 문 경유점 다시 (두 방법 모두 씀): door3 (-2.00, -7.82) = 몸이 제자리에서 다 돌 수 있는 칸 (여유 4 cm), door4 (0.60, -7.95) = 방 안, 다 돌 수 있음 (7 cm),
+  door3↔door4 곧은 줄 여유 4 cm (gtest RepoDoorsTransitClear: 12 방향 도착 × 두 방향). 예전 door4 (-0.70, -7.85) 는 작업장 쪽을 보면 엉덩이가 방 위쪽 벽.
+- 검사: gtest 26 · pytest 299 (Claude 작업 공간, ROS 없음). go_area_server.cpp 는 빌드 못 함 → 독립 에이전트가 API 대조 리뷰 (문제 없음). 실기 전.
+- 23:50 바퀴 모델 시뮬레이션 (approach_step 을 판단 라이브러리로 옮겨 서버·미리 보기·gtest 가 같은 제어를 씀):
+  B 문 통과 ±10 cm·±10° 도착에서 여유 ≥ 3.3 cm·끝 < 2 cm. 미리 보기를 곧은 줄 → 실제 궤적 (곧은 줄은 75 중 60 괜히 멈춤).
+  오픈암 접근: pre 오른쪽 10 cm 에서 엉덩이가 벽 → 제어 고침(20° 넘으면 제자리 먼저, 직선 각 ±0.7) + openarm_pre (2.250, -0.530) → 여유 ≥ 10 cm.
+  A Smac+RPP: 작업장 → 통로 방향 door3 에서 전진만으로 북쪽으로 꺾다 벽 (-4 cm) → 시험 순서 B 먼저 (HANDOFF_1218_morning). gtest 29.
+- 00:00 Nav2 복구에서 Spin·BackUp 뺌 (bt_without_motion_recovery, 노트북 Jazzy BT 2개로 gtest; motion_recovery:=true 로 되돌림).
+  켤 때 위치: docked + dock origin 자리(home) 가 저장돼 있으면 amcl active(map TF) 뒤 /initialpose 2번 (start_pose). home = 22:01 도킹 끝 amcl (2.752, -4.626, 0.017).
+  리뷰 에이전트 2번 (API 대조) 문제 없음, 작은 것 2개 고침 (TF 기다리지 않고 보기, 포기 알림). gtest 31.
+
+## D152 (12-18 00:10) 모바일 현장 화면 mobile_robot_hmi
+- 사용자: main 서버 GUI 처럼, 우리 모듈 기능만. 팀 저장소 확인: main_service/web (관제·DB, httplib) 와 assembly_robot_link/web (현장 화면, link 노드가 8080) 이 같은 디자인.
+- 결정: 새 패키지 (link 노드에 넣지 않음 — 화면이 죽어도 서버 연결은 그대로, 판단/통신 분리). 명령은 TaskCommand 로만 (/mobile/task/command,
+  job_id "HMI") → link 가 실행·거절 = 서버·음성·화면 모두 같은 길·같은 규칙. 화면이 바퀴·팔을 따로 움직이는 길 없음.
+- hmi_core (ROS 없음, gtest 5): 상태 모으기(pill·알람·지금 일·단계·로그·버튼 켜고 끔), 명령 확인 (link 아는 type·값만).
+  hmi_node: 구독·TF·도킹 파일·go_area 서버 켜짐 → core, httplib (/api/state·/api/map·/map.pgm·/stream.mjpg·/api/command). 지도는 PGM 을 canvas 로.
+- 검사: gtest 5 (여기), mock_server.py 로 headless chrome 화면 확인 (문 통과·오류 장면), 독립 에이전트 리뷰 → 고침 (포트 먼저 잡기, pre 길, 카메라 재시도, localtime_r, HOME null).
+- 12-18 02:20 화면 줄임 (사용자): 왼쪽 '지금 하는 일'(위→아래 단계) · 오른쪽 위 '위치' · 오른쪽 아래 '로그' 만. 알람 줄·명령 버튼·카메라·PGM 그림 뺌
+  (/api/command 는 멈춰 버튼용으로 남김). 위치 = 12-17 맵을 보고 손으로 단순화한 평면도 (통로·조립대 방(가운데 막힌 곳)·작업장, 문 자리 비운 벽,
+  맵을 시계방향 90°: 맵 위 → 오른쪽). 로봇은 실제 좌표·실제 크기, 있는 칸 청록, 가는 길 점선 (정해 둔 길). 오픈암: '도킹 시작'(openarm 점),
+  home = 양옆 벽 사이 도킹 자리(점선 몸), 로봇팔은 도킹한 핑키 왼쪽 벽 너머 (사용자 확인). 처음 그림은 좌우 반전이었음 → 고침.
+- 12-18 09:10 위치 표시를 '길 위'로 (사용자: 평면도가 실제 맵과 달라 실제 좌표를 찍으면 위험). 이동 중 = 실제 좌표에서 가장 가까운 길 위 점에 로봇
+  (길 = 목적지로 끝나는 정해 둔 길 중 작업 처음에 가장 가까운 것, 지도 받은 뒤 고름), 지난 길 회색 · 남은 길 점선 흐름 · 목적지 펄스 · 위치만 바꿔 미끄러짐.
+  멈춤 = 1 m 안 자리에 붙임, 멀면 로봇 안 그리고 방 칸만 칠함.

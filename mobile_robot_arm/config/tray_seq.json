@@ -540,5 +540,40 @@
    },
    "slow": true
   }
+ ],
+ "pick_slot3": [
+  {
+   "q": {
+    "shoulder_pan": -0.51,
+    "shoulder_lift": -65.81,
+    "elbow_flex": 54.38,
+    "wrist_flex": 47.16,
+    "wrist_roll": -0.42,
+    "gripper": 48.16
+   },
+   "slow": false
+  },
+  {
+   "q": {
+    "shoulder_pan": 0.17,
+    "shoulder_lift": -30.35,
+    "elbow_flex": -7.06,
+    "wrist_flex": 58.34,
+    "wrist_roll": -1.88,
+    "gripper": 48.16
+   },
+   "slow": false
+  },
+  {
+   "q": {
+    "shoulder_pan": -21.03,
+    "shoulder_lift": -10.67,
+    "elbow_flex": -19.9,
+    "wrist_flex": 56.63,
+    "wrist_roll": 25.08,
+    "gripper": 54.02
+   },
+   "slow": true
+  }
  ]
 }

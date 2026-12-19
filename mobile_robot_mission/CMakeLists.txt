@@ -60,7 +60,12 @@ if(BUILD_TESTING)
   ament_add_gtest(test_move_mission test/test_move_mission.cpp)
   target_compile_definitions(test_move_mission PRIVATE
     TRAY_SEQ="${CMAKE_CURRENT_SOURCE_DIR}/../mobile_robot_arm/config/tray_seq.json")
+  ament_add_gtest(test_take_mission test/test_take_mission.cpp)
+  target_compile_definitions(test_take_mission PRIVATE
+    TRAY_SEQ="${CMAKE_CURRENT_SOURCE_DIR}/../mobile_robot_arm/config/tray_seq.json")
   target_link_libraries(test_move_mission mission_core)
+  # 오픈암 트레이에서 받기 (12-19)
+  target_link_libraries(test_take_mission mission_core)
 endif()
 
 ament_package()

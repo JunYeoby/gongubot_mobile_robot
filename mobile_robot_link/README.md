@@ -12,6 +12,7 @@
 | `come_to_person` | `/person/select` → `/follow/enable true` | `/follow/state` DONE → SUCCEEDED / NOT_FOUND·LOST·ARM_BUSY → FAILED |
 | `confirm` ("됐어", 바로) | 기다리는 중·멈춤이면 `/mission/request confirm`, 아니면 `/arm/done` | 바로 SUCCEEDED |
 | `cancel` (target_task_id) | "멈춰"와 같음: 바퀴 잠금, 다가가기 끔, `/arm/stop`, 임무 취소 | 취소 명령 = SUCCEEDED, 대상 = CANCELED |
+| `take_from_tray` (tool, slot=1) | 오픈암 트레이 받기 (12-19): `/mission/request {"cmd":"take","tool","from":3,"to":slot,"task_id"}` → 3번 칸 정책(공구별)으로 쥠 → 최고점에서 들고 **`WAIT_CLEAR` = /mobile/state WAITING** → `confirm`(트레이 치웠음) → 1번 칸에 넣기. 기다림 `take_wait`(120초) 넘으면 트레이에 도로 놓고 FAILED | done → SUCCEEDED / failed → FAILED / stopped → CANCELED |
 | `go_area` (area) | 액션 `/go_area` (go_area_server: [빠지기] → Nav2 → [도킹]) | 결과 SUCCEEDED(도킹 완료) / FAILED / CANCELED / REJECTED(모르는 자리 등) |
 
 규칙 (팀 README 와 같음): 다른 module_id 는 무시, task_id 없으면 REJECTED, 같은 task_id 는 한 번만, 모르는 type 은 REJECTED.
