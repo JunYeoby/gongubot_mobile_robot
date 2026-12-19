@@ -38,10 +38,12 @@ flowchart LR
 |---|---|---|
 | **말로 하는 것과 똑같이 시키기** | `/voice/command` (String) 에 문장. 예: `"드라이버 가져와줘"`, `"이리 와"`, `"멈춰"`, `"받쳐줘"`, `"됐어"` | 🟢 |
 | 공구 가져오게 하기 | `/mission/request` (String, JSON) `{"cmd":"fetch","tool":"driver"}` | 🟡 → Action `Fetch` |
+| 공구를 칸에 넣게 하기 (사람 → 칸) | `/mission/request` (String, JSON) `{"cmd":"store","slot":1,"tool":""}` (slot 이나 tool 하나는 있어야 함) | 🔴 시험 중 (D55) |
 | 임무 멈춤 / "됐어" / 제자리로 | `/mission/request` `{"cmd":"cancel"}` / `{"cmd":"confirm"}` / `{"cmd":"home"}` (멈춘 뒤 정리는 confirm) | 🟡 |
 | 바퀴 멈춤 잠금 | `/robot/stop_lock` (Bool, **TRANSIENT_LOCAL**) true = 잠금, false = 풀기 | 🟢 |
 | 손 든 사람에게 오게 하기 | 서비스 `/person/select` (Trigger) → `/follow/enable` (SetBool, true) | 🟢 |
 | 임무 상태 보기 | `/mission/state` (String, TRANSIENT_LOCAL) → 4장 값 목록 | 🟢 (값 이름 유지) |
+| 서버 명령의 결과 (12-14) | 요청에 `"task_id"` 를 넣으면 `/mission/event` (String, JSON) `{"task":"t-1","event":"started\|done\|failed\|stopped","message":"…"}`. 팀 통역 노드(`mobile_robot_link`)가 TaskEvent 로 바꿈. 조립 셀 `/mission/event` 와 같은 모양 | 🟡 |
 | 이리 와 상태 보기 | `/follow/state` (String) → 4장 | 🟢 |
 | 무슨 일이 있었나 | `/robot/event` (String, JSON) → 3장 | 🟡 → `RobotEvent` |
 | 로봇에게 말시키기 | `/robot/say` (String, 그냥 문장) | 🟢 |
@@ -80,6 +82,10 @@ flowchart LR
 | `/follow/enable` | 서비스 SetBool | command_node, mission_node → approach_node | 이리 와 켜기/끄기 | 🟢 |
 | `/follow/state` | String | approach_node → | 상태 (4장) | 🟢 |
 | `/cmd_vel_follow` | Twist | approach_node → twist_mux | 바퀴 명령 (우선순위 50) | 🟢 |
+| `/cmd_vel_dock` | Twist | docking_server·dock_assembly → twist_mux | 도킹 바퀴 명령 (우선순위 55, 팔 작업 잠금 60 에 막힘, 12-14) | 🟡 |
+| `/dock/marker/ceiling` · `/dock/marker/table` | PoseStamped | track_marker (image_proc) → dock_assembly | 천장 id0 18 cm · 테이블 아래 id10 5 cm 자세 (카메라 hand_cam_optical_frame 기준) | 🟡 |
+| `/detected_dock_pose` | PoseStamped | dock_assembly → docking_server | 지금 단계의 마커만 넘겨줌 (Nav2 SimpleNonChargingDock 입력) | 🟡 |
+| `/dock_pose` | PoseStamped | docking_server → dock_assembly | 도킹 서버가 계산한 도킹 자리 — 우리 계산과 3 cm·3° 넘게 다르면 멈춤 | 🟡 |
 
 ### 2-4. 임무 (`mobile_robot_mission`)
 | 이름 | 타입 | 보냄 → 받음 | 뜻 | 등급 |
@@ -95,6 +101,7 @@ flowchart LR
 |---|---|---|---|---|
 | `/cmd_vel_teleop` | Twist | 키보드 등 → twist_mux | 수동 조작 (우선순위 100) | 🟢 |
 | `/cmd_vel_nav` | Twist | Nav2 → twist_mux | 지도 이동 (우선순위 10, Nav2 출력을 여기로) | 🟢 |
+| `/cmd_vel_nav_raw` | Twist | Nav2 controller·behavior → velocity_smoother | Nav2 안쪽 (다듬기 전). 밖에서 쓰지 말 것 — 다듬은 출력은 `/cmd_vel` 또는 `/cmd_vel_nav` (navigation.launch `cmd_vel_out`, 12-16 D125) | 🟡 |
 | `/cmd_vel_brake` | Twist | wheel_guard → twist_mux | 잠기는 순간 0 (255, **다른 노드 사용 금지**) | 🔴 |
 | `/wheel_lock/stop`, `/wheel_lock/arm_moving`, `/wheel_lock/arm_busy` | Bool | wheel_guard → twist_mux | 잠금 (20Hz, 끊기면 잠긴 것으로) | 🔴 |
 | `/cmd_vel_mux/active` | String | wheel_guard → mission_node | `"통과입력 막힌이유"` 예: `"mission arm_moving(follow)"` | 🟢 |
@@ -116,6 +123,13 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 | `/omx/dynamixel_hardware_interface/dxl_state` | dynamixel_interfaces/DynamixelState | 드라이버 → arm_node | 모터별 힘 ON/OFF·오류 (원본은 힘 상태가 늘 false → 우리 패치로 실제 값) | 🟡 |
 | `/arm/run` | 액션 mobile_robot_interfaces/ArmRun | mission_node → arm_node | 저장 경로·계산한 자세·그 자리 열기 (예전 소켓 'run'). 보정 도구도 씀(`arm_link`, `setup` = 보정 범위) | 🟡 |
 | `/arm/home` | 서비스 Trigger | mission_node → arm_node | 찍어 둔 길로 home ("제자리로 가") | 🟡 |
+| `/arm/lend` | 서비스 SetBool | il_policy_node → arm_node | 모방학습 정책이 팔을 빌림(true)·돌려줌(false). 빌린 동안 `/arm/state` = `moving_policy`, 다른 팔 명령은 거절 (D40) | 🔴 시험 중 |
+| `/arm/lend_alive` | Bool | il_policy_node → arm_node | 빌린 동안 0.2초마다. 2초 끊기면 arm_node 가 거둠(stopped, 팔은 힘 유지) | 🔴 시험 중 |
+| `/policy/run` | 액션 mobile_robot_interfaces/RunPolicy | mission_node → il_policy_node | 칸별 모델로 잡기(grasp)·내려놓기(place)·멈춘 뒤 정리(retreat), 넣어줘 받기(receive: 손목 카메라로 공구 기다림)·쥐었나 확인(check). 팀 factory_msgs/RunPolicy 제안 + tool·slot | 🔴 시험 중 |
+| `/arm/policy_exec` | 액션 mobile_robot_interfaces/PolicyExec | il_policy_node(--executor cpp) → policy_executor(C++) | 잡기 따라가기를 C++ 에 맡김: 45 Hz(배속 곱)로 지금 동작을 따라가며 깊이·멂·시간·멈춰 검사, 쥠 고정. 결과 held/too_deep/too_far/timeout/slow/stopped (12-10, C++ 전환 ②) | 🔴 시험 중 |
+| `/arm/policy_chunk` | mobile_robot_interfaces/ActionChunk | il_policy_node → policy_executor | 정책 스텝마다 지금 동작 + 앞으로 할 동작(stamp + i·dt). 파이썬이 늦어도 C++ 가 제때 이어 감, 1초 넘게 없으면 slow | 🔴 시험 중 |
+| `/policy/camera_on` | Bool (TRANSIENT_LOCAL) | il_policy_node → hand_camera_node | true = 정책 노드가 위·손목 카메라를 씀 → 손 카메라는 장치를 놓음(USB 비움). 보내는 쪽이 없어지면 다시 엶 (D41) | 🔴 시험 중 |
+| `/voice/busy` | Bool | stt_node → il_policy_node | 음성 인식이 받아 적는 동안 true (GPU 를 씀). 정책이 멈춘 원인 기록용 (12-09) | 🔴 시험 중 |
 | `/omx/dynamixel_hardware_interface/set_dxl_torque` | 서비스 SetBool | arm_torque → 드라이버 | 힘 켜기/끄기. **끄기는 `arm_torque off` 로만 (home 에서만)** | 🟡 |
 | `/dynamixel_hardware_interface/set_dxl_data`, `reboot_dxl` | 서비스 | — | 우리 패치에선 **거절** (힘이 빠짐) | 🔴 쓰지 말 것 |
 
@@ -166,7 +180,7 @@ ros2_control 전환 중 (`mobile_robot_arm_control`, D23~D25, `robot arm_backend
 |---|---|
 | `/mission/state` | `IDLE` `CHECK` `PICK` `FIND_HAND` `FIT_DIST` `GIVE` `WAIT_TAKE` `RELEASE` `TURN_BACK` `PUT_BACK` `DONE` `FAILED` `STOPPED` (흐름 그림: `PRINCIPLES.md` 0-3) |
 | `/follow/state` | `OFF` `NO_TARGET` `APPROACH …` `ARRIVED …` `BLOCKED …` `LOST` `TIMEOUT` `ARM_BUSY <팔 상태>` (뒤에 숫자가 붙을 수 있음: 첫 단어로 판단) |
-| `/arm/state` | `idle` / 움직이는 중: `moving_support` `moving_done` `moving_run` `tracking` / 작업 중: `supporting` `holding` `stopped` `error` `offline` |
+| `/arm/state` | `idle` / 움직이는 중: `moving_support` `moving_done` `moving_run` `moving_policy`(정책이 팔을 씀, D40) `tracking` / 작업 중: `supporting` `holding` `stopped` `error` `offline` |
 
 - 바퀴 잠금과의 관계: 움직이는 중 → 바퀴 전부 막힘, 작업 중 → 다가가기·Nav2 만 막힘 (`mobile_robot_safety/README.md`)
 

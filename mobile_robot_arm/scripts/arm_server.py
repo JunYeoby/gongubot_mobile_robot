@@ -14,7 +14,7 @@
   status          : 상태 확인
   sense           : 그리퍼 위치(0~100)와 팔 밀림(마지막 목표 자세와의 최대 차이) 읽기. 가져와줘의 "잡았나"·"당겼나" 판단용
                     응답에 grip_pos, arm_dev 가 붙는다 (움직이는 중이면 없음)
-  run             : 이름 있는 경로 하나 실행 (가져와줘 임무용). {"cmd":"run","seq":"pick_driver","reverse":false,"after":"holding"}
+  run             : 이름 있는 경로 하나 실행 (가져와줘 임무용). {"cmd":"run","seq":"pick_slot1","reverse":false,"after":"holding"}
                     after: 끝난 뒤 상태. holding(공구를 든 채 힘 유지) / idle(home, 힘 OFF)
                     reverse: 경로를 거꾸로 (pick 을 거꾸로 = 공구를 칸에 도로 넣기). 경로 파일은 실행할 때마다 다시 읽음
 

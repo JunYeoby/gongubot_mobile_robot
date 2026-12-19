@@ -17,11 +17,16 @@
   <arg name="stt_device" default="cuda"/>
   <arg name="stt_model" default="large-v3-turbo"/>
   <arg name="tts_engine" default="edge"/>
+  <arg name="stt" default="true"/>   <!-- false = 마이크가 5090(ai_service)에 있을 때 (말하기는 그대로) -->
   <!-- 팔 -->
   <arg name="arm" default="true"/>
   <arg name="seq" default="cycle"/>
   <arg name="support_end" default="6"/>
   <arg name="arm_speed" default="1.5"/>
+  <!-- 모방학습 (D40): policy_slots:=2 (또는 '1,2') = 그 칸은 정책으로 잡음 (정책 노드를 따로 켜야 함).
+       arm_teleop:=true = 녹화 때와 같은 모터 설정. 둘 다 기본은 예전 그대로 (좌표로 집기, 기본 모터 설정) -->
+  <arg name="policy_slots" default="0"/>   <!-- 0 = 안 씀 (빈 문자열은 launch 파라미터로 못 넘김) -->
+  <arg name="arm_teleop" default="false"/>
   <!-- 팔 연결: ros2_control(기본, 12-07 실기 통과 D25) / lerobot(예전 소켓: 보정 도구 give_setup·give_sweep·pull_probe·reach_measure 쓸 때) -->
   <arg name="arm_backend" default="ros2_control"/>
   <!-- 조정값(당김·잡았나·기다리는 시간·카메라 위치)은 config/mobile_robot.yaml. 빌드 없이 시험: params_file:=$HOME/my.yaml -->
@@ -29,9 +34,19 @@
   <!-- 이리 와 (손 든 사람 인식 + 다가가기). 2026-12-02 부터 기본 켬: 건넴 거리 D 까지 오는 게 가져와줘의 앞 단계.
        바퀴 명령은 언제나 twist_mux(멈춤 잠금·팔 잠금)를 거침. 바퀴 없이 시험: dry_run:=true -->
   <arg name="follow" default="true"/>
-  <!-- 손 따라 건네기: 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요 -->
+  <!-- 손 따라 건네기: 아래 카메라로 손을 보고 몸(바퀴)을 돌리고 팔 높이를 맞춤. 바퀴를 쓰려면 브링업 필요.
+       12-14 D92 에서 잠깐 끔 → D93 (카메라 쉬기 고침·보정 다시) 뒤 실기에서 건네기·받기 모두 손 높이로 잘 됨 → D94 다시 기본 켬.
+       고정 높이로 하려면 hand_give:=false -->
   <arg name="hand_give" default="true"/>
   <arg name="dry_run" default="false"/>
+  <arg name="wheel_guard" default="wheel_guard"/>   <!-- C++ (12-10). 예전 파이썬 되돌리기는 12-17 지움 -->
+  <arg name="approach" default="approach_node"/>     <!-- C++ (12-10). 예전 파이썬 되돌리기는 12-17 지움 -->
+  <arg name="arm_node" default="arm_node"/>          <!-- C++ (12-14). 예전 파이썬 되돌리기는 12-17 지움 -->
+  <arg name="mission_node" default="mission_node"/>  <!-- C++ (12-14). 예전 파이썬 되돌리기는 12-17 지움 -->
+  <!-- 팀 서버 연결 (12-14, mobile_robot_link): TaskCommand → 임무, 결과 → TaskEvent·ModuleState. 서버·domain_bridge 가 모일 때 켬 -->
+  <arg name="link" default="false"/>
+  <!-- 현장 화면 (12-17 밤, mobile_robot_hmi): http://<노트북>:8090. 명령은 link 로 (link 꺼져 있으면 화면에 알람) -->
+  <arg name="hmi" default="true"/>
   <!-- 카메라 두 개 (2026-12-02, docs/ENGINEERING_LOG D12-20)
        앞(노트북 내장): 이리 와 = 손 든 사람 찾기·방향 → /person/target
        손(로봇 몸 아래 Lenovo, 거꾸로 달림 → 180° 돌림): 손 건네기 = 내민 손 높이 → /person/wrists. 임무 중에만 전부 인식, 평소엔 초당 1장
@@ -53,6 +68,8 @@
       <arg name="support_end" value="$(var support_end)"/>
       <arg name="speed" value="$(var arm_speed)"/>
       <arg name="backend" value="$(var arm_backend)"/>
+      <arg name="teleop" value="$(var arm_teleop)"/>
+      <arg name="arm_node" value="$(var arm_node)"/>
       <arg name="output" value="$(var out)"/>
       <arg name="server_output" value="screen"/>
     </include>
@@ -65,15 +82,19 @@
       <arg name="device" value="$(var stt_device)"/>
       <arg name="model" value="$(var stt_model)"/>
       <arg name="tts_engine" value="$(var tts_engine)"/>
+      <arg name="stt" value="$(var stt)"/>
       <arg name="output" value="$(var out)"/>
     </include>
   </group>
 
   <!-- 임무 노드: 가져와줘처럼 여러 단계 작업 지휘 -->
-  <node pkg="mobile_robot_mission" exec="mission_node" name="mission_node" output="$(var out)" if="$(var arm)">
+  <node pkg="mobile_robot_link" exec="link_node" name="mobile_robot_link" output="$(var out)" if="$(var link)"/>
+  <node pkg="mobile_robot_hmi" exec="hmi_node" name="mobile_robot_hmi" output="$(var out)" if="$(var hmi)"/>
+  <node pkg="mobile_robot_mission" exec="$(var mission_node)" name="mission_node" output="$(var out)" if="$(var arm)">
     <param from="$(var params_file)"/>
     <param name="hand_give" value="$(var hand_give)"/>
     <param name="arm_backend" value="$(var arm_backend)"/>
+    <param name="policy_slots" value="$(var policy_slots)"/>
   </node>
 
   <!-- 건네기 녹화: give_setup·가져와줘가 start/stop 을 보내면 ~/handover_logs 에 영상 + 프레임별 수치 -->
@@ -91,7 +112,8 @@
     <param from="$(find-pkg-share mobile_robot_safety)/config/twist_mux.yaml"/>
     <remap from="cmd_vel_out" to="/cmd_vel"/>
   </node>
-  <node pkg="mobile_robot_safety" exec="wheel_guard" name="wheel_guard" output="$(var out)">
+  <!-- wheel_guard: 12-10 부터 C++ (같은 이름·토픽·파라미터) -->
+  <node pkg="mobile_robot_safety" exec="$(var wheel_guard)" name="wheel_guard" output="$(var out)">
     <param name="use_arm" value="$(var arm)"/>
   </node>
 
@@ -102,8 +124,12 @@
       <param name="camera_name" value="$(var front_camera_name)"/>
       <param name="video_device" value="$(var front_video_device)"/>
       <param name="rotate180" value="false"/>
-      <param name="model" value="yolo11n-pose.pt"/>
+      <param name="model" value="$(find-pkg-share mobile_robot_perception)/models/yolo11n-pose.pt"/>
       <param name="select_window" value="8.0"/>   <!-- "이리 와" 를 들은 뒤 8초 동안만 손 든 사람을 고른다 -->
+      <!-- 집는 동안(PICK)은 초당 1장만: GPU 를 정책(모방학습)에 비워 줌 (12-09 실기: 정책 추론이 느려 멈춤). 이리 와는 PICK 일 때 안 씀 -->
+      <param name="active_topic" value="/mission/state"/>
+      <param name="idle_states" value="['PICK']"/>
+      <param name="start_active" value="true"/>
       <param name="diag_name" value="perception_front"/>
       <remap from="/person/wrists" to="/front/person/wrists"/>
       <remap from="/person/debug_image/compressed" to="/front/person/debug_image/compressed"/>
@@ -118,9 +144,13 @@
       <param name="camera_name" value="$(var hand_camera_name)"/>
       <param name="video_device" value="$(var video_device)"/>
       <param name="rotate180" value="$(var camera_rotate180)"/>
-      <param name="model" value="yolo11n-pose.pt"/>
+      <param name="model" value="$(find-pkg-share mobile_robot_perception)/models/yolo11n-pose.pt"/>
       <param name="diag_name" value="perception"/>
       <param name="active_topic" value="/mission/state"/>
+      <!-- 보정 도구·녹화가 "start" 를 보내면 임무가 아니어도 전부 인식 (12-14: 초당 1장이라 give_sweep 이 손을 하나도 못 잼) -->
+      <param name="wake_topic" value="/handover/record"/>
+      <!-- 집는 동안 정책 노드가 위·손목 카메라를 쓰면 손 카메라는 장치를 놓음 (USB 허브 하나에 영상 2대까지, D41) -->
+      <param name="release_topic" value="/policy/camera_on"/>
       <remap from="/person/target" to="/hand_cam/person/target"/>
       <remap from="/person/select" to="/hand_cam/person/select"/>
       <remap from="/person/reset" to="/hand_cam/person/reset"/>
@@ -136,7 +166,8 @@
   </group>
 
   <group if="$(var follow)">
-    <node pkg="mobile_robot_approach" exec="approach_node" name="approach_node" output="$(var out)">
+    <!-- approach_node: 12-10 부터 C++ (같은 이름·토픽·파라미터) -->
+    <node pkg="mobile_robot_approach" exec="$(var approach)" name="approach_node" output="$(var out)">
       <param name="dry_run" value="$(var dry_run)"/>
       <!-- 바로 /cmd_vel 로 보내지 않고 twist_mux 를 거친다 -->
       <param from="$(var params_file)"/>

@@ -5,6 +5,7 @@
   <xacro:arg name="port_name" default="/dev/omx_follower"/>
   <xacro:arg name="use_mock_hardware" default="false"/>
   <xacro:arg name="torque" default="false"/>
+  <xacro:arg name="teleop" default="false"/>
   <xacro:arg name="mount_xyz" default="0 0 0"/>
   <xacro:arg name="mount_rpy" default="0 0 0"/>
 
@@ -28,5 +29,5 @@
   <link name="end_effector_link"/>
 
   <xacro:mobile_robot_arm_system name="mobile_robot_arm"
-      port_name="$(arg port_name)" use_mock_hardware="$(arg use_mock_hardware)" torque="$(arg torque)"/>
+      port_name="$(arg port_name)" use_mock_hardware="$(arg use_mock_hardware)" torque="$(arg torque)" teleop="$(arg teleop)"/>
 </robot>

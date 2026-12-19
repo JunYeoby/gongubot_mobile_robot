@@ -1,5 +1,13 @@
 # mobile_robot_mission — 임무층 ("가져와줘")
 
+## 지금 (12-14, C++ 전환 ⑤)
+- 기본 임무 노드 = **C++ `mission_node`** (`src/mission_node.cpp`): 이름·토픽·액션·파라미터가 파이썬과 같음 → launch·mobile_robot.yaml 그대로.
+  판단은 ROS 없는 `mission_core`: `fetch_mission` (가져와줘·넣어줘·정리 상태 머신), `handover` (손 고르기·높이), `mission_logic` (당김·요청·steer·Stall), `json`.
+- 같은지 확인: `tests/mission_golden.py` 가 파이썬 임무를 가짜 io 로 돌려 **부른 순서·인자·받은 답**을 모두 기록 → `test/mission_golden.json`
+  → `test/test_mission_core.cpp` 가 C++ 임무에 그 기록을 되돌려 주며 한 호출씩 비교 (말·사건·로그·팔 명령·임무 기록까지).
+- 되돌리기 실행 파일(mission_node_py)은 12-17 지움. 패키지는 ament_cmake (C++ + `ament_python_install_package`).
+
+
 여러 단계로 이루어진 작업의 **순서와 실패 대처**를 맡는다. 각 기능(팔·바퀴)은 순서를 모르고, 이 노드가 지휘한다.
 
 ```
@@ -106,7 +114,7 @@ ros2 topic echo /mission/state      # 상태 변화 보기
 - 나중에: 노트북 카메라로 "손이 그리퍼 근처에 있음"까지 같이 보면 잘못 놓는 일이 더 줄어듦
 - 노트북 카메라 확인 (2026-11-27): 건넴 자세에서 그리퍼 끝과 사람 손·상반신이 같이 보임 → 마지막 손 보정과 "손이 공구에 닿음" 확인은 노트북 카메라(YOLO 손목)로 가능
 
-## 손 건네기 (`hand_give:=true`, 기본 켜짐)
+## 손 건네기 (`hand_give:=true`, 기본 켜짐 — D94. 고정 높이는 `hand_give:=false`)
 
 아래 카메라(Lenovo)로 받는 사람의 손 높이를 **한 번** 보고 건넨다. IK 는 쓰지 않는다. 팔을 뻗은 채로는 바퀴를 움직이지 않는다.
 
@@ -117,7 +125,7 @@ ros2 topic echo /mission/state      # 상태 변화 보기
 - 팔 서버의 `track`(따라가기) 명령은 남아 있지만 임무는 쓰지 않는다.
 
 준비 (환경이 바뀌면 이것만 다시)
-1. `robot hand_give:=true`, 공구 없이, 팔은 home → 다른 터미널에서 `ros2 run mobile_robot_calibration give_setup`
+1. `robot`, 공구 없이, 팔은 home → 다른 터미널에서 `ros2 run mobile_robot_calibration give_setup` (팔 노드면 w/x 한 칸씩, 카메라 선이 당기기 전 높이를 위 끝으로)
    - 팔이 건넴 자세로 감 → **w 꾹 = 위로, x 꾹 = 아래로, 떼면 멈춤** (팔 서버 `jog`: 속도·가속 제한, 0.5초 안 오면 스스로 멈춤)
    - 위 끝에서 손바닥을 그리퍼 앞에 대고 Enter (팔 자세 + 손목 y + 가로 위치 + 어깨 폭), 아래 끝에서 Enter (손 안 보이면 화면 아래 끝)
    - 결과: 손목 y 두 점 ↔ 팔 자세 두 개. 기록은 `~/handover_logs/setup-날짜/setup.log`

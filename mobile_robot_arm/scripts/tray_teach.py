@@ -14,12 +14,12 @@
   python tray_teach.py go pick 3             # pick 의 3번 웨이포인트로 이동
   python tray_teach.py nudge pick 3 wrist_flex 4   # 3번 점을 고쳐서 이동+저장
   python tray_teach.py teach cycle --keep 6  # 1~6번은 두고 7번부터 다시 저장
-  python tray_teach.py teach pick_driver give release   # 이어 찍기: n=다음 경로 (팔 힘 유지)
+  python tray_teach.py teach pick_slot1 give release   # 이어 찍기: n=다음 경로 (팔 힘 유지)
   python tray_teach.py retake cycle 5        # 5번 점을 리더로 다시 잡기
   python tray_teach.py add cycle 5           # 5번 뒤에 새 점 넣기 (리더로)
   python tray_teach.py del cycle 5           # 5번 점 지우기
   python tray_teach.py slow cycle 5 on       # 5번 점까지 천천히 (off 면 보통)
-  python tray_teach.py grip pick_driver 4 close   # 4번 점부터 꽉 쥐기 (open = 여기서 열기, none = 표시 지우기)
+  python tray_teach.py grip pick_slot1 4 close   # 4번 점부터 꽉 쥐기 (open = 여기서 열기, none = 표시 지우기)
   teach 중 입력: c = 저장 + 여기서 꽉 쥐기 (그 뒤로는 리더 그리퍼와 상관없이 최대 힘), o = 저장 + 여기서 열기
   python tray_teach.py off                   # 팔 힘 빼기 (팔이 떨어지니 손으로 받칠 것)
 
@@ -40,7 +40,7 @@ import time
 
 from lerobot.robots.omx_follower import OmxFollower, OmxFollowerConfig
 
-FILE = os.path.expanduser('~/tray_seq.json')
+FILE = (os.environ.get('TRAY_SEQ') or os.path.expanduser('~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm/config/tray_seq.json'))   # 저장소 (12-17)
 MOTORS = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll', 'gripper']
 ARM = MOTORS[:-1]
 VEL_NORMAL, VEL_FINE = 20.0, 5.0             # 단위/초 (약 36°/s, 9°/s), 가장 많이 움직이는 모터 기준
@@ -145,8 +145,16 @@ def tag(w):
     return (' (천천히)' if w['slow'] else '') + {'close': ' [꽉 쥐기]', 'open': ' [열기]'}.get(w.get('grip'), '')
 
 
+LEADER_WRIST = 0.0   # 12-18 --leader-wrist: 리더 손목을 이만큼[단위] 더 돌린 것으로 읽음 (팔로워 집게만 돌아감, 저장값은 팔로워 실제 자세)
+_woff = [0.0]        # 지금 더하는 양: 켤 때 한 번에 돌지 않게 초당 60단위(90° 에 약 0.8초)로
+
+
 def leader_action(t, closed):
     act = t.get_action()
+    step = 60.0 / HZ
+    _woff[0] += max(-step, min(step, LEADER_WRIST - _woff[0]))
+    if _woff[0]:
+        act['wrist_roll.pos'] = max(-95.0, min(95.0, float(act['wrist_roll.pos']) + _woff[0]))
     if closed:
         act['gripper.pos'] = GRIP_FIRM                 # 꽉 쥐는 중에는 리더 그리퍼 대신 최대 힘으로
     return act
@@ -163,11 +171,14 @@ def closed_after(pts):
 PROFILE_RPM = 30.0
 
 
-def apply_profile(r, rpm=PROFILE_RPM):
-    """팔 관절(그리퍼 제외)에 속도 상한. 못 쓰면 경고만 (예전처럼 무제한)."""
+def apply_profile(r, rpm=PROFILE_RPM, skip=()):
+    """팔 관절(그리퍼 제외)에 속도 상한. 못 쓰면 경고만 (예전처럼 무제한).
+    skip: 상한을 풀 관절 (12-18: 리더로 따라갈 때 손목 회전만 굼뜸 — teleoperate(상한 없음)는 빠름 → 따라가기에선 wrist_roll 뺌)"""
     raw = int(round(rpm / 0.229))
     try:
-        for m in ARM:
+        for m in skip:
+            r.bus.write('Profile_Velocity', m, 0, normalize=False)     # 0 = 상한 없음 (teleoperate 와 같음)
+        for m in [x for x in ARM if x not in skip]:
             r.bus.write('Profile_Velocity', m, raw, normalize=False)
         got = int(r.bus.read('Profile_Velocity', ARM[0], normalize=False))
         print(f'  모터 속도 상한: {got * 0.229:.0f} rpm (팔 관절)')
@@ -175,11 +186,14 @@ def apply_profile(r, rpm=PROFILE_RPM):
         print('  ⚠ 모터 속도 상한을 못 걸었음 (소프트웨어 제한만):', e)
 
 
-def follower(a):
+FOLLOW_FREE = ('wrist_roll',)   # 리더로 따라갈 때(teach·retake·arm_grip) 속도 상한을 풀 관절. 이음매까지 177° 라 한 바퀴 사고 위험 낮음
+
+
+def follower(a, skip=()):
     # 끝나거나 Ctrl+C 해도 팔이 힘을 유지 (트레이를 든 채 떨어지지 않게)
     r = OmxFollower(OmxFollowerConfig(port=a.follower_port, id=a.follower_id, disable_torque_on_disconnect=False))
     r.connect()
-    apply_profile(r)
+    apply_profile(r, skip=skip)
     return r
 
 
@@ -244,8 +258,13 @@ def safe_end(r, d=None, grip=None):
 
 
 def now(r):
-    o = r.get_observation()
-    return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
+    # 모터만 읽음 (카메라가 붙은 팔로워에서 get_observation 은 카메라가 늦으면 예외 → 내려놓기·힘 처리가 멈춤, D29 검토)
+    bus = getattr(r, 'bus', None)
+    if bus is None:                                    # 테스트용 가짜 팔
+        o = r.get_observation()
+        return {m: round(float(o[f'{m}.pos']), 2) for m in MOTORS}
+    o = bus.sync_read('Present_Position')
+    return {m: round(float(o[m]), 2) for m in MOTORS}
 
 
 # ±100 = ±180°. 관절이 이 경계를 넘어가 있으면(힘 빠진 사이 손으로 밀리거나 처져서) 값이 +100 ↔ -100 으로 뒤집히고,
@@ -354,7 +373,7 @@ def teach(a, d):
         t.connect()
     except Exception as e:
         sys.exit(f'리더 팔 연결 안 됨 ({a.leader_port}): USB·전원 확인. 팔로워는 건드리지 않았습니다.\n  {e}')
-    r = follower(a)
+    r = follower(a, skip=FOLLOW_FREE)                  # 리더 따라가기: 손목 회전은 상한 없이 (굼뜸)
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
     held = False                                       # 앞 경로가 꽉 쥔 채 끝났으면 다음 경로도 쥔 채 시작
@@ -422,7 +441,7 @@ def capture(a, msg):
         t.connect()
     except Exception as e:
         sys.exit(f'리더 팔 연결 안 됨 ({a.leader_port}): USB·전원 확인. 팔로워는 건드리지 않았습니다.\n  {e}')
-    r = follower(a)
+    r = follower(a, skip=FOLLOW_FREE)                  # 리더 따라가기: 손목 회전은 상한 없이 (굼뜸)
     q = queue.Queue()
     threading.Thread(target=lambda: [q.put(l.strip()) for l in sys.stdin], daemon=True).start()
     print(msg + '  Enter=저장  s=저장(천천히)  c=꽉 쥐기  o=열기  q=취소')
@@ -485,7 +504,10 @@ def main():
     ap.add_argument('--follower-id', default='omx_follower_arm')
     ap.add_argument('--leader-port', default='/dev/omx_leader')
     ap.add_argument('--leader-id', default='omx_leader_arm')
+    ap.add_argument('--leader-wrist', type=float, default=0.0, help='리더 손목을 이 각도[°]만큼 더 돌린 것으로 읽음 (90 = 오픈암 트레이)')
     a = ap.parse_args()
+    global LEADER_WRIST
+    LEADER_WRIST = a.leader_wrist / 1.8              # ° → LeRobot 단위
     d = load()
 
     if a.cmd == 'list':

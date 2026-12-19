@@ -16,7 +16,7 @@ twist_mux 규칙 (Jazzy 4.5 소스 확인, topic_handle.hpp)
 from dataclasses import dataclass, field
 
 # 팔 상태 (arm_bridge /arm/state)
-ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'tracking')   # 팔이 실제로 움직이는 중 → 바퀴 전부 막음
+ARM_MOVING = ('moving_support', 'moving_done', 'moving_run', 'moving_policy', 'tracking')   # 팔이 실제로 움직이는 중 → 바퀴 전부 막음
 ARM_BUSY = ARM_MOVING + ('supporting', 'holding', 'stopped', 'error', 'offline')   # 작업 중 → 다가가기·Nav2 막음
 ARM_FREE = ('idle',)
 

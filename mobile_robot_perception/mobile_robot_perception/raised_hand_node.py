@@ -27,6 +27,7 @@ from std_msgs.msg import Header, String
 from std_srvs.srv import Trigger
 from ultralytics import YOLO
 from mobile_robot_interfaces.msg import PersonTarget
+from mobile_robot_perception.wake import wake_until
 
 from .camera import Camera
 from .hand_raise import RaiseTracker, bearing_deg, raise_score, torso_x
@@ -92,8 +93,17 @@ class RaisedHandNode(Node):
         self.active_topic = p('active_topic', '').value
         self.idle_states = set(p('idle_states', ['IDLE']).value)
         self.idle_period = 1.0 / max(p('idle_rate', 1.0).value, 0.1)
-        self.active = not self.active_topic
+        # start_active: 상태를 받기 전 처음 값. 앞 카메라는 임무가 없어도(arm:=false) 이리 와를 해야 해서 true (D41)
+        self.active = bool(p('start_active', not self.active_topic).value)
+        self.active_t = 0.0                            # 쉬기↔전부 바뀐 시각 (인식 장수를 새로 셈)
+        # 깨우기 (12-14): wake_topic 에 "start …" 가 오면 상태와 상관없이 전부 인식, "stop" 까지 (최대 WAKE_MAX_SEC)
+        self.wake_topic = p('wake_topic', '').value
+        self.wake_t = 0.0
         self.last_proc = 0.0
+        # 카메라 넘겨주기 (D41): release_topic(Bool) 이 true 인 동안 장치를 놓아 USB 대역폭을 비움 (정책 노드가 위·손목 카메라를 씀).
+        # 보내는 쪽이 없어지면(정책 노드가 꺼짐) 다시 엶. '' 이면 안 씀
+        self.release_topic = p('release_topic', '').value
+        self.release_want = False
         model = p('model', 'yolo11n-pose.pt').value
 
         self.get_logger().info(f'YOLO 모델 불러오는 중: {model}')
@@ -124,17 +134,69 @@ class RaisedHandNode(Node):
         if self.active_topic:
             latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
             self.create_subscription(String, self.active_topic, self.on_active, latched)
+        if self.wake_topic:
+            self.create_subscription(String, self.wake_topic, self.on_wake, 10)
+        if self.release_topic and self.cam is not None:
+            from std_msgs.msg import Bool
+            latched_b = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL, reliability=ReliabilityPolicy.RELIABLE)
+            self.create_subscription(Bool, self.release_topic, self.on_release, latched_b)
+            self.create_timer(1.0, self.check_release)
         self.create_service(Trigger, '/person/select', self.on_select)
         self.create_service(Trigger, '/person/reset', self.on_reset)
         self.get_logger().info(f'준비 완료 (카메라: {self.source})')
         self.pub_event = self.create_publisher(String, '/robot/event', 10)
         # '카메라 준비'는 event_console 의 준비 점검이 /person/wrists 를 보고 찍음 (켜자마자 보낸 한 줄은 놓칠 수 있었음)
 
+    def on_release(self, m):
+        self.release_want = bool(m.data)
+        self.check_release()
+
+    def check_release(self):
+        """원하는 상태(놓기/열기)와 카메라 상태가 다르면 맞춤. 열기는 1~2초 걸려 따로 스레드 (실패하면 1초 뒤 다시).
+        놓은 동안은 /person/wrists 로 1초마다 paused=true 를 보냄: 노드는 살아 있고 '일부러 놓음'이라는 표시
+        (사건 콘솔이 '신호 끊김'으로 오해하지 않게, 임무는 paused 면 손 카메라가 아직 준비 안 된 것으로)."""
+        if self.cam.paused:
+            self.pub_wr.publish(String(data=json.dumps({'t': time.time(), 'w': 640, 'h': 480, 'people': [], 'paused': True})))
+        want = self.release_want and self.count_publishers(self.release_topic) > 0
+        if want and not self.cam.paused:
+            self.get_logger().info(f'손 카메라 놓음 ← {self.release_topic} (다른 카메라가 USB 를 씀)')
+            threading.Thread(target=self.cam.pause, daemon=True).start()
+        elif not want and self.cam.paused and not getattr(self, 'resuming', False):
+            self.resuming = True
+
+            def go():
+                try:
+                    if self.cam.resume():
+                        self.get_logger().info('손 카메라 다시 엶')
+                        self.resume_fails = 0
+                    else:                                  # 화면에 보이게 (경고 이상만 콘솔에 뜸): 대개 허브에 영상이 이미 2대
+                        self.resume_fails = getattr(self, 'resume_fails', 0) + 1
+                        if self.resume_fails >= 3:
+                            self.get_logger().warn('손 카메라를 다시 못 엶 (영상이 안 옴) → 위·손목 카메라를 쥔 프로그램 확인 '
+                                                   '(il_cam·il_run 등, fuser -v /dev/video*). 허브에는 영상 2대까지',
+                                                   throttle_duration_sec=15.0)
+                finally:
+                    self.resuming = False
+            threading.Thread(target=go, daemon=True).start()
+
     def on_active(self, m):
         active = m.data not in self.idle_states
         if active != self.active:
             self.get_logger().info(f'인식 {"전부" if active else f"쉬기 (초당 {1 / self.idle_period:.0f}장)"} ← {self.active_topic} {m.data}')
         self.active = active
+        if active != getattr(self, '_active_prev', None):
+            self.active_t, self._active_prev = time.time(), active
+
+    def on_wake(self, m):
+        before = self.busy()
+        self.wake_t = wake_until(m.data, time.time(), self.wake_t)
+        if self.busy() != before:
+            self.active_t = time.time()
+            self.get_logger().info(f'인식 {"전부" if self.busy() else "원래대로"} ← {self.wake_topic} {m.data}')
+
+    def busy(self):
+        """전부 인식할 때: 임무 중이거나, 깨우기(보정·녹화) 중."""
+        return self.active or time.time() < self.wake_t
 
     def selecting(self, now):
         return self.select_window <= 0 or now < self.select_until
@@ -168,11 +230,13 @@ class RaisedHandNode(Node):
         n, t_log, drop0 = 0, time.time(), 0
         while rclpy.ok() and self.cam is not None:
             got = self.cam.buf.get(timeout=1.0)
+            settling = time.time() - self.cam.changed_t < 3.0     # 놓거나 다시 연 직후 (다시 열기·노출 맞추기 1~2초)
             if got is None:
-                self.get_logger().warn('카메라 영상이 1초 넘게 안 옴', throttle_duration_sec=5.0)
+                if not self.cam.paused and not settling:   # 일부러 놓은 동안·다시 여는 중은 경고 안 함
+                    self.get_logger().warn('카메라 영상이 1초 넘게 안 옴', throttle_duration_sec=5.0)
                 continue
             frame, stamp, _ = got
-            if not self.active and time.time() - self.last_proc < self.idle_period:
+            if not self.busy() and time.time() - self.last_proc < self.idle_period:
                 continue                               # 쉬는 중: 카메라만 읽고 버림
             self.last_proc = time.time()
             header = Header()
@@ -186,11 +250,13 @@ class RaisedHandNode(Node):
                     return
                 self.get_logger().error(f'인식 실패: {e!r}', throttle_duration_sec=5.0)
             n += 1
+            if max(self.cam.changed_t, self.active_t) > t_log:   # 10초 안에 놓음·다시 엶·쉬기 바뀜 → 장수가 섞임, 새로 셈
+                n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
             if time.time() - t_log >= 10.0:
                 dt = time.time() - t_log
                 line = f'인식 {n / dt:.1f}장/s, 못 따라가 버린 장 {self.cam.buf.dropped - drop0}'
-                diag(line + ('' if self.active else ' (쉬는 중)'), self.diag_name)   # 10초마다 숫자는 파일로만
-                if self.active and n / dt < 8.0:                      # 느려졌을 때만 터미널에 (손 찾기·건네기가 늦어짐)
+                diag(line + ('' if self.busy() else ' (쉬는 중)'), self.diag_name)   # 10초마다 숫자는 파일로만
+                if self.busy() and n / dt < 8.0:                      # 느려졌을 때만 터미널에 (손 찾기·건네기가 늦어짐)
                     self.get_logger().warn(f'카메라 인식이 느려짐: {line}', throttle_duration_sec=30.0)
                 n, t_log, drop0 = 0, time.time(), self.cam.buf.dropped
 

@@ -89,7 +89,10 @@ def test_arm_node_never_uses_torque_dropping_services_and_launch_switch():
     src = open(os.path.join(ROOT, 'mobile_robot_arm/mobile_robot_arm/arm_node.py')).read()
     assert 'set_dxl_data' not in src and 'reboot_dxl' not in src
     lx = open(os.path.join(ROOT, 'mobile_robot_arm/launch/arm.launch.xml')).read()
-    assert '<arg name="backend" default="ros2_control"/>' in lx and 'exec="arm_node"' in lx
+    assert '<arg name="backend" default="ros2_control"/>' in lx and 'exec="$(var arm_node)"' in lx
+    assert '<arg name="arm_node" default="arm_node"/>' in lx              # 기본 C++ (12-14), 되돌리기 arm_node_py
+    cpp = open(os.path.join(ROOT, 'mobile_robot_arm/src/arm_node.cpp')).read()
+    assert 'set_dxl_data' not in cpp and 'reboot_dxl' not in cpp
     y = open(os.path.join(ROOT, 'mobile_robot_arm_control/config/controllers.yaml')).read()
     # 팔·그리퍼 컨트롤러 따로 (검토 B1): 팔을 멈춰도 그리퍼 목표(꽉)를 '잰 자세'로 바꾸지 않게
     assert 'joints: [joint1, joint2, joint3, joint4, joint5]' in y and 'joints: [gripper_joint_1]' in y
@@ -154,3 +157,30 @@ def test_calibration_tools_use_arm_link_and_setup_range():
         assert 'make_call(node)' in s and 'arm_client import send' not in s, f
     act = open(os.path.join(os.path.dirname(__file__), '..', 'mobile_robot_interfaces', 'action', 'ArmRun.action')).read()
     assert '\nbool setup' in act
+
+
+def test_lend_rules_and_path_slice_for_policy():
+    """D40: 정책에 팔 빌려주기 (칸 위에서 holding 일 때만), 경로 일부, 정책 뒤 그리퍼 기억."""
+    assert core.lend_refusal('holding', False) == ''
+    assert core.lend_refusal('idle', False) and core.lend_refusal('holding', True)
+    assert core.lend_refusal('moving_policy', False)
+    path = list(range(1, 9))
+    assert core.slice_path(path, 1, 3) == [1, 2, 3]                 # 칸 위(3번)까지
+    assert core.slice_path(path, 7, 0) == [7, 8]                    # 7번부터 끝까지
+    assert core.slice_path(path[::-1], 6, 0) == [3, 2, 1]           # 거꾸로 6번 = 칸 위부터 home
+    assert core.lend_grip_cmd(50.0) == core.GRIP_FIRM and core.lend_grip_cmd(56.0) == core.GRIP_OPEN
+    assert core.held('holding', 'run', core.GRIP_FIRM) and not core.held('idle', 'run', core.GRIP_FIRM)
+    assert core.held('holding', 'policy', core.GRIP_FIRM)
+    assert not core.held('holding', 'policy', core.GRIP_OPEN)       # 빈손으로 끝남 → 열린 채로 다시 집기
+
+
+def test_direct_path_allows_poses_near_taught_slot_paths():
+    """D55: 칸 위보다 조금 위처럼 찍어 둔 칸 경로 근처는 계산한 자세로 보낼 수 있음, 그 범위 밖은 여전히 거부."""
+    from mobile_robot_arm import arm_core as core
+    q = lambda lift: {'shoulder_pan': 0.0, 'shoulder_lift': lift, 'elbow_flex': 0.0, 'wrist_flex': 0.0, 'wrist_roll': 0.0, 'gripper': 50.0}
+    d = {'give': [{'q': q(40.0)}], 'pick_slot1': [{'q': q(10.0)}, {'q': q(0.0)}]}
+    cur = q(40.0)
+    near = {m: v for m, v in q(-2.7).items() if m != 'gripper'}
+    far = {m: v for m, v in q(-20.0).items() if m != 'gripper'}
+    assert core.direct_path(d, cur, [(near, None, True)], 50.0)[0] is not None      # 0 - 3 = -3 까지
+    assert core.direct_path(d, cur, [(far, None, True)], 50.0)[0] is None

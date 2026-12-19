@@ -1,9 +1,9 @@
 """ros2_control 로 팔 움직이기 (3단계 시험용). arm_control.launch.py torque:=true motion:=true 가 켜져 있어야 함.
 
   ros2 run mobile_robot_arm arm_move nudge joint1 0.15      # 관절 하나를 0.15 rad 움직였다가 되돌림 (최대 0.3)
-  ros2 run mobile_robot_arm arm_move path pick_driver        # ~/tray_seq.json 경로 재생 (팔 관절만, 그리퍼는 그대로)
-  ros2 run mobile_robot_arm arm_move path pick_driver --reverse
-  ros2 run mobile_robot_arm arm_move path pick_driver --speed 0.5   # 두 배 느리게 (1.0 넘게는 안 됨)
+  ros2 run mobile_robot_arm arm_move path pick_slot1        # mobile_robot_arm/config/tray_seq.json 경로 재생 (팔 관절만, 그리퍼는 그대로)
+  ros2 run mobile_robot_arm arm_move path pick_slot1 --reverse
+  ros2 run mobile_robot_arm arm_move path pick_slot1 --speed 0.5   # 두 배 느리게 (1.0 넘게는 안 됨)
 
 안전
   - 속도·모양은 지금 팔 서버(tray_teach.move)와 같게: 점마다 멈췄다 출발(시작·끝 속도 0),
@@ -22,7 +22,7 @@ import time
 from mobile_robot_arm import topics
 from mobile_robot_arm.joint_units import JOINTS, lerobot_to_rad
 
-SEQ_FILE = os.path.expanduser('~/tray_seq.json')
+SEQ_FILE = (os.environ.get('TRAY_SEQ') or os.path.expanduser('~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm/config/tray_seq.json'))   # 저장소 (12-17)
 ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll']
 NAMES = [JOINTS[m] for m in ARM]                        # joint1..joint5
 UNIT = math.pi / 100                                    # LeRobot 1 단위 [rad]

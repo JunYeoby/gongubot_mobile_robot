@@ -26,6 +26,8 @@ def generate_launch_description():
         DeclareLaunchArgument('rviz', default_value='false'),
         # 이름공간: 빅핑키 bringup 의 /robot_description·/joint_states 와 섞이지 않게 (12-07 실기, mobile_robot_arm/topics.py)
         DeclareLaunchArgument('namespace', default_value='omx'),
+        DeclareLaunchArgument('teleop', default_value='false',
+                              description='리더로 따라하기(모방학습 녹화): 모터 속도 상한 없음 + 팔꿈치 게인 LeRobot 과 같게'),
         DeclareLaunchArgument('output', default_value='screen', description='robot 에선 own_log (화면엔 사건만)'),
     ]
     out = LaunchConfiguration('output')
@@ -35,6 +37,7 @@ def generate_launch_description():
         ' port_name:=', LaunchConfiguration('port'),
         ' use_mock_hardware:=', LaunchConfiguration('mock'),
         ' torque:=', LaunchConfiguration('torque'),
+        ' teleop:=', LaunchConfiguration('teleop'),
     ]), value_type=str)
     controllers = PathJoinSubstitution([pkg, 'config', 'controllers.yaml'])
 

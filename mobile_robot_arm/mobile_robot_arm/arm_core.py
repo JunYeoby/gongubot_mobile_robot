@@ -14,7 +14,7 @@ import os
 
 from mobile_robot_arm.joint_units import JOINTS, lerobot_to_rad
 
-FILE = os.path.expanduser('~/tray_seq.json')
+FILE = (os.environ.get('TRAY_SEQ') or os.path.expanduser('~/vicpinky_ws/src/vicpinky_voice/mobile_robot_arm/config/tray_seq.json'))   # 저장소 (12-17)
 ARM = ['shoulder_pan', 'shoulder_lift', 'elbow_flex', 'wrist_flex', 'wrist_roll']
 MOTORS = ARM + ['gripper']
 NAMES = [JOINTS[m] for m in MOTORS]       # joint1..joint5, gripper_joint_1
@@ -80,7 +80,7 @@ def load_path(d, name, reverse=False, holding=False):
 
 
 def home_pose(d):
-    for name in ('cycle', 'pick_driver', 'pick'):
+    for name in ('cycle', 'pick_slot1', 'pick_slot2', 'pick_driver', 'pick'):
         if d.get(name):
             return d[name][0]['q']
     for v in d.values():
@@ -104,10 +104,13 @@ def wrap_risk(cur, target):
 
 
 def envelope(d, cur=None):
-    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ hard(관절). 없으면 None."""
+    """give_grid·give 자세(+지금 자세) 상자 ± DIRECT_MARGIN, |관절| ≤ hard(관절). 없으면 None.
+    칸 경로(pick_*)의 점도 넣음 (D55): 칸 위보다 조금 위·들고 있는 자세처럼 찍어 둔 칸 경로 근처를 계산해서 보낼 때.
+    여전히 '찍어 둔 자세들의 범위' 안만 (관절마다 가장 작은~가장 큰 값 ± 3)."""
     ref = [w['q'] for w in d.get('give_grid', [])] + [w['q'] for w in d.get('give', [])]
     if not ref:
         return None
+    ref += [w['q'] for n, pts in d.items() if n.startswith('pick_') and isinstance(pts, list) for w in pts if 'q' in w]
     if cur is not None:
         ref.append(cur)
     return {m: (max(-hard(m), min(q[m] for q in ref) - DIRECT_MARGIN),
@@ -216,3 +219,40 @@ def dist(a, b):
 
 def sanitize(x):
     return None if x is None or (isinstance(x, float) and math.isnan(x)) else x
+
+
+# ---------- 모방학습 정책에 팔 빌려주기 (D40) ----------
+def slice_path(path, start=1, end=0):
+    """경로의 start 번 점부터 end 번 점까지 (1부터, end 0 = 끝까지). 예: pick_slot2 를 칸 위(3번)까지만 = start 1, end 3."""
+    s = max(0, int(start or 1) - 1)
+    e = int(end or 0)
+    return path[s:e] if e > 0 else path[s:]
+
+
+def lend_refusal(state, busy, kind=''):
+    """정책 노드에 팔을 빌려줄 수 없는 이유 ('' = 빌려줌). 칸 위(p3)에서 힘을 유지한 채(holding) 서 있을 때,
+    또는 정책이 쓰던 중에 거둬 가서 멈춘 상태(stopped, kind=policy)일 때 = 정책 노드가 정리(열고 칸 위로)할 수 있게 (12-09 실기)."""
+    if busy:
+        return '아직 움직이는 중'
+    if state == 'moving_policy':
+        return '이미 정책이 팔을 쓰는 중'
+    if state == 'stopped' and kind == 'policy':
+        return ''
+    if state != 'holding':
+        return f'지금({state})은 빌려줄 수 없음: 칸 위에서 힘을 유지한 채(holding)여야 함'
+    return ''
+
+
+def lend_grip_cmd(grip_pos):
+    """돌려받을 때의 그리퍼 기억값: 덜 열려 있으면(공구를 쥠) 꽉(GRIP_FIRM) 그대로, 아니면 연 값."""
+    return GRIP_FIRM if grip_pos < GRIP_OPEN - 4 else GRIP_OPEN
+
+
+def held(state, kind, grip_cmd):
+    """경로를 '쥐고 있음'(닫힌 그리퍼)으로 시작할까. 예전엔 holding 이면 늘 그랬음.
+    정책이 빈손으로 끝나 칸 위에서 열린 채 holding 이면 아님 → 좌표로 다시 집을 때 열린 채 내려감 (D40)."""
+    if state != 'holding':
+        return False
+    if kind == 'policy':
+        return grip_cmd is not None and grip_cmd <= GRIP_FIRM + 0.5
+    return True
