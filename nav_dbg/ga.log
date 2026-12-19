@@ -1,9 +1,0 @@
-Waiting for an action server to become available...
-Sending goal:
-     area: openarm
-skip_dock: true
-
-Goal accepted with ID: 70bb34b2632c4516a23a633684fe74da
-
-Canceling goal...
-Executor is already spinning

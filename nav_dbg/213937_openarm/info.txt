@@ -1,1 +1,0 @@
-시작 21:39:37, 끝 21:40:09, 자리 openarm, skip_dock true

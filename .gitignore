@@ -12,3 +12,8 @@ log/
 /*.png
 mobile_robot_*/**/*.jpg
 mobile_robot_*/**/*.png
+
+# nav_dbg: 주행 기록은 올리지 않음, 스크립트만 (12-19)
+nav_dbg/*
+!nav_dbg/*.sh
+!nav_dbg/marker_view.py

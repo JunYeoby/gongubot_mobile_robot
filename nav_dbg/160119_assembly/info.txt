@@ -1,1 +1,0 @@
-시작 16:01:19, 끝 16:01:34, 자리 assembly, skip_dock true
