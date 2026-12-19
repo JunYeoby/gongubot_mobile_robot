@@ -1,0 +1,28 @@
+[INFO] [1797578208.621640800] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797578208.625661462] [amcl]: Creating
+[INFO] [1797578209.631879471] [amcl]: Configuring
+[INFO] [1797578209.632087766] [amcl]: initTransforms
+[INFO] [1797578209.665619035] [amcl]: initPubSub
+[INFO] [1797578209.702048796] [amcl]: Subscribed to map topic.
+[INFO] [1797578209.720998163] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797578209.840995470] [amcl]: Activating
+[INFO] [1797578209.841078802] [amcl]: initialPoseReceived
+[INFO] [1797578209.841280494] [amcl]: Setting pose (1797578209.841280): 0.000 0.000 0.000
+[INFO] [1797578209.842628603] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797578209.888049674] [amcl]: createLaserObject
+[INFO] [1797578210.718549028] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797578209.608 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797578211.726257140] [amcl]: initialPoseReceived
+[WARN] [1797578211.726350461] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797578211.726306 but the latest data is at time 1797578211.719515, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797578211.726365841] [amcl]: Setting pose (1797578211.726366): 0.185 0.000 0.000
+[INFO] [1797578212.726099985] [amcl]: initialPoseReceived
+[WARN] [1797578212.726192665] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797578212.726149 but the latest data is at time 1797578212.719605, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797578212.726222232] [amcl]: Setting pose (1797578212.726222): 0.185 0.000 0.000
+[INFO] [1797578248.263000599] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797578248.263187291] [amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[INFO] [1797578248.263308637] [amcl]: Deactivating
+[INFO] [1797578248.263361269] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[INFO] [1797578248.273862307] [amcl]: Cleaning up
+[INFO] [1797578248.298116843] [amcl]: Destroying bond (amcl) to lifecycle manager.

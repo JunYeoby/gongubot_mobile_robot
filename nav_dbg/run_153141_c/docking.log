@@ -1,0 +1,201 @@
+[INFO] [launch]: All log files can be found below /home/yeob/.ros/log/2026-12-18-15-31-41-778455-yeob-153025
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [twist_mux-1]: process started with pid [153043]
+[INFO] [wheel_guard-2]: process started with pid [153044]
+[INFO] [stop_lock_release-3]: process started with pid [153045]
+[INFO] [odom_tf_relay-4]: process started with pid [153046]
+[INFO] [static_transform_publisher-5]: process started with pid [153047]
+[INFO] [component_container_mt-6]: process started with pid [153048]
+[INFO] [opennav_docking-7]: process started with pid [153049]
+[INFO] [lifecycle_manager-8]: process started with pid [153050]
+[twist_mux-1] [INFO] [1797575502.159604832] [twist_mux]: Topic handler 'topics.brake' subscribed to topic '/cmd_vel_brake': timeout = 0.200000s , priority = 255.
+[twist_mux-1] [INFO] [1797575502.161906145] [twist_mux]: Topic handler 'topics.dock' subscribed to topic '/cmd_vel_dock': timeout = 0.500000s , priority = 55.
+[twist_mux-1] [INFO] [1797575502.162553114] [twist_mux]: Topic handler 'topics.follow' subscribed to topic '/cmd_vel_follow': timeout = 0.500000s , priority = 50.
+[twist_mux-1] [INFO] [1797575502.163172030] [twist_mux]: Topic handler 'topics.mission' subscribed to topic '/cmd_vel_mission': timeout = 0.500000s , priority = 80.
+[twist_mux-1] [INFO] [1797575502.163630260] [twist_mux]: Topic handler 'topics.nav' subscribed to topic '/cmd_vel_nav': timeout = 0.500000s , priority = 10.
+[twist_mux-1] [INFO] [1797575502.164098550] [twist_mux]: Topic handler 'topics.teleop' subscribed to topic '/cmd_vel_teleop': timeout = 0.500000s , priority = 100.
+[twist_mux-1] [INFO] [1797575502.164881227] [twist_mux]: Topic handler 'locks.arm_lock' subscribed to topic '/wheel_lock/arm_busy': timeout = 0.500000s , priority = 60.
+[twist_mux-1] [INFO] [1797575502.165678592] [twist_mux]: Topic handler 'locks.arm_moving' subscribed to topic '/wheel_lock/arm_moving': timeout = 0.500000s , priority = 255.
+[twist_mux-1] [INFO] [1797575502.167307617] [twist_mux]: Topic handler 'locks.stop_lock' subscribed to topic '/wheel_lock/stop': timeout = 0.500000s , priority = 255.
+[static_transform_publisher-5] [INFO] [1797575502.168520912] [hand_cam_tf]: Spinning until stopped - publishing transform
+[static_transform_publisher-5] translation: ('0.130000', '0.000000', '0.610000')
+[static_transform_publisher-5] rotation: ('0.321020', '0.321020', '0.630037', '0.630037')
+[static_transform_publisher-5] from 'base_local' to 'hand_cam_optical_frame'
+[wheel_guard-2] [INFO] [1797575502.182570504] [wheel_guard]: wheel_guard 시작 (C++, 설정 /home/yeob/vicpinky_ws/install/mobile_robot_safety/share/mobile_robot_safety/config/twist_mux.yaml, 팔 끔 → 팔 잠금 안 걸음)
+[lifecycle_manager-8] [INFO] [1797575502.182753392] [lifecycle_manager_docking]: Creating
+[opennav_docking-7] [INFO] [1797575502.184081786] [docking_server]: 
+[opennav_docking-7] 	docking_server lifecycle node launched. 
+[opennav_docking-7] 	Waiting on external lifecycle transitions to activate
+[opennav_docking-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[opennav_docking-7] [INFO] [1797575502.184162008] [docking_server]: Creating docking_server
+[lifecycle_manager-8] [INFO] [1797575502.186553893] [lifecycle_manager_docking]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[wheel_guard-2] [INFO] [1797575502.232787321] [wheel_guard]: 통과: - stop_lock
+[component_container_mt-6] [INFO] [1797575502.336672140] [dock_cam]: Load Library: /opt/ros/jazzy/lib/libusb_cam_node.so
+[component_container_mt-6] [INFO] [1797575502.371828473] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<usb_cam::UsbCamNode>
+[component_container_mt-6] [INFO] [1797575502.371873358] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<usb_cam::UsbCamNode>
+[lifecycle_manager-8] [INFO] [1797575502.444696404] [lifecycle_manager_docking]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-8] [INFO] [1797575502.444752019] [lifecycle_manager_docking]: [34m[1mConfiguring docking_server[0m[0m
+[opennav_docking-7] [INFO] [1797575502.445056468] [docking_server]: Configuring docking_server
+[opennav_docking-7] [INFO] [1797575502.445112865] [docking_server]: Controller frequency set to 20.0000Hz
+[component_container_mt-6] [INFO] [1797575502.460665042] [camera.usb_cam]: camera_name value: hand_cam
+[component_container_mt-6] [WARN] [1797575502.460711610] [camera.usb_cam]: framerate: 15.000000
+[component_container_mt-6] [INFO] [1797575502.465573057] [camera.usb_cam]: camera calibration URL: file:///home/yeob/vicpinky_ws/install/mobile_robot_docking/share/mobile_robot_docking/config/hand_cam.yaml
+[component_container_mt-6] [INFO] [1797575502.466916700] [camera.usb_cam]: Starting 'hand_cam' (/dev/video6) at 1280x720 via mmap (mjpeg2rgb) at 15 FPS
+[component_container_mt-6] This device supports the following formats:
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (25 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1920 x 1080 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1280 x 720 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1280 x 720 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (25 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (25 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (5 Hz)
+[opennav_docking-7] [INFO] [1797575502.470137549] [docking_server]: Created charging dock plugin ceiling_align of type opennav_docking::SimpleNonChargingDock
+[opennav_docking-7] [INFO] [1797575502.473649982] [docking_server]: Created charging dock plugin table_dock of type opennav_docking::SimpleNonChargingDock
+[opennav_docking-7] [INFO] [1797575502.476913843] [docking_server]: Loading docks from parameter file.
+[opennav_docking-7] [INFO] [1797575502.477662786] [docking_server]: Docking Server has 2 dock types and 2 dock instances available.
+[lifecycle_manager-8] [INFO] [1797575502.478886741] [lifecycle_manager_docking]: [34m[1mActivating docking_server[0m[0m
+[opennav_docking-7] [INFO] [1797575502.478988144] [docking_server]: Activating docking_server
+[opennav_docking-7] [INFO] [1797575502.485464638] [docking_server]: Creating bond (docking_server) to lifecycle manager.
+[lifecycle_manager-8] [INFO] [1797575502.487432848] [lifecycle_manager_docking]: [34m[1mManaged nodes are active[0m[0m
+[component_container_mt-6] [INFO] [1797575502.790363040] [camera.usb_cam]: Setting 'brightness' to 50
+[component_container_mt-6] unknown control 'white_balance_temperature_auto'
+[component_container_mt-6] 
+[component_container_mt-6] [INFO] [1797575502.800453692] [camera.usb_cam]: Setting 'white_balance_temperature_auto' to 1
+[component_container_mt-6] [INFO] [1797575502.800483017] [camera.usb_cam]: Setting 'exposure_auto' to 3
+[component_container_mt-6] unknown control 'exposure_auto'
+[component_container_mt-6] 
+[component_container_mt-6] [INFO] [1797575502.804430206] [camera.usb_cam]: Setting 'focus_auto' to 0
+[component_container_mt-6] unknown control 'focus_auto'
+[component_container_mt-6] 
+[component_container_mt-6] [INFO] [1797575503.145943663] [camera.usb_cam]: Timer triggering every 66 ms
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/camera/usb_cam' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797575503.148280142] [dock_cam]: Load Library: /opt/ros/jazzy/lib/libtrack_marker.so
+[component_container_mt-6] [INFO] [1797575503.152299799] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[component_container_mt-6] [INFO] [1797575503.152319927] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[stop_lock_release-3] Waiting for at least 1 matching subscription(s)...
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/track_ceiling' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797575503.163740134] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[component_container_mt-6] [INFO] [1797575503.163769169] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/track_table' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797575503.172699196] [dock_cam]: Load Library: /home/yeob/vicpinky_ws/install/mobile_robot_docking/lib/libmarker_watch_component.so
+[component_container_mt-6] [INFO] [1797575503.176369589] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<mobile_robot_docking::MarkerWatch>
+[component_container_mt-6] [INFO] [1797575503.176387543] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<mobile_robot_docking::MarkerWatch>
+[component_container_mt-6] 15:31:43 👀 아래 카메라 마커 보기 시작 → /home/yeob/dock_logs/marker_watch_1218_153143
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/marker_watch' in container '/dock_cam'
+[stop_lock_release-3] publisher: beginning loop
+[stop_lock_release-3] publishing #1: std_msgs.msg.Bool(data=False)
+[stop_lock_release-3] 
+[wheel_guard-2] [INFO] [1797575503.357724463] [wheel_guard]: 멈춤 잠금 OFF
+[wheel_guard-2] [INFO] [1797575503.382680216] [wheel_guard]: 통과: -
+[INFO] [stop_lock_release-3]: process has finished cleanly [pid 153045]
+[component_container_mt-6] 15:31:43 · 마커 없음
+[component_container_mt-6] 15:31:44 · 마커 없음
+[component_container_mt-6] 15:31:45 · 마커 없음
+[component_container_mt-6] 15:31:46 · 마커 없음
+[component_container_mt-6] 15:31:47 · 마커 없음
+[component_container_mt-6] 15:31:49 · 마커 없음
+[component_container_mt-6] 15:31:50 · 마커 없음
+[component_container_mt-6] 15:31:51 · 마커 없음
+[component_container_mt-6] 15:31:52 · 마커 없음
+[component_container_mt-6] 15:31:53 · 마커 없음
+[component_container_mt-6] 15:31:54 · 마커 없음
+[component_container_mt-6] 15:31:55 · 마커 없음
+[component_container_mt-6] 15:31:56 · 마커 없음
+[component_container_mt-6] 15:31:57 · 마커 없음
+[component_container_mt-6] 15:31:58 · 마커 없음
+[component_container_mt-6] 15:31:59 · 마커 없음
+[component_container_mt-6] 15:32:00 · 마커 없음
+[component_container_mt-6] 15:32:01 · 마커 없음
+[component_container_mt-6] 15:32:02 · 마커 없음
+[component_container_mt-6] 15:32:03 · 마커 없음
+[component_container_mt-6] 15:32:04 · 마커 없음
+[component_container_mt-6] 15:32:06 · 마커 없음
+[component_container_mt-6] 15:32:07 · 마커 없음
+[component_container_mt-6] 15:32:08 · 마커 없음
+[component_container_mt-6] 15:32:09 · 마커 없음
+[component_container_mt-6] 15:32:10 · 마커 없음
+[component_container_mt-6] 15:32:11 · 마커 없음
+[component_container_mt-6] 15:32:12 · 마커 없음
+[component_container_mt-6] 15:32:13 · 마커 없음
+[opennav_docking-7] [INFO] [1797575534.076755294] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[opennav_docking-7] [INFO] [1797575534.076913004] [docking_server]: Running Nav2 LifecycleNode rcl preshutdown (docking_server)
+[lifecycle_manager-8] [INFO] [1797575534.076761887] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-8] [INFO] [1797575534.076913294] [lifecycle_manager_docking]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_docking)
+[static_transform_publisher-5] [INFO] [1797575534.076771755] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[component_container_mt-6] [INFO] [1797575534.076773599] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[odom_tf_relay-4] [INFO] [1797575534.076764882] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[twist_mux-1] [INFO] [1797575534.076782796] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[wheel_guard-2] [INFO] [1797575534.076805329] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[opennav_docking-7] [INFO] [1797575534.077020568] [docking_server]: Deactivating docking_server
+[lifecycle_manager-8] [INFO] [1797575534.085923383] [lifecycle_manager_docking]: Destroying lifecycle_manager_docking
+[opennav_docking-7] [INFO] [1797575534.094241196] [docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[opennav_docking-7] [INFO] [1797575534.104487693] [docking_server]: Cleaning up docking_server
+[opennav_docking-7] [INFO] [1797575534.119949620] [docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[component_container_mt-6] 15:32:14 🛑 끝 (사진 58장)
+[opennav_docking-7] [INFO] [1797575534.136657464] [docking_server]: Destroying
+[component_container_mt-6] [WARN] [1797575534.168216543] [camera.usb_cam]: Shutting down
+[INFO] [static_transform_publisher-5]: process has finished cleanly [pid 153047]
+[INFO] [odom_tf_relay-4]: process has finished cleanly [pid 153046]
+[INFO] [lifecycle_manager-8]: process has finished cleanly [pid 153050]
+[INFO] [twist_mux-1]: process has finished cleanly [pid 153043]
+[INFO] [wheel_guard-2]: process has finished cleanly [pid 153044]
+[INFO] [opennav_docking-7]: process has finished cleanly [pid 153049]
+[INFO] [component_container_mt-6]: process has finished cleanly [pid 153048]

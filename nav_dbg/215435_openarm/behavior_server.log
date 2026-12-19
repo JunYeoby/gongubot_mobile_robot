@@ -1,0 +1,26 @@
+[INFO] [1797512059.414368223] [behavior_server]: 
+	behavior_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512060.677968657] [behavior_server]: Configuring
+[INFO] [1797512060.683665270] [behavior_server]: Creating behavior plugin spin of type nav2_behaviors::Spin
+[INFO] [1797512060.684903004] [behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[INFO] [1797512060.685814158] [behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors::DriveOnHeading
+[INFO] [1797512060.686689595] [behavior_server]: Creating behavior plugin assisted_teleop of type nav2_behaviors::AssistedTeleop
+[INFO] [1797512060.688331866] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[INFO] [1797512060.696730130] [behavior_server]: Configuring spin
+[INFO] [1797512060.707590419] [behavior_server]: Configuring backup
+[INFO] [1797512060.715183016] [behavior_server]: Configuring drive_on_heading
+[INFO] [1797512060.721269047] [behavior_server]: Configuring assisted_teleop
+[INFO] [1797512060.730217740] [behavior_server]: Configuring wait
+[INFO] [1797512062.759109297] [behavior_server]: Activating
+[INFO] [1797512062.759128132] [behavior_server]: Activating spin
+[INFO] [1797512062.759136959] [behavior_server]: Activating backup
+[INFO] [1797512062.759142569] [behavior_server]: Activating drive_on_heading
+[INFO] [1797512062.759148971] [behavior_server]: Activating assisted_teleop
+[INFO] [1797512062.759161555] [behavior_server]: Activating wait
+[INFO] [1797512062.759171153] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[INFO] [1797512090.892014702] [behavior_server]: Running spin
+[INFO] [1797512090.892182797] [behavior_server]: Turning -1.06 for spin behavior.
+[INFO] [1797512093.392404797] [behavior_server]: spin completed successfully
+[INFO] [1797512093.393096341] [behavior_server]: Running drive_on_heading

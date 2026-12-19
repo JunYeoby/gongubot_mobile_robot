@@ -1,0 +1,554 @@
+[INFO] [launch]: All log files can be found below /home/yeob/.ros/log/2026-12-18-13-50-16-995005-yeob-143760
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [map_server-1]: process started with pid [143769]
+[INFO] [amcl-2]: process started with pid [143770]
+[INFO] [lifecycle_manager-3]: process started with pid [143771]
+[INFO] [controller_server-4]: process started with pid [143772]
+[INFO] [planner_server-5]: process started with pid [143773]
+[INFO] [behavior_server-6]: process started with pid [143774]
+[INFO] [bt_navigator-7]: process started with pid [143775]
+[INFO] [waypoint_follower-8]: process started with pid [143776]
+[INFO] [velocity_smoother-9]: process started with pid [143777]
+[INFO] [lifecycle_manager-10]: process started with pid [143778]
+[INFO] [go_area_server-11]: process started with pid [143779]
+[INFO] [rviz2-12]: process started with pid [143780]
+[waypoint_follower-8] [INFO] [1797569417.295086112] [waypoint_follower]: 
+[waypoint_follower-8] 	waypoint_follower lifecycle node launched. 
+[waypoint_follower-8] 	Waiting on external lifecycle transitions to activate
+[waypoint_follower-8] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[waypoint_follower-8] [INFO] [1797569417.298260330] [waypoint_follower]: Creating
+[planner_server-5] [INFO] [1797569417.327951403] [planner_server]: 
+[planner_server-5] 	planner_server lifecycle node launched. 
+[planner_server-5] 	Waiting on external lifecycle transitions to activate
+[planner_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[bt_navigator-7] [INFO] [1797569417.328176648] [bt_navigator]: 
+[bt_navigator-7] 	bt_navigator lifecycle node launched. 
+[bt_navigator-7] 	Waiting on external lifecycle transitions to activate
+[bt_navigator-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-2] [INFO] [1797569417.330683106] [amcl]: 
+[amcl-2] 	amcl lifecycle node launched. 
+[amcl-2] 	Waiting on external lifecycle transitions to activate
+[amcl-2] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[amcl-2] [INFO] [1797569417.331997946] [amcl]: Creating
+[planner_server-5] [INFO] [1797569417.333571645] [planner_server]: Creating
+[bt_navigator-7] [INFO] [1797569417.337734679] [bt_navigator]: Creating
+[lifecycle_manager-10] [INFO] [1797569417.345780557] [lifecycle_manager_navigation]: Creating
+[map_server-1] [INFO] [1797569417.352197273] [map_server]: 
+[map_server-1] 	map_server lifecycle node launched. 
+[map_server-1] 	Waiting on external lifecycle transitions to activate
+[map_server-1] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[map_server-1] [INFO] [1797569417.353262332] [map_server]: Creating
+[controller_server-4] [INFO] [1797569417.354168311] [controller_server]: 
+[controller_server-4] 	controller_server lifecycle node launched. 
+[controller_server-4] 	Waiting on external lifecycle transitions to activate
+[controller_server-4] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[lifecycle_manager-3] [INFO] [1797569417.355492970] [lifecycle_manager_localization]: Creating
+[lifecycle_manager-10] [INFO] [1797569417.356156361] [lifecycle_manager_navigation]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-3] [INFO] [1797569417.363740268] [lifecycle_manager_localization]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[velocity_smoother-9] [INFO] [1797569417.366611946] [velocity_smoother]: 
+[velocity_smoother-9] 	velocity_smoother lifecycle node launched. 
+[velocity_smoother-9] 	Waiting on external lifecycle transitions to activate
+[velocity_smoother-9] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[planner_server-5] [INFO] [1797569417.368162812] [global_costmap.global_costmap]: 
+[planner_server-5] 	global_costmap lifecycle node launched. 
+[planner_server-5] 	Waiting on external lifecycle transitions to activate
+[planner_server-5] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-4] [INFO] [1797569417.368996484] [controller_server]: Creating controller server
+[planner_server-5] [INFO] [1797569417.369584594] [global_costmap.global_costmap]: Creating Costmap
+[behavior_server-6] [INFO] [1797569417.669030239] [behavior_server]: 
+[behavior_server-6] 	behavior_server lifecycle node launched. 
+[behavior_server-6] 	Waiting on external lifecycle transitions to activate
+[behavior_server-6] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-4] [INFO] [1797569417.743398535] [local_costmap.local_costmap]: 
+[controller_server-4] 	local_costmap lifecycle node launched. 
+[controller_server-4] 	Waiting on external lifecycle transitions to activate
+[controller_server-4] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[controller_server-4] [INFO] [1797569417.744606003] [local_costmap.local_costmap]: Creating Costmap
+[go_area_server-11] 13:50:17 🌳 Nav2 복구: 지도 지우기·기다리기만 (제자리 돌기·뒤로 가기 뺌)
+[go_area_server-11] 13:50:17 🗺️ go_area 서버 준비 (/home/yeob/vicpinky_ws/install/mobile_robot_navigation/share/mobile_robot_navigation/config/areas.yaml)
+[lifecycle_manager-3] [INFO] [1797569417.940924820] [lifecycle_manager_localization]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-3] [INFO] [1797569417.941007425] [lifecycle_manager_localization]: [34m[1mConfiguring map_server[0m[0m
+[map_server-1] [INFO] [1797569417.941566230] [map_server]: Configuring
+[map_server-1] [INFO] [1797569417.941659425] [map_io]: Loading yaml file: /home/yeob/vicpinky_ws/install/mobile_robot_navigation/share/mobile_robot_navigation/maps/map_1217_clean.yaml
+[map_server-1] [INFO] [1797569417.942026227] [map_io]: resolution: 0.05
+[map_server-1] [INFO] [1797569417.942040755] [map_io]: origin[0]: -3.5567
+[map_server-1] [INFO] [1797569417.942048109] [map_io]: origin[1]: -11.835
+[map_server-1] [INFO] [1797569417.942055873] [map_io]: origin[2]: 0
+[map_server-1] [INFO] [1797569417.942061995] [map_io]: free_thresh: 0.25
+[map_server-1] [INFO] [1797569417.942067706] [map_io]: occupied_thresh: 0.65
+[map_server-1] [INFO] [1797569417.942075330] [map_io]: mode: trinary
+[map_server-1] [INFO] [1797569417.942082584] [map_io]: negate: 0
+[map_server-1] [INFO] [1797569417.942365167] [map_io]: Loading image_file: /home/yeob/vicpinky_ws/install/mobile_robot_navigation/share/mobile_robot_navigation/maps/map_1217_clean.pgm
+[map_server-1] [INFO] [1797569417.944718306] [map_io]: Read map /home/yeob/vicpinky_ws/install/mobile_robot_navigation/share/mobile_robot_navigation/maps/map_1217_clean.pgm: 236 X 325 map @ 0.05 m/cell
+[lifecycle_manager-3] [INFO] [1797569417.955669495] [lifecycle_manager_localization]: [34m[1mConfiguring amcl[0m[0m
+[amcl-2] [INFO] [1797569417.955979631] [amcl]: Configuring
+[amcl-2] [INFO] [1797569417.956085721] [amcl]: initTransforms
+[amcl-2] [INFO] [1797569417.966642256] [amcl]: initPubSub
+[amcl-2] [INFO] [1797569417.977419667] [amcl]: Subscribed to map topic.
+[lifecycle_manager-3] [INFO] [1797569417.984404624] [lifecycle_manager_localization]: [34m[1mActivating map_server[0m[0m
+[map_server-1] [INFO] [1797569417.984768451] [map_server]: Activating
+[map_server-1] [INFO] [1797569417.985280847] [map_server]: Creating bond (map_server) to lifecycle manager.
+[amcl-2] [INFO] [1797569417.985551899] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[rviz2-12] [INFO] [1797569418.006579898] [rviz2]: Stereo is NOT SUPPORTED
+[rviz2-12] [INFO] [1797569418.006676871] [rviz2]: OpenGl version: 4.6 (GLSL 4.6)
+[rviz2-12] [INFO] [1797569418.030471630] [rviz2]: Stereo is NOT SUPPORTED
+[lifecycle_manager-10] [INFO] [1797569418.050455850] [lifecycle_manager_navigation]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-10] [INFO] [1797569418.050505103] [lifecycle_manager_navigation]: [34m[1mConfiguring controller_server[0m[0m
+[controller_server-4] [INFO] [1797569418.050808045] [controller_server]: Configuring controller interface
+[controller_server-4] [INFO] [1797569418.050836759] [controller_server]: getting progress checker plugins..
+[controller_server-4] [INFO] [1797569418.051093463] [controller_server]: getting goal checker plugins..
+[controller_server-4] [INFO] [1797569418.051246262] [controller_server]: Controller frequency set to 20.0000Hz
+[controller_server-4] [INFO] [1797569418.051292068] [local_costmap.local_costmap]: Configuring
+[controller_server-4] [INFO] [1797569418.059614428] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[controller_server-4] [INFO] [1797569418.064540782] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[controller_server-4] [INFO] [1797569418.080352421] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[controller_server-4] [INFO] [1797569418.080396804] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[controller_server-4] [INFO] [1797569418.081435474] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[lifecycle_manager-3] [INFO] [1797569418.092133135] [lifecycle_manager_localization]: Server map_server connected with bond.
+[lifecycle_manager-3] [INFO] [1797569418.092180584] [lifecycle_manager_localization]: [34m[1mActivating amcl[0m[0m
+[amcl-2] [INFO] [1797569418.092543168] [amcl]: Activating
+[amcl-2] [INFO] [1797569418.092589516] [amcl]: initialPoseReceived
+[amcl-2] [INFO] [1797569418.092682712] [amcl]: Setting pose (1797569418.092683): 0.000 0.000 0.000
+[amcl-2] [INFO] [1797569418.093199697] [amcl]: Creating bond (amcl) to lifecycle manager.
+[amcl-2] [INFO] [1797569418.093203324] [amcl]: createLaserObject
+[controller_server-4] [INFO] [1797569418.102782425] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[controller_server-4] [INFO] [1797569418.103272179] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[controller_server-4] [INFO] [1797569418.103977800] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[controller_server-4] [INFO] [1797569418.104530402] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[controller_server-4] [INFO] [1797569418.105936876] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-4] [INFO] [1797569418.118088019] [controller_server]: Controller Server has FollowPath  controllers available.
+[lifecycle_manager-10] [INFO] [1797569418.129611809] [lifecycle_manager_navigation]: [34m[1mConfiguring planner_server[0m[0m
+[planner_server-5] [INFO] [1797569418.129937834] [planner_server]: Configuring
+[planner_server-5] [INFO] [1797569418.129984211] [global_costmap.global_costmap]: Configuring
+[planner_server-5] [INFO] [1797569418.137606861] [global_costmap.global_costmap]: Using plugin "static_layer"
+[planner_server-5] [INFO] [1797569418.141632245] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[planner_server-5] [INFO] [1797569418.143911876] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[planner_server-5] [INFO] [1797569418.143937524] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[planner_server-5] [INFO] [1797569418.144566441] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[planner_server-5] [INFO] [1797569418.164601587] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 236 X 325 at 0.050000 m/pix
+[amcl-2] [WARN] [1797569418.173192093] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[planner_server-5] [INFO] [1797569418.175459771] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569418.175538319] [planner_server]: Configuring GridBased of type SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569418.178719611] [planner_server]: Even sized heuristic lookup table size set 400.000000, increasing size by 1 to make odd
+[rviz2-12] [INFO] [1797569418.196592458] [rviz]: Subscribing to: /global_costmap/voxel_marked_cloud
+[rviz2-12] 
+[lifecycle_manager-3] [INFO] [1797569418.198562394] [lifecycle_manager_localization]: Server amcl connected with bond.
+[lifecycle_manager-3] [INFO] [1797569418.198595717] [lifecycle_manager_localization]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-3] [INFO] [1797569418.198604484] [lifecycle_manager_localization]: [34m[1mCreating bond timer...[0m[0m
+[rviz2-12] [INFO] [1797569418.206943175] [rviz]: Subscribing to: /local_costmap/voxel_marked_cloud
+[rviz2-12] 
+[rviz2-12] [INFO] [1797569418.231597145] [rviz]: Subscribing to: /global_costmap/voxel_marked_cloud
+[rviz2-12] 
+[rviz2-12] [INFO] [1797569418.237468341] [rviz]: Subscribing to: /local_costmap/voxel_marked_cloud
+[rviz2-12] 
+[rviz2-12] [INFO] [1797569418.534145284] [rviz2]: Trying to create a map of size 236 x 325 using 1 swatches
+[rviz2-12] [ERROR] [1797569418.540245282] [rviz2]: rviz/glsl120/indexed_8bit_image.vert
+[rviz2-12] rviz/glsl120/indexed_8bit_image.frag
+[rviz2-12]  GLSL link result : 
+[rviz2-12] active samplers with a different type refer to the same texture image unit
+[amcl-2] [INFO] [1797569418.992309634] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797569417.917 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[rviz2-12] [INFO] [1797569419.306537879] [rviz]: Message Filter dropping message: frame 'laser_link' at time 1797569418.219 for reason 'discarding message because the queue is full'
+[rviz2-12] [ERROR] [1797569419.308552900] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1797569419.316847 but the latest data is at time 1797569419.266712, when looking up transform from frame [laser_link] to frame [map]
+[planner_server-5] [INFO] [1797569419.622339351] [planner_server]: Configured plugin GridBased of type SmacPlannerHybrid with maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal. Tolerance 0.10.Using motion model: Dubin.
+[planner_server-5] [INFO] [1797569419.622379477] [planner_server]: Planner Server has GridBased  planners available.
+[lifecycle_manager-10] [INFO] [1797569419.636597900] [lifecycle_manager_navigation]: [34m[1mConfiguring behavior_server[0m[0m
+[behavior_server-6] [INFO] [1797569419.636832713] [behavior_server]: Configuring
+[behavior_server-6] [INFO] [1797569419.645361933] [behavior_server]: Creating behavior plugin spin of type nav2_behaviors::Spin
+[behavior_server-6] [INFO] [1797569419.646696381] [behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[behavior_server-6] [INFO] [1797569419.647876738] [behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors::DriveOnHeading
+[behavior_server-6] [INFO] [1797569419.648749965] [behavior_server]: Creating behavior plugin assisted_teleop of type nav2_behaviors::AssistedTeleop
+[behavior_server-6] [INFO] [1797569419.650504364] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[behavior_server-6] [INFO] [1797569419.658082511] [behavior_server]: Configuring spin
+[behavior_server-6] [INFO] [1797569419.666489481] [behavior_server]: Configuring backup
+[behavior_server-6] [INFO] [1797569419.676104079] [behavior_server]: Configuring drive_on_heading
+[behavior_server-6] [INFO] [1797569419.683250771] [behavior_server]: Configuring assisted_teleop
+[behavior_server-6] [INFO] [1797569419.693525975] [behavior_server]: Configuring wait
+[lifecycle_manager-10] [INFO] [1797569419.700989475] [lifecycle_manager_navigation]: [34m[1mConfiguring bt_navigator[0m[0m
+[bt_navigator-7] [INFO] [1797569419.701283229] [bt_navigator]: Configuring
+[bt_navigator-7] [INFO] [1797569419.709105676] [bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[go_area_server-11] 13:50:19 📍 켤 때 위치: (0.185, 0.000, 0.0°) 로 잡음 (도킹이면 home, 아니면 원점) — 틀리면 2D Pose Estimate
+[amcl-2] [INFO] [1797569419.753813999] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1797569419.753906373] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797569419.753855 but the latest data is at time 1797569419.736301, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1797569419.753944095] [amcl]: Setting pose (1797569419.753944): 0.185 0.000 0.000
+[bt_navigator-7] [INFO] [1797569419.788208364] [bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[lifecycle_manager-10] [INFO] [1797569419.820788697] [lifecycle_manager_navigation]: [34m[1mConfiguring waypoint_follower[0m[0m
+[waypoint_follower-8] [INFO] [1797569419.821256230] [waypoint_follower]: Configuring
+[waypoint_follower-8] [INFO] [1797569419.847683505] [waypoint_follower]: Created waypoint_task_executor : wait_at_waypoint of type nav2_waypoint_follower::WaitAtWaypoint
+[lifecycle_manager-10] [INFO] [1797569419.848845156] [lifecycle_manager_navigation]: [34m[1mConfiguring velocity_smoother[0m[0m
+[velocity_smoother-9] [INFO] [1797569419.849257224] [velocity_smoother]: Configuring velocity smoother
+[lifecycle_manager-10] [INFO] [1797569419.860215326] [lifecycle_manager_navigation]: [34m[1mActivating controller_server[0m[0m
+[controller_server-4] [INFO] [1797569419.860433748] [controller_server]: Activating
+[controller_server-4] [INFO] [1797569419.860472151] [local_costmap.local_costmap]: Activating
+[controller_server-4] [INFO] [1797569419.860493040] [local_costmap.local_costmap]: Checking transform
+[controller_server-4] [INFO] [1797569419.860630840] [local_costmap.local_costmap]: start
+[rviz2-12] [INFO] [1797569419.980764483] [rviz2]: Trying to create a map of size 100 x 100 using 1 swatches
+[controller_server-4] [INFO] [1797569420.012006301] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-4] [INFO] [1797569420.012044413] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569420.118752129] [lifecycle_manager_navigation]: Server controller_server connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.118790201] [lifecycle_manager_navigation]: [34m[1mActivating planner_server[0m[0m
+[planner_server-5] [INFO] [1797569420.119131685] [planner_server]: Activating
+[planner_server-5] [INFO] [1797569420.119166100] [global_costmap.global_costmap]: Activating
+[planner_server-5] [INFO] [1797569420.119178463] [global_costmap.global_costmap]: Checking transform
+[planner_server-5] [INFO] [1797569420.119329338] [global_costmap.global_costmap]: start
+[rviz2-12] [INFO] [1797569420.140814700] [rviz2]: Trying to create a map of size 236 x 325 using 1 swatches
+[planner_server-5] [INFO] [1797569420.169483745] [planner_server]: Activating plugin GridBased of type SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569420.173007662] [planner_server]: Creating bond (planner_server) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569420.280206224] [lifecycle_manager_navigation]: Server planner_server connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.280242512] [lifecycle_manager_navigation]: [34m[1mActivating behavior_server[0m[0m
+[behavior_server-6] [INFO] [1797569420.280641204] [behavior_server]: Activating
+[behavior_server-6] [INFO] [1797569420.280663557] [behavior_server]: Activating spin
+[behavior_server-6] [INFO] [1797569420.280673525] [behavior_server]: Activating backup
+[behavior_server-6] [INFO] [1797569420.280681300] [behavior_server]: Activating drive_on_heading
+[behavior_server-6] [INFO] [1797569420.280688674] [behavior_server]: Activating assisted_teleop
+[behavior_server-6] [INFO] [1797569420.280703833] [behavior_server]: Activating wait
+[behavior_server-6] [INFO] [1797569420.280715464] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569420.385824935] [lifecycle_manager_navigation]: Server behavior_server connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.385864520] [lifecycle_manager_navigation]: [34m[1mActivating bt_navigator[0m[0m
+[bt_navigator-7] [INFO] [1797569420.386336650] [bt_navigator]: Activating
+[bt_navigator-7] [INFO] [1797569420.467155686] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569420.572624394] [lifecycle_manager_navigation]: Server bt_navigator connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.572660613] [lifecycle_manager_navigation]: [34m[1mActivating waypoint_follower[0m[0m
+[waypoint_follower-8] [INFO] [1797569420.573105833] [waypoint_follower]: Activating
+[waypoint_follower-8] [INFO] [1797569420.573146269] [waypoint_follower]: Creating bond (waypoint_follower) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569420.679299428] [lifecycle_manager_navigation]: Server waypoint_follower connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.679336508] [lifecycle_manager_navigation]: [34m[1mActivating velocity_smoother[0m[0m
+[velocity_smoother-9] [INFO] [1797569420.679698250] [velocity_smoother]: Activating
+[velocity_smoother-9] [INFO] [1797569420.679754677] [velocity_smoother]: Creating bond (velocity_smoother) to lifecycle manager.
+[amcl-2] [INFO] [1797569420.753397595] [amcl]: initialPoseReceived
+[amcl-2] [WARN] [1797569420.753466986] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797569420.753436 but the latest data is at time 1797569420.733312, when looking up transform from frame [base_footprint] to frame [odom])
+[amcl-2] [INFO] [1797569420.753476634] [amcl]: Setting pose (1797569420.753477): 0.185 0.000 0.000
+[lifecycle_manager-10] [INFO] [1797569420.785812927] [lifecycle_manager_navigation]: Server velocity_smoother connected with bond.
+[lifecycle_manager-10] [INFO] [1797569420.785849887] [lifecycle_manager_navigation]: [34m[1mManaged nodes are active[0m[0m
+[lifecycle_manager-10] [INFO] [1797569420.785859775] [lifecycle_manager_navigation]: [34m[1mCreating bond timer...[0m[0m
+[go_area_server-11] 13:50:29 🗺️ 출발 assembly → workspace : 정해 둔 길
+[go_area_server-11] 13:50:29 🧭 지금 → door1b → door1 → door3 → door4 → workspace
+[go_area_server-11] 13:50:29 ↪️ door1b 쪽으로 먼저 돌기 -168° (여유 82 cm)
+[bt_navigator-7] Warning: BehaviorTree ID [MainTree] in [/home/yeob/.ros/go_area_to_pose.xml] replaces the one previously registered from [/opt/ros/jazzy/share/nav2_bt_navigator/behavior_trees/navigate_to_pose_w_replanning_and_recovery.xml]
+[bt_navigator-7] [INFO] [1797569437.399509353] [bt_navigator]: Begin navigating from current location (0.09, -0.05) to (-0.55, -0.15)
+[go_area_server-11] 13:50:37 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569437.420392681] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-4] [WARN] [1797569437.420445380] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[controller_server-4] [WARN] [1797569437.420458515] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[controller_server-4] [INFO] [1797569438.470564953] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569439.520566936] [controller_server]: Passing new path to controller.
+[bt_navigator-7] [ERROR] [1797569440.310158251] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-7] [INFO] [1797569440.310300770] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-7] [INFO] [1797569440.310510535] [bt_navigator]: Goal canceled
+[controller_server-4] [INFO] [1797569440.320568160] [controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-4] [INFO] [1797569440.320604498] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[go_area_server-11] 13:50:41 📍 door1b 문 앞 점에 올라섬 13 cm
+[amcl-2] [INFO] [1797569443.416836745] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569443.617340360] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569443.817783270] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569444.018208026] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569444.218954991] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569444.419518309] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569444.619973302] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569444.820430750] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569445.020933374] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569445.221368951] [amcl]: Requesting no-motion update
+[go_area_server-11] 13:50:45 🔎 멈춰서 위치 다시 맞춤 (10번): 5 cm 바뀜
+[go_area_server-11] 13:50:47 💾 문 앞 라이다 기록 /home/yeob/vicpinky_ws/src/vicpinky_voice/nav_dbg/door_door1b_135047.csv
+[go_area_server-11] 13:50:47 🚪 door1b 문 가운데 (라이다): 로봇에서 +1 cm
+[go_area_server-11] 13:50:47 🚪 door1b → door1 라이다로 가운데 보며 통과 150 cm
+[go_area_server-11] 13:50:58 ↪️ door3 쪽으로 먼저 돌기 88° (여유 15 cm)
+[bt_navigator-7] [INFO] [1797569463.092750637] [bt_navigator]: Begin navigating from current location (-2.11, -0.29) to (-2.00, -7.76)
+[go_area_server-11] 13:51:03 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569463.113682146] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-4] [INFO] [1797569464.163839249] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569465.163811735] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:06 🚗 남은 6.8 m
+[controller_server-4] [INFO] [1797569466.213844177] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569467.213841124] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569468.213819689] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:09 🚗 남은 6.0 m
+[controller_server-4] [INFO] [1797569469.263832222] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569470.313835781] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569471.313826717] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:12 🚗 남은 5.3 m
+[controller_server-4] [INFO] [1797569472.313811403] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569473.363815642] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569474.363816263] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:15 🚗 남은 4.8 m
+[controller_server-4] [INFO] [1797569475.413818172] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569476.463844400] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569477.463834529] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:18 🚗 남은 4.2 m
+[controller_server-4] [INFO] [1797569478.513814635] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569479.513838373] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569480.513840713] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:21 🚗 남은 3.5 m
+[controller_server-4] [INFO] [1797569481.563836887] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569482.563815677] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569483.613837224] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:24 🚗 남은 2.6 m
+[controller_server-4] [INFO] [1797569484.663835910] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569485.663818205] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569486.713850750] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:27 🚗 남은 2.0 m
+[controller_server-4] [INFO] [1797569487.713833571] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569488.713835159] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569489.763829470] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:30 🚗 남은 1.4 m
+[controller_server-4] [INFO] [1797569490.813834053] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569491.813843533] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569492.863824046] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:33 🚗 남은 0.9 m
+[controller_server-4] [INFO] [1797569493.863835054] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569494.913833676] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569495.913835221] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:51:36 🚗 남은 0.2 m
+[controller_server-4] [INFO] [1797569496.963826775] [controller_server]: Passing new path to controller.
+[bt_navigator-7] [ERROR] [1797569497.143276213] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-7] [INFO] [1797569497.143394116] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-7] [INFO] [1797569497.143520995] [bt_navigator]: Goal canceled
+[controller_server-4] [INFO] [1797569497.163829942] [controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-4] [INFO] [1797569497.163861331] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[go_area_server-11] 13:51:38 📍 door3 문 앞 점에 올라섬 13 cm
+[amcl-2] [INFO] [1797569500.248935030] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569500.449429236] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569500.649888064] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569500.850345119] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569501.050781025] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569501.251231979] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569501.451749488] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569501.652253002] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569501.852833951] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569502.053362902] [amcl]: Requesting no-motion update
+[go_area_server-11] 13:51:42 🔎 멈춰서 위치 다시 맞춤 (10번): 5 cm 바뀜
+[go_area_server-11] 13:51:50 💾 문 앞 라이다 기록 /home/yeob/vicpinky_ws/src/vicpinky_voice/nav_dbg/door_door3_135150.csv
+[go_area_server-11] 13:51:50 🚪 door3 문 가운데 (라이다): 로봇에서 +1 cm
+[go_area_server-11] 13:51:50 🚪 door3 → door4 라이다로 가운데 보며 통과 260 cm
+[go_area_server-11] 13:52:09 ↪️ workspace 쪽으로 먼저 돌기 -59° (여유 23 cm)
+[bt_navigator-7] [INFO] [1797569533.276018368] [bt_navigator]: Begin navigating from current location (0.67, -8.16) to (0.97, -8.86)
+[go_area_server-11] 13:52:13 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569533.296590884] [controller_server]: Received a goal, begin computing control effort.
+[rviz2-12] [ERROR] [1797569534.190032008] [rviz2]: Lookup would require extrapolation into the future.  Requested time 1797569534.207058 but the latest data is at time 1797569534.160989, when looking up transform from frame [laser_link] to frame [map]
+[controller_server-4] [INFO] [1797569534.346746296] [controller_server]: Passing new path to controller.
+[rviz2-12] [INFO] [1797569534.410562484] [rviz]: Message Filter dropping message: frame 'laser_link' at time 1797569418.319 for reason 'discarding message because the queue is full'
+[controller_server-4] [INFO] [1797569535.396724706] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:52:16 🚗 남은 0.2 m
+[controller_server-4] [INFO] [1797569536.396733226] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569537.046778338] [controller_server]: Reached the goal!
+[bt_navigator-7] [INFO] [1797569537.076395019] [bt_navigator]: Goal succeeded
+[go_area_server-11] 13:52:18 ✅ workspace 도착 (108초)
+[go_area_server-11] 13:52:18 ✅ go_area SUCCEEDED: workspace 도착 (108초)
+[go_area_server-11] 13:52:21 🗺️ 출발 workspace → assembly : 정해 둔 길
+[go_area_server-11] 13:52:21 🧭 지금 → door4 → door3 → door1 → door1b → assembly
+[go_area_server-11] 13:52:21 ↪️ door4 쪽으로 먼저 돌기 -175° (여유 76 cm)
+[bt_navigator-7] [INFO] [1797569548.905707843] [bt_navigator]: Begin navigating from current location (0.97, -8.78) to (0.60, -8.10)
+[go_area_server-11] 13:52:28 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569548.926316999] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-4] [INFO] [1797569549.976459412] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569550.976463424] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:52:31 🚗 남은 0.2 m
+[controller_server-4] [INFO] [1797569552.026456640] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569552.326534005] [controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-4] [INFO] [1797569552.326566987] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-7] [INFO] [1797569552.326825876] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-7] [INFO] [1797569552.326935142] [bt_navigator]: Goal canceled
+[go_area_server-11] 13:52:33 📍 door4 문 앞 점에 올라섬 14 cm
+[amcl-2] [INFO] [1797569555.432023773] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569555.632496121] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569555.832964292] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569556.033545426] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569556.234168719] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569556.434676625] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569556.635153572] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569556.835632984] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569557.036182138] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569557.236713098] [amcl]: Requesting no-motion update
+[go_area_server-11] 13:52:37 🔎 멈춰서 위치 다시 맞춤 (10번): 7 cm 바뀜
+[go_area_server-11] 13:52:51 💾 문 앞 라이다 기록 /home/yeob/vicpinky_ws/src/vicpinky_voice/nav_dbg/door_door4_135251.csv
+[go_area_server-11] 13:52:51 🚪 door4 문 가운데 (라이다): 로봇에서 +1 cm
+[go_area_server-11] 13:52:51 🚪 door4 → door3 라이다로 가운데 보며 통과 261 cm
+[go_area_server-11] 13:53:09 ↪️ door1 쪽으로 먼저 돌기 -78° (여유 10 cm)
+[bt_navigator-7] [INFO] [1797569594.480613251] [bt_navigator]: Begin navigating from current location (-2.04, -7.64) to (-2.08, -0.15)
+[go_area_server-11] 13:53:14 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569594.501366752] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-4] [INFO] [1797569595.551539849] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569596.601514284] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:17 🚗 남은 6.9 m
+[controller_server-4] [INFO] [1797569597.601532948] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569598.651519600] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569599.651531546] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:20 🚗 남은 6.3 m
+[controller_server-4] [INFO] [1797569600.701512692] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569601.701538658] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569602.751530598] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:23 🚗 남은 5.6 m
+[controller_server-4] [INFO] [1797569603.751533144] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569604.801544425] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569605.801530744] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:26 🚗 남은 4.9 m
+[controller_server-4] [INFO] [1797569606.851531349] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569607.851534173] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569608.901512420] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:29 🚗 남은 4.3 m
+[controller_server-4] [INFO] [1797569609.901544513] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569610.951531039] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569611.951513292] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:32 🚗 남은 3.9 m
+[controller_server-4] [INFO] [1797569613.001529038] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569614.001538747] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569615.051541221] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:35 🚗 남은 3.1 m
+[controller_server-4] [INFO] [1797569616.051517480] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569617.101513016] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569618.101533212] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:38 🚗 남은 2.5 m
+[controller_server-4] [INFO] [1797569619.151535254] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569620.151530537] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569621.201523515] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:41 🚗 남은 1.9 m
+[controller_server-4] [INFO] [1797569622.201517079] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569623.251510472] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569624.251517685] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:44 🚗 남은 1.1 m
+[controller_server-4] [INFO] [1797569625.301524207] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569626.301530602] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569627.301528333] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:53:47 🚗 남은 0.5 m
+[controller_server-4] [INFO] [1797569628.351530312] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569629.351528127] [controller_server]: Passing new path to controller.
+[bt_navigator-7] [ERROR] [1797569629.831159752] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[bt_navigator-7] [INFO] [1797569629.831282684] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[bt_navigator-7] [INFO] [1797569629.831417298] [bt_navigator]: Goal canceled
+[controller_server-4] [INFO] [1797569629.851537805] [controller_server]: Cancellation was successful. Stopping the robot.
+[controller_server-4] [INFO] [1797569629.851587509] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[go_area_server-11] 13:53:51 📍 door1 문 앞 점에 올라섬 14 cm
+[amcl-2] [INFO] [1797569633.037419861] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569633.237945140] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569633.438432897] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569633.638948959] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569633.839399396] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569634.039854292] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569634.240787050] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569634.441404042] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569634.641852726] [amcl]: Requesting no-motion update
+[amcl-2] [INFO] [1797569634.842293726] [amcl]: Requesting no-motion update
+[go_area_server-11] 13:53:55 🔎 멈춰서 위치 다시 맞춤 (10번): 2 cm 바뀜
+[go_area_server-11] 13:54:00 💾 문 앞 라이다 기록 /home/yeob/vicpinky_ws/src/vicpinky_voice/nav_dbg/door_door1_135400.csv
+[go_area_server-11] 13:54:00 🚪 door1 문 가운데 (라이다): 로봇에서 -15 cm
+[go_area_server-11] 13:54:11 💾 문 앞 라이다 기록 /home/yeob/vicpinky_ws/src/vicpinky_voice/nav_dbg/door_door1_135411.csv
+[go_area_server-11] 13:54:11 🚪 door1 문 가운데 (라이다): 로봇에서 -12 cm
+[go_area_server-11] 13:54:21 🚪 door1 → door1b 라이다로 가운데 보며 통과 157 cm
+[bt_navigator-7] [INFO] [1797569672.881975037] [bt_navigator]: Begin navigating from current location (-0.50, -0.28) to (0.42, -0.30)
+[go_area_server-11] 13:54:32 🚗 남은 0.0 m
+[controller_server-4] [INFO] [1797569672.902868885] [controller_server]: Received a goal, begin computing control effort.
+[controller_server-4] [INFO] [1797569673.953048713] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569675.003045307] [controller_server]: Passing new path to controller.
+[go_area_server-11] 13:54:35 🚗 남은 0.3 m
+[controller_server-4] [INFO] [1797569676.003045798] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569677.053045311] [controller_server]: Passing new path to controller.
+[controller_server-4] [INFO] [1797569677.403080690] [controller_server]: Reached the goal!
+[bt_navigator-7] [INFO] [1797569677.432265063] [bt_navigator]: Goal succeeded
+[go_area_server-11] 13:54:38 ↪️ assembly 방향으로 제자리 돌기 -81° (여유 93 cm)
+[go_area_server-11] 13:54:42 ✅ assembly 도착 (141초)
+[go_area_server-11] 13:54:42 🔌 도킹 시작: /home/yeob/vicpinky_ws/install/mobile_robot_docking/lib/mobile_robot_docking/dock_assembly --ros-args -p need_arm:=false
+[go_area_server-11] 13:54:43  🔧 회전 보정 없음 (×1.0) — 재려면 dock_assembly --ros-args -p calib_turn_deg:=10.0
+[go_area_server-11] 13:54:43  📐 시작점 줄 치우침 -21.8 mm (/home/yeob/dock_snaps/dock_bias_assembly.json)
+[go_area_server-11] 13:54:43  📂 가르치기 2026-12-15 15:20:58 (/home/yeob/dock_snaps/dock_teach_assembly.json): 중간점 36.5 cm·시작점 66.8 cm
+[go_area_server-11] 13:54:43  🛰️ 라이다 위치 (base_link 기준) x 0.0000 m, y 0.0000 m
+[go_area_server-11] 13:54:46  🦾 팔 상태 없음 → 팔 없이 도킹 (need_arm:=false). 멈춤은 Ctrl+C
+[go_area_server-11] 13:54:46  🧭 1/5 천장 마커로 시작점 확인 (멈춘 채 30장)
+[go_area_server-11] 13:54:49  📷 사진이 0.90초 늦게 옴 (가운데 값) → 멈춘 뒤 찍은 사진만 세고 그만큼 더 기다림
+[go_area_server-11] 13:54:49  📏 1/5 시작점에서: 앞뒤 -90.7 cm, 옆 -9.0 cm, 방향 -9.8° → 먼저 시작점으로
+[go_area_server-11] 13:55:05  📏 1/5 시작점에서: 앞뒤 +16.7 cm, 옆 +7.0 cm, 방향 -1.7° → 먼저 시작점으로 (테이블 쪽이라 똑바로 뒤로 먼저)
+[go_area_server-11] 13:55:05  ↩ 똑바로 뒤로 42 cm (시작점 25 cm 뒤까지)
+[go_area_server-11] 13:55:26  📏 1/5 시작점에서: 앞뒤 +0.4 cm, 옆 -0.9 cm, 방향 -0.3°
+[go_area_server-11] 13:55:26  🎯 2/5 시작점부터 최종까지 한 번에 66 cm (멈춤·제자리 회전·후진 없이, 줄 치우침 -21.8 mm 반영)
+[go_area_server-11] 13:55:34  👀 들어가며 id10 48장 봄
+[go_area_server-11] 13:55:38  ⚠️ 최종에서 id10 이 안 보임
+[go_area_server-11] 13:55:38  📝 결과 /home/yeob/dock_logs/dock_assembly.jsonl
+[go_area_server-11] 13:55:38 ⛔ go_area FAILED: 도킹 실패 (종료 코드 1)
+[amcl-2] [INFO] [1797569750.770674336] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[amcl-2] [INFO] [1797569750.770739008] [amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[behavior_server-6] [INFO] [1797569750.770672693] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[behavior_server-6] [INFO] [1797569750.770744749] [behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[waypoint_follower-8] [INFO] [1797569750.770672162] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[waypoint_follower-8] [INFO] [1797569750.770750580] [waypoint_follower]: Running Nav2 LifecycleNode rcl preshutdown (waypoint_follower)
+[controller_server-4] [INFO] [1797569750.770676831] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[controller_server-4] [INFO] [1797569750.770735452] [controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[velocity_smoother-9] [INFO] [1797569750.770682672] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[velocity_smoother-9] [INFO] [1797569750.770745240] [velocity_smoother]: Running Nav2 LifecycleNode rcl preshutdown (velocity_smoother)
+[amcl-2] [INFO] [1797569750.770789764] [amcl]: Deactivating
+[amcl-2] [INFO] [1797569750.770818248] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[behavior_server-6] [INFO] [1797569750.770789173] [behavior_server]: Deactivating
+[behavior_server-6] [INFO] [1797569750.770820352] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[controller_server-4] [INFO] [1797569750.770790005] [controller_server]: Deactivating
+[controller_server-4] [INFO] [1797569750.770814822] [controller_server]: Deactivating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-4] [INFO] [1797569750.770838306] [local_costmap.local_costmap]: Deactivating
+[velocity_smoother-9] [INFO] [1797569750.770789905] [velocity_smoother]: Deactivating
+[velocity_smoother-9] [INFO] [1797569750.770811405] [velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569750.770684676] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-10] [INFO] [1797569750.770747504] [lifecycle_manager_navigation]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_navigation)
+[lifecycle_manager-10] [INFO] [1797569750.770777411] [lifecycle_manager_navigation]: [34m[1mTerminating bond timer...[0m[0m
+[rviz2-12] [INFO] [1797569750.770688974] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[bt_navigator-7] [INFO] [1797569750.770692280] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[bt_navigator-7] [INFO] [1797569750.770743878] [bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[bt_navigator-7] [INFO] [1797569750.770789894] [bt_navigator]: Deactivating
+[bt_navigator-7] [INFO] [1797569750.770813709] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[map_server-1] [INFO] [1797569750.770696398] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[map_server-1] [INFO] [1797569750.770779024] [map_server]: Running Nav2 LifecycleNode rcl preshutdown (map_server)
+[map_server-1] [INFO] [1797569750.770831192] [map_server]: Deactivating
+[planner_server-5] [INFO] [1797569750.770698031] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[planner_server-5] [INFO] [1797569750.770764026] [planner_server]: Running Nav2 LifecycleNode rcl preshutdown (planner_server)
+[planner_server-5] [INFO] [1797569750.770832134] [planner_server]: Deactivating
+[planner_server-5] [INFO] [1797569750.770858865] [global_costmap.global_costmap]: Deactivating
+[waypoint_follower-8] [INFO] [1797569750.770802619] [waypoint_follower]: Deactivating
+[waypoint_follower-8] [INFO] [1797569750.770828317] [waypoint_follower]: Destroying bond (waypoint_follower) to lifecycle manager.
+[lifecycle_manager-3] [INFO] [1797569750.770918467] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-3] [INFO] [1797569750.771001634] [lifecycle_manager_localization]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_localization)
+[lifecycle_manager-3] [INFO] [1797569750.771038774] [lifecycle_manager_localization]: [34m[1mTerminating bond timer...[0m[0m
+[map_server-1] [INFO] [1797569750.771058091] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[behavior_server-6] [INFO] [1797569750.781045338] [behavior_server]: Cleaning up
+[bt_navigator-7] [INFO] [1797569750.781045318] [bt_navigator]: Cleaning up
+[velocity_smoother-9] [INFO] [1797569750.781046050] [velocity_smoother]: Cleaning up
+[velocity_smoother-9] [INFO] [1797569750.781082989] [velocity_smoother]: Destroying bond (velocity_smoother) to lifecycle manager.
+[amcl-2] [INFO] [1797569750.781046150] [amcl]: Cleaning up
+[waypoint_follower-8] [INFO] [1797569750.781063092] [waypoint_follower]: Cleaning up
+[map_server-1] [INFO] [1797569750.781411830] [map_server]: Cleaning up
+[map_server-1] [INFO] [1797569750.781460041] [map_server]: Destroying bond (map_server) to lifecycle manager.
+[behavior_server-6] [INFO] [1797569750.783800287] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[amcl-2] [INFO] [1797569750.788466333] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[velocity_smoother-9] [INFO] [1797569750.789698849] [velocity_smoother]: Destroying
+[map_server-1] [INFO] [1797569750.790060892] [map_server]: Destroying
+[lifecycle_manager-3] [INFO] [1797569750.802763454] [lifecycle_manager_localization]: Destroying lifecycle_manager_localization
+[amcl-2] [INFO] [1797569750.812584859] [amcl]: Destroying
+[waypoint_follower-8] [INFO] [1797569750.812512612] [waypoint_follower]: Destroying bond (waypoint_follower) to lifecycle manager.
+[waypoint_follower-8] [INFO] [1797569750.814284556] [waypoint_follower]: Destroying
+[behavior_server-6] [INFO] [1797569750.835170662] [behavior_server]: Destroying
+[go_area_server-11] 13:55:50 🛑 끄는 중 (하던 일 멈춤)
+[controller_server-4] [INFO] [1797569750.860874279] [controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[lifecycle_manager-10] [INFO] [1797569750.863157809] [lifecycle_manager_navigation]: Destroying lifecycle_manager_navigation
+[controller_server-4] [INFO] [1797569750.871208221] [controller_server]: Cleaning up
+[controller_server-4] [INFO] [1797569750.871242937] [controller_server]: Cleaning up controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[controller_server-4] [INFO] [1797569750.871309412] [local_costmap.local_costmap]: Cleaning up
+[bt_navigator-7] [INFO] [1797569750.898499946] [bt_navigator]: Completed Cleaning up
+[bt_navigator-7] [INFO] [1797569750.898556342] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[controller_server-4] [INFO] [1797569750.903178505] [controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[bt_navigator-7] [INFO] [1797569750.909030679] [bt_navigator]: Destroying
+[controller_server-4] [INFO] [1797569750.911063996] [local_costmap.local_costmap]: Destroying
+[controller_server-4] [INFO] [1797569750.921022790] [controller_server]: Destroying
+[INFO] [velocity_smoother-9]: process has finished cleanly [pid 143777]
+[INFO] [map_server-1]: process has finished cleanly [pid 143769]
+[INFO] [lifecycle_manager-3]: process has finished cleanly [pid 143771]
+[INFO] [waypoint_follower-8]: process has finished cleanly [pid 143776]
+[INFO] [amcl-2]: process has finished cleanly [pid 143770]
+[INFO] [behavior_server-6]: process has finished cleanly [pid 143774]
+[INFO] [lifecycle_manager-10]: process has finished cleanly [pid 143778]
+[INFO] [go_area_server-11]: process has finished cleanly [pid 143779]
+[INFO] [bt_navigator-7]: process has finished cleanly [pid 143775]
+[INFO] [controller_server-4]: process has finished cleanly [pid 143772]
+[INFO] [rviz2-12]: process has finished cleanly [pid 143780]
+[planner_server-5] [INFO] [1797569751.119807512] [planner_server]: Deactivating plugin GridBased of type SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569751.119875069] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-5] [INFO] [1797569751.130096599] [planner_server]: Cleaning up
+[planner_server-5] [INFO] [1797569751.134539954] [global_costmap.global_costmap]: Cleaning up
+[planner_server-5] [INFO] [1797569751.136508219] [planner_server]: Cleaning up plugin GridBased of type SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569751.136788718] [planner_server]: Destroying plugin GridBased of type SmacPlannerHybrid
+[planner_server-5] [INFO] [1797569751.142559469] [planner_server]: Destroying bond (planner_server) to lifecycle manager.
+[planner_server-5] [INFO] [1797569751.145204230] [global_costmap.global_costmap]: Destroying
+[planner_server-5] [INFO] [1797569751.150643395] [planner_server]: Destroying
+[INFO] [planner_server-5]: process has finished cleanly [pid 143773]

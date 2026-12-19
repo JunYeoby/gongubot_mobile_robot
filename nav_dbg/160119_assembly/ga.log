@@ -1,0 +1,19 @@
+Waiting for an action server to become available...
+Sending goal:
+     area: assembly
+skip_dock: true
+Goal accepted with ID: 0afa1943980a43a88fc640aa55dd08e4
+    stage: 경로
+message: assembly 경로 계획
+distance_remaining: -1.0
+    stage: 이동
+message: 지금 → door1b → assembly
+distance_remaining: -1.0
+    stage: 도착
+message: assembly 도착
+distance_remaining: 0.0
+Result:
+    code: 0
+docked: false
+message: assembly 도착 (11초)
+Goal finished with status: SUCCEEDED

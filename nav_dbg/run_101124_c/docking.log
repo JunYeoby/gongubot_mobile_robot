@@ -1,0 +1,480 @@
+[INFO] [launch]: All log files can be found below /home/yeob/.ros/log/2026-12-18-10-11-24-464279-yeob-118670
+[INFO] [launch]: Default logging verbosity is set to INFO
+[INFO] [twist_mux-1]: process started with pid [118688]
+[INFO] [wheel_guard-2]: process started with pid [118689]
+[INFO] [stop_lock_release-3]: process started with pid [118690]
+[INFO] [odom_tf_relay-4]: process started with pid [118691]
+[INFO] [static_transform_publisher-5]: process started with pid [118692]
+[INFO] [component_container_mt-6]: process started with pid [118693]
+[INFO] [opennav_docking-7]: process started with pid [118694]
+[INFO] [lifecycle_manager-8]: process started with pid [118695]
+[twist_mux-1] [INFO] [1797556284.833339917] [twist_mux]: Topic handler 'topics.brake' subscribed to topic '/cmd_vel_brake': timeout = 0.200000s , priority = 255.
+[static_transform_publisher-5] [INFO] [1797556284.834989984] [hand_cam_tf]: Spinning until stopped - publishing transform
+[static_transform_publisher-5] translation: ('0.130000', '0.000000', '0.610000')
+[static_transform_publisher-5] rotation: ('0.321020', '0.321020', '0.630037', '0.630037')
+[static_transform_publisher-5] from 'base_local' to 'hand_cam_optical_frame'
+[twist_mux-1] [INFO] [1797556284.835586029] [twist_mux]: Topic handler 'topics.dock' subscribed to topic '/cmd_vel_dock': timeout = 0.500000s , priority = 55.
+[twist_mux-1] [INFO] [1797556284.836272486] [twist_mux]: Topic handler 'topics.follow' subscribed to topic '/cmd_vel_follow': timeout = 0.500000s , priority = 50.
+[twist_mux-1] [INFO] [1797556284.836785732] [twist_mux]: Topic handler 'topics.mission' subscribed to topic '/cmd_vel_mission': timeout = 0.500000s , priority = 80.
+[twist_mux-1] [INFO] [1797556284.837376466] [twist_mux]: Topic handler 'topics.nav' subscribed to topic '/cmd_vel_nav': timeout = 0.500000s , priority = 10.
+[twist_mux-1] [INFO] [1797556284.837936882] [twist_mux]: Topic handler 'topics.teleop' subscribed to topic '/cmd_vel_teleop': timeout = 0.500000s , priority = 100.
+[twist_mux-1] [INFO] [1797556284.838577822] [twist_mux]: Topic handler 'locks.arm_lock' subscribed to topic '/wheel_lock/arm_busy': timeout = 0.500000s , priority = 60.
+[twist_mux-1] [INFO] [1797556284.839415551] [twist_mux]: Topic handler 'locks.arm_moving' subscribed to topic '/wheel_lock/arm_moving': timeout = 0.500000s , priority = 255.
+[twist_mux-1] [INFO] [1797556284.840047113] [twist_mux]: Topic handler 'locks.stop_lock' subscribed to topic '/wheel_lock/stop': timeout = 0.500000s , priority = 255.
+[wheel_guard-2] [INFO] [1797556284.843044568] [wheel_guard]: wheel_guard 시작 (C++, 설정 /home/yeob/vicpinky_ws/install/mobile_robot_safety/share/mobile_robot_safety/config/twist_mux.yaml, 팔 끔 → 팔 잠금 안 걸음)
+[lifecycle_manager-8] [INFO] [1797556284.844683243] [lifecycle_manager_docking]: Creating
+[lifecycle_manager-8] [INFO] [1797556284.849978369] [lifecycle_manager_docking]: [34m[1mCreating and initializing lifecycle service clients[0m[0m
+[lifecycle_manager-8] [INFO] [1797556284.862862634] [lifecycle_manager_docking]: [34m[1mStarting managed nodes bringup...[0m[0m
+[lifecycle_manager-8] [INFO] [1797556284.862916518] [lifecycle_manager_docking]: [34m[1mConfiguring docking_server[0m[0m
+[opennav_docking-7] [INFO] [1797556284.863997132] [docking_server]: 
+[opennav_docking-7] 	docking_server lifecycle node launched. 
+[opennav_docking-7] 	Waiting on external lifecycle transitions to activate
+[opennav_docking-7] 	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[opennav_docking-7] [INFO] [1797556284.864088898] [docking_server]: Creating docking_server
+[wheel_guard-2] [INFO] [1797556284.893261654] [wheel_guard]: 통과: - stop_lock
+[opennav_docking-7] [INFO] [1797556285.014194181] [docking_server]: Configuring docking_server
+[opennav_docking-7] [INFO] [1797556285.014247703] [docking_server]: Controller frequency set to 20.0000Hz
+[component_container_mt-6] [INFO] [1797556285.027172716] [dock_cam]: Load Library: /opt/ros/jazzy/lib/libusb_cam_node.so
+[opennav_docking-7] [INFO] [1797556285.035758088] [docking_server]: Created charging dock plugin ceiling_align of type opennav_docking::SimpleNonChargingDock
+[opennav_docking-7] [INFO] [1797556285.039143327] [docking_server]: Created charging dock plugin table_dock of type opennav_docking::SimpleNonChargingDock
+[opennav_docking-7] [INFO] [1797556285.041731005] [docking_server]: Loading docks from parameter file.
+[opennav_docking-7] [INFO] [1797556285.042221787] [docking_server]: Docking Server has 2 dock types and 2 dock instances available.
+[lifecycle_manager-8] [INFO] [1797556285.043415368] [lifecycle_manager_docking]: [34m[1mActivating docking_server[0m[0m
+[opennav_docking-7] [INFO] [1797556285.043520210] [docking_server]: Activating docking_server
+[opennav_docking-7] [INFO] [1797556285.050276240] [docking_server]: Creating bond (docking_server) to lifecycle manager.
+[lifecycle_manager-8] [INFO] [1797556285.053033042] [lifecycle_manager_docking]: [34m[1mManaged nodes are active[0m[0m
+[component_container_mt-6] [INFO] [1797556285.089765349] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<usb_cam::UsbCamNode>
+[component_container_mt-6] [INFO] [1797556285.089811498] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<usb_cam::UsbCamNode>
+[component_container_mt-6] [INFO] [1797556285.198567143] [camera.usb_cam]: camera_name value: hand_cam
+[component_container_mt-6] [WARN] [1797556285.198610005] [camera.usb_cam]: framerate: 15.000000
+[component_container_mt-6] [INFO] [1797556285.203570729] [camera.usb_cam]: camera calibration URL: file:///home/yeob/vicpinky_ws/install/mobile_robot_docking/share/mobile_robot_docking/config/hand_cam.yaml
+[component_container_mt-6] [INFO] [1797556285.204779199] [camera.usb_cam]: Starting 'hand_cam' (/dev/video6) at 1280x720 via mmap (mjpeg2rgb) at 15 FPS
+[component_container_mt-6] This device supports the following formats:
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1920 x 1080 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 960 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1280 x 720 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 1024 x 768 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 800 x 600 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (25 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 480 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 640 x 360 (5 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (30 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (20 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (15 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (10 Hz)
+[component_container_mt-6] 	Motion-JPEG 320 x 240 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1920 x 1080 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1280 x 720 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 1280 x 720 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 800 x 600 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (25 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 480 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 640 x 360 (5 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (30 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (25 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (20 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (15 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (10 Hz)
+[component_container_mt-6] 	YUYV 4:2:2 320 x 240 (5 Hz)
+[component_container_mt-6] [INFO] [1797556285.527329308] [camera.usb_cam]: Setting 'brightness' to 50
+[component_container_mt-6] unknown control 'white_balance_temperature_auto'
+[component_container_mt-6] 
+[component_container_mt-6] [INFO] [1797556285.540065338] [camera.usb_cam]: Setting 'white_balance_temperature_auto' to 1
+[component_container_mt-6] [INFO] [1797556285.540095847] [camera.usb_cam]: Setting 'exposure_auto' to 3
+[component_container_mt-6] unknown control 'exposure_auto'
+[component_container_mt-6] 
+[component_container_mt-6] [INFO] [1797556285.544127286] [camera.usb_cam]: Setting 'focus_auto' to 0
+[component_container_mt-6] unknown control 'focus_auto'
+[component_container_mt-6] 
+[stop_lock_release-3] Waiting for at least 1 matching subscription(s)...
+[component_container_mt-6] [INFO] [1797556285.883854371] [camera.usb_cam]: Timer triggering every 66 ms
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/camera/usb_cam' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797556285.885856625] [dock_cam]: Load Library: /opt/ros/jazzy/lib/libtrack_marker.so
+[component_container_mt-6] [INFO] [1797556285.891555065] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[component_container_mt-6] [INFO] [1797556285.891570334] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/track_ceiling' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797556285.902203978] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[component_container_mt-6] [INFO] [1797556285.902241620] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<image_proc::TrackMarkerNode>
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/track_table' in container '/dock_cam'
+[component_container_mt-6] [INFO] [1797556285.915034520] [dock_cam]: Load Library: /home/yeob/vicpinky_ws/install/mobile_robot_docking/lib/libmarker_watch_component.so
+[component_container_mt-6] [INFO] [1797556285.918589064] [dock_cam]: Found class: rclcpp_components::NodeFactoryTemplate<mobile_robot_docking::MarkerWatch>
+[component_container_mt-6] [INFO] [1797556285.918611296] [dock_cam]: Instantiate class: rclcpp_components::NodeFactoryTemplate<mobile_robot_docking::MarkerWatch>
+[component_container_mt-6] 10:11:25 👀 아래 카메라 마커 보기 시작 → /home/yeob/dock_logs/marker_watch_1218_101125
+[INFO] [launch_ros.actions.load_composable_nodes]: Loaded node '/marker_watch' in container '/dock_cam'
+[stop_lock_release-3] publisher: beginning loop
+[stop_lock_release-3] publishing #1: std_msgs.msg.Bool(data=False)
+[stop_lock_release-3] 
+[wheel_guard-2] [INFO] [1797556285.960573754] [wheel_guard]: 멈춤 잠금 OFF
+[wheel_guard-2] [INFO] [1797556285.993404461] [wheel_guard]: 통과: -
+[INFO] [stop_lock_release-3]: process has finished cleanly [pid 118690]
+[component_container_mt-6] 10:11:26 · 마커 없음
+[component_container_mt-6] 10:11:27 · 마커 없음
+[component_container_mt-6] 10:11:28 · 마커 없음
+[component_container_mt-6] 10:11:29 · 마커 없음
+[component_container_mt-6] 10:11:30 · 마커 없음
+[component_container_mt-6] 10:11:31 · 마커 없음
+[component_container_mt-6] 10:11:32 · 마커 없음
+[component_container_mt-6] 10:11:33 · 마커 없음
+[component_container_mt-6] 10:11:34 · 마커 없음
+[component_container_mt-6] 10:11:36 · 마커 없음
+[component_container_mt-6] 10:11:37 · 마커 없음
+[component_container_mt-6] 10:11:38 · 마커 없음
+[component_container_mt-6] 10:11:39 · 마커 없음
+[wheel_guard-2] [INFO] [1797556300.193397594] [wheel_guard]: 통과: nav
+[component_container_mt-6] 10:11:40 · 마커 없음
+[component_container_mt-6] 10:11:41 · 마커 없음
+[component_container_mt-6] 10:11:42 🎯 🟡 id0 38px
+[component_container_mt-6] 10:11:43 🎯 🔴 id0 29px
+[component_container_mt-6] 10:11:44 🎯 🔴 id0 26px
+[component_container_mt-6] 10:11:45 🎯 🔴 id0 28px
+[component_container_mt-6] 10:11:46 🎯 🔴 id0 35px
+[component_container_mt-6] 10:11:47 · 마커 없음
+[component_container_mt-6] 10:11:48 · 마커 없음
+[component_container_mt-6] 10:11:49 · 마커 없음
+[component_container_mt-6] 10:11:50 · 마커 없음
+[component_container_mt-6] 10:11:52 · 마커 없음
+[component_container_mt-6] 10:11:53 · 마커 없음
+[component_container_mt-6] 10:11:54 · 마커 없음
+[component_container_mt-6] 10:11:55 · 마커 없음
+[component_container_mt-6] 10:11:56 · 마커 없음
+[component_container_mt-6] 10:11:57 · 마커 없음
+[component_container_mt-6] 10:11:58 · 마커 없음
+[component_container_mt-6] 10:11:59 · 마커 없음
+[component_container_mt-6] 10:12:00 · 마커 없음
+[component_container_mt-6] 10:12:01 · 마커 없음
+[component_container_mt-6] 10:12:02 · 마커 없음
+[component_container_mt-6] 10:12:03 · 마커 없음
+[component_container_mt-6] 10:12:04 · 마커 없음
+[component_container_mt-6] 10:12:05 · 마커 없음
+[component_container_mt-6] 10:12:06 · 마커 없음
+[component_container_mt-6] 10:12:07 · 마커 없음
+[component_container_mt-6] 10:12:09 · 마커 없음
+[component_container_mt-6] 10:12:10 · 마커 없음
+[component_container_mt-6] 10:12:11 · 마커 없음
+[component_container_mt-6] 10:12:12 · 마커 없음
+[component_container_mt-6] 10:12:13 · 마커 없음
+[component_container_mt-6] 10:12:14 · 마커 없음
+[component_container_mt-6] 10:12:15 · 마커 없음
+[component_container_mt-6] 10:12:16 · 마커 없음
+[component_container_mt-6] 10:12:17 · 마커 없음
+[component_container_mt-6] 10:12:18 · 마커 없음
+[component_container_mt-6] 10:12:19 · 마커 없음
+[component_container_mt-6] 10:12:20 · 마커 없음
+[component_container_mt-6] 10:12:21 · 마커 없음
+[component_container_mt-6] 10:12:22 · 마커 없음
+[component_container_mt-6] 10:12:23 · 마커 없음
+[component_container_mt-6] 10:12:25 · 마커 없음
+[component_container_mt-6] 10:12:26 · 마커 없음
+[component_container_mt-6] 10:12:27 · 마커 없음
+[component_container_mt-6] 10:12:28 · 마커 없음
+[component_container_mt-6] 10:12:29 · 마커 없음
+[component_container_mt-6] 10:12:30 · 마커 없음
+[component_container_mt-6] 10:12:31 · 마커 없음
+[component_container_mt-6] 10:12:32 · 마커 없음
+[component_container_mt-6] 10:12:33 · 마커 없음
+[component_container_mt-6] 10:12:34 · 마커 없음
+[component_container_mt-6] 10:12:35 · 마커 없음
+[component_container_mt-6] 10:12:36 · 마커 없음
+[component_container_mt-6] 10:12:37 · 마커 없음
+[component_container_mt-6] 10:12:38 · 마커 없음
+[component_container_mt-6] 10:12:39 · 마커 없음
+[component_container_mt-6] 10:12:41 · 마커 없음
+[component_container_mt-6] 10:12:42 · 마커 없음
+[component_container_mt-6] 10:12:43 · 마커 없음
+[component_container_mt-6] 10:12:44 · 마커 없음
+[component_container_mt-6] 10:12:45 · 마커 없음
+[component_container_mt-6] 10:12:46 · 마커 없음
+[component_container_mt-6] 10:12:47 · 마커 없음
+[component_container_mt-6] 10:12:48 · 마커 없음
+[component_container_mt-6] 10:12:49 · 마커 없음
+[component_container_mt-6] 10:12:50 · 마커 없음
+[component_container_mt-6] 10:12:51 · 마커 없음
+[component_container_mt-6] 10:12:52 · 마커 없음
+[component_container_mt-6] 10:12:53 · 마커 없음
+[component_container_mt-6] 10:12:54 · 마커 없음
+[component_container_mt-6] 10:12:55 · 마커 없음
+[component_container_mt-6] 10:12:57 · 마커 없음
+[component_container_mt-6] 10:12:58 · 마커 없음
+[component_container_mt-6] 10:12:59 · 마커 없음
+[component_container_mt-6] 10:13:00 · 마커 없음
+[component_container_mt-6] 10:13:01 · 마커 없음
+[component_container_mt-6] 10:13:02 · 마커 없음
+[component_container_mt-6] 10:13:03 · 마커 없음
+[component_container_mt-6] 10:13:04 · 마커 없음
+[component_container_mt-6] 10:13:05 · 마커 없음
+[component_container_mt-6] 10:13:06 · 마커 없음
+[component_container_mt-6] 10:13:07 · 마커 없음
+[component_container_mt-6] 10:13:08 · 마커 없음
+[component_container_mt-6] 10:13:09 · 마커 없음
+[component_container_mt-6] 10:13:10 · 마커 없음
+[component_container_mt-6] 10:13:11 · 마커 없음
+[component_container_mt-6] 10:13:13 · 마커 없음
+[component_container_mt-6] 10:13:14 · 마커 없음
+[component_container_mt-6] 10:13:15 · 마커 없음
+[component_container_mt-6] 10:13:16 · 마커 없음
+[component_container_mt-6] 10:13:17 · 마커 없음
+[component_container_mt-6] 10:13:18 · 마커 없음
+[component_container_mt-6] 10:13:19 · 마커 없음
+[component_container_mt-6] 10:13:20 · 마커 없음
+[component_container_mt-6] 10:13:21 · 마커 없음
+[component_container_mt-6] 10:13:22 · 마커 없음
+[component_container_mt-6] 10:13:23 · 마커 없음
+[component_container_mt-6] 10:13:24 · 마커 없음
+[component_container_mt-6] 10:13:25 · 마커 없음
+[component_container_mt-6] 10:13:26 · 마커 없음
+[component_container_mt-6] 10:13:27 · 마커 없음
+[component_container_mt-6] 10:13:28 · 마커 없음
+[component_container_mt-6] 10:13:30 · 마커 없음
+[component_container_mt-6] 10:13:31 · 마커 없음
+[component_container_mt-6] 10:13:32 · 마커 없음
+[component_container_mt-6] 10:13:33 · 마커 없음
+[component_container_mt-6] 10:13:34 · 마커 없음
+[component_container_mt-6] 10:13:35 · 마커 없음
+[component_container_mt-6] 10:13:36 · 마커 없음
+[component_container_mt-6] 10:13:37 · 마커 없음
+[wheel_guard-2] [INFO] [1797556418.343233186] [wheel_guard]: 통과: -
+[component_container_mt-6] 10:13:38 · 마커 없음
+[component_container_mt-6] 10:13:39 · 마커 없음
+[component_container_mt-6] 10:13:40 · 마커 없음
+[component_container_mt-6] 10:13:41 · 마커 없음
+[component_container_mt-6] 10:13:42 · 마커 없음
+[component_container_mt-6] 10:13:43 · 마커 없음
+[component_container_mt-6] 10:13:44 · 마커 없음
+[component_container_mt-6] 10:13:46 · 마커 없음
+[component_container_mt-6] 10:13:47 · 마커 없음
+[component_container_mt-6] 10:13:48 · 마커 없음
+[component_container_mt-6] 10:13:49 · 마커 없음
+[component_container_mt-6] 10:13:50 · 마커 없음
+[component_container_mt-6] 10:13:51 · 마커 없음
+[component_container_mt-6] 10:13:52 · 마커 없음
+[component_container_mt-6] 10:13:53 · 마커 없음
+[component_container_mt-6] 10:13:54 · 마커 없음
+[component_container_mt-6] 10:13:55 · 마커 없음
+[component_container_mt-6] 10:13:56 · 마커 없음
+[component_container_mt-6] 10:13:57 · 마커 없음
+[component_container_mt-6] 10:13:58 · 마커 없음
+[component_container_mt-6] 10:13:59 · 마커 없음
+[component_container_mt-6] 10:14:00 · 마커 없음
+[component_container_mt-6] 10:14:02 · 마커 없음
+[component_container_mt-6] 10:14:03 · 마커 없음
+[component_container_mt-6] 10:14:04 · 마커 없음
+[component_container_mt-6] 10:14:05 · 마커 없음
+[component_container_mt-6] 10:14:06 · 마커 없음
+[component_container_mt-6] 10:14:07 · 마커 없음
+[component_container_mt-6] 10:14:08 · 마커 없음
+[component_container_mt-6] 10:14:09 · 마커 없음
+[component_container_mt-6] 10:14:10 · 마커 없음
+[component_container_mt-6] 10:14:11 · 마커 없음
+[component_container_mt-6] 10:14:12 · 마커 없음
+[component_container_mt-6] 10:14:13 · 마커 없음
+[component_container_mt-6] 10:14:14 · 마커 없음
+[component_container_mt-6] 10:14:15 · 마커 없음
+[component_container_mt-6] 10:14:16 · 마커 없음
+[component_container_mt-6] 10:14:18 · 마커 없음
+[component_container_mt-6] 10:14:19 · 마커 없음
+[component_container_mt-6] 10:14:20 · 마커 없음
+[component_container_mt-6] 10:14:21 · 마커 없음
+[component_container_mt-6] 10:14:22 · 마커 없음
+[component_container_mt-6] 10:14:23 · 마커 없음
+[component_container_mt-6] 10:14:24 · 마커 없음
+[component_container_mt-6] 10:14:25 · 마커 없음
+[component_container_mt-6] 10:14:26 · 마커 없음
+[component_container_mt-6] 10:14:27 · 마커 없음
+[component_container_mt-6] 10:14:28 · 마커 없음
+[component_container_mt-6] 10:14:29 · 마커 없음
+[component_container_mt-6] 10:14:30 · 마커 없음
+[component_container_mt-6] 10:14:31 · 마커 없음
+[component_container_mt-6] 10:14:32 · 마커 없음
+[component_container_mt-6] 10:14:33 · 마커 없음
+[component_container_mt-6] 10:14:35 · 마커 없음
+[component_container_mt-6] 10:14:36 · 마커 없음
+[component_container_mt-6] 10:14:37 · 마커 없음
+[component_container_mt-6] 10:14:38 · 마커 없음
+[component_container_mt-6] 10:14:39 · 마커 없음
+[component_container_mt-6] 10:14:40 · 마커 없음
+[component_container_mt-6] 10:14:41 · 마커 없음
+[component_container_mt-6] 10:14:42 · 마커 없음
+[wheel_guard-2] [INFO] [1797556483.243228379] [wheel_guard]: 통과: nav
+[component_container_mt-6] 10:14:43 · 마커 없음
+[component_container_mt-6] 10:14:44 · 마커 없음
+[component_container_mt-6] 10:14:45 · 마커 없음
+[component_container_mt-6] 10:14:46 · 마커 없음
+[component_container_mt-6] 10:14:47 · 마커 없음
+[component_container_mt-6] 10:14:48 · 마커 없음
+[component_container_mt-6] 10:14:49 · 마커 없음
+[component_container_mt-6] 10:14:51 · 마커 없음
+[component_container_mt-6] 10:14:52 · 마커 없음
+[component_container_mt-6] 10:14:53 · 마커 없음
+[component_container_mt-6] 10:14:54 · 마커 없음
+[component_container_mt-6] 10:14:55 · 마커 없음
+[component_container_mt-6] 10:14:56 · 마커 없음
+[component_container_mt-6] 10:14:57 · 마커 없음
+[component_container_mt-6] 10:14:58 · 마커 없음
+[component_container_mt-6] 10:14:59 · 마커 없음
+[component_container_mt-6] 10:15:00 · 마커 없음
+[component_container_mt-6] 10:15:01 · 마커 없음
+[component_container_mt-6] 10:15:02 · 마커 없음
+[component_container_mt-6] 10:15:03 · 마커 없음
+[component_container_mt-6] 10:15:04 · 마커 없음
+[component_container_mt-6] 10:15:05 · 마커 없음
+[component_container_mt-6] 10:15:07 · 마커 없음
+[component_container_mt-6] 10:15:08 · 마커 없음
+[component_container_mt-6] 10:15:09 · 마커 없음
+[component_container_mt-6] 10:15:10 · 마커 없음
+[component_container_mt-6] 10:15:11 · 마커 없음
+[component_container_mt-6] 10:15:12 · 마커 없음
+[component_container_mt-6] 10:15:13 · 마커 없음
+[component_container_mt-6] 10:15:14 · 마커 없음
+[component_container_mt-6] 10:15:15 · 마커 없음
+[component_container_mt-6] 10:15:16 · 마커 없음
+[component_container_mt-6] 10:15:17 · 마커 없음
+[component_container_mt-6] 10:15:18 · 마커 없음
+[component_container_mt-6] 10:15:19 · 마커 없음
+[component_container_mt-6] 10:15:20 · 마커 없음
+[component_container_mt-6] 10:15:21 · 마커 없음
+[component_container_mt-6] 10:15:23 · 마커 없음
+[component_container_mt-6] 10:15:24 · 마커 없음
+[component_container_mt-6] 10:15:25 · 마커 없음
+[component_container_mt-6] 10:15:26 · 마커 없음
+[component_container_mt-6] 10:15:27 · 마커 없음
+[component_container_mt-6] 10:15:28 · 마커 없음
+[component_container_mt-6] 10:15:29 · 마커 없음
+[component_container_mt-6] 10:15:30 · 마커 없음
+[component_container_mt-6] 10:15:31 · 마커 없음
+[component_container_mt-6] 10:15:32 · 마커 없음
+[component_container_mt-6] 10:15:33 · 마커 없음
+[component_container_mt-6] 10:15:34 · 마커 없음
+[component_container_mt-6] 10:15:35 · 마커 없음
+[component_container_mt-6] 10:15:36 · 마커 없음
+[component_container_mt-6] 10:15:37 · 마커 없음
+[component_container_mt-6] 10:15:39 · 마커 없음
+[component_container_mt-6] 10:15:40 · 마커 없음
+[component_container_mt-6] 10:15:41 · 마커 없음
+[component_container_mt-6] 10:15:42 · 마커 없음
+[component_container_mt-6] 10:15:43 · 마커 없음
+[component_container_mt-6] 10:15:44 · 마커 없음
+[component_container_mt-6] 10:15:45 · 마커 없음
+[component_container_mt-6] 10:15:46 · 마커 없음
+[component_container_mt-6] 10:15:47 · 마커 없음
+[component_container_mt-6] 10:15:48 · 마커 없음
+[component_container_mt-6] 10:15:49 · 마커 없음
+[component_container_mt-6] 10:15:50 · 마커 없음
+[component_container_mt-6] 10:15:51 · 마커 없음
+[component_container_mt-6] 10:15:52 · 마커 없음
+[component_container_mt-6] 10:15:53 · 마커 없음
+[component_container_mt-6] 10:15:54 · 마커 없음
+[component_container_mt-6] 10:15:56 · 마커 없음
+[component_container_mt-6] 10:15:57 · 마커 없음
+[component_container_mt-6] 10:15:58 · 마커 없음
+[component_container_mt-6] 10:15:59 · 마커 없음
+[component_container_mt-6] 10:16:00 · 마커 없음
+[component_container_mt-6] 10:16:01 · 마커 없음
+[component_container_mt-6] 10:16:02 · 마커 없음
+[component_container_mt-6] 10:16:03 · 마커 없음
+[component_container_mt-6] 10:16:04 · 마커 없음
+[component_container_mt-6] 10:16:05 · 마커 없음
+[component_container_mt-6] 10:16:06 · 마커 없음
+[component_container_mt-6] 10:16:07 · 마커 없음
+[component_container_mt-6] 10:16:08 · 마커 없음
+[component_container_mt-6] 10:16:09 · 마커 없음
+[component_container_mt-6] 10:16:10 · 마커 없음
+[component_container_mt-6] 10:16:12 · 마커 없음
+[component_container_mt-6] 10:16:13 · 마커 없음
+[component_container_mt-6] 10:16:14 · 마커 없음
+[component_container_mt-6] 10:16:15 · 마커 없음
+[component_container_mt-6] 10:16:16 · 마커 없음
+[component_container_mt-6] 10:16:17 · 마커 없음
+[component_container_mt-6] 10:16:18 · 마커 없음
+[component_container_mt-6] 10:16:19 · 마커 없음
+[component_container_mt-6] 10:16:20 · 마커 없음
+[component_container_mt-6] 10:16:21 · 마커 없음
+[component_container_mt-6] 10:16:22 · 마커 없음
+[component_container_mt-6] 10:16:23 · 마커 없음
+[component_container_mt-6] 10:16:24 · 마커 없음
+[component_container_mt-6] 10:16:25 · 마커 없음
+[component_container_mt-6] 10:16:26 · 마커 없음
+[component_container_mt-6] 10:16:28 · 마커 없음
+[component_container_mt-6] 10:16:29 · 마커 없음
+[component_container_mt-6] 10:16:30 · 마커 없음
+[component_container_mt-6] 10:16:31 · 마커 없음
+[component_container_mt-6] 10:16:32 · 마커 없음
+[component_container_mt-6] 10:16:33 · 마커 없음
+[component_container_mt-6] 10:16:34 · 마커 없음
+[component_container_mt-6] 10:16:35 · 마커 없음
+[component_container_mt-6] 10:16:36 · 마커 없음
+[component_container_mt-6] 10:16:37 · 마커 없음
+[component_container_mt-6] 10:16:38 · 마커 없음
+[component_container_mt-6] 10:16:39 · 마커 없음
+[component_container_mt-6] 10:16:40 · 마커 없음
+[component_container_mt-6] 10:16:41 · 마커 없음
+[component_container_mt-6] 10:16:42 · 마커 없음
+[component_container_mt-6] 10:16:44 · 마커 없음
+[component_container_mt-6] 10:16:45 · 마커 없음
+[component_container_mt-6] 10:16:46 · 마커 없음
+[component_container_mt-6] 10:16:47 · 마커 없음
+[component_container_mt-6] 10:16:48 · 마커 없음
+[wheel_guard-2] [INFO] [1797556608.643268138] [wheel_guard]: 통과: -
+[component_container_mt-6] 10:16:49 · 마커 없음
+[component_container_mt-6] [INFO] [1797556610.177481281] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[wheel_guard-2] [INFO] [1797556610.177478946] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[static_transform_publisher-5] [INFO] [1797556610.177486330] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[odom_tf_relay-4] [INFO] [1797556610.177486120] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[twist_mux-1] [INFO] [1797556610.177495718] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[opennav_docking-7] [INFO] [1797556610.177478886] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[opennav_docking-7] [INFO] [1797556610.177676784] [docking_server]: Running Nav2 LifecycleNode rcl preshutdown (docking_server)
+[opennav_docking-7] [INFO] [1797556610.177830397] [docking_server]: Deactivating docking_server
+[lifecycle_manager-8] [INFO] [1797556610.178212437] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[lifecycle_manager-8] [INFO] [1797556610.178342034] [lifecycle_manager_docking]: Running Nav2 LifecycleManager rcl preshutdown (lifecycle_manager_docking)
+[lifecycle_manager-8] [INFO] [1797556610.182473985] [lifecycle_manager_docking]: Destroying lifecycle_manager_docking
+[opennav_docking-7] [INFO] [1797556610.184590587] [docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[opennav_docking-7] [INFO] [1797556610.194833669] [docking_server]: Cleaning up docking_server
+[opennav_docking-7] [INFO] [1797556610.198721273] [docking_server]: Destroying bond (docking_server) to lifecycle manager.
+[opennav_docking-7] [INFO] [1797556610.202077102] [docking_server]: Destroying
+[component_container_mt-6] 10:16:50 🛑 끝 (사진 608장)
+[component_container_mt-6] [WARN] [1797556610.220592862] [camera.usb_cam]: Shutting down
+[INFO] [static_transform_publisher-5]: process has finished cleanly [pid 118692]
+[INFO] [odom_tf_relay-4]: process has finished cleanly [pid 118691]
+[INFO] [lifecycle_manager-8]: process has finished cleanly [pid 118695]
+[INFO] [twist_mux-1]: process has finished cleanly [pid 118688]
+[INFO] [wheel_guard-2]: process has finished cleanly [pid 118689]
+[INFO] [opennav_docking-7]: process has finished cleanly [pid 118694]
+[INFO] [component_container_mt-6]: process has finished cleanly [pid 118693]

@@ -1,0 +1,15 @@
+[INFO] [1797510825.022639668] [bt_navigator]: 
+	bt_navigator lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797510825.028821185] [bt_navigator]: Creating
+[INFO] [1797510825.672275043] [bt_navigator]: Configuring
+[INFO] [1797510825.681443660] [bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[INFO] [1797510825.779047078] [bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[INFO] [1797510827.839134927] [bt_navigator]: Activating
+[INFO] [1797510827.927002244] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[INFO] [1797510832.930098745] [bt_navigator]: Begin navigating from current location (0.00, -0.00) to (2.00, -0.45)
+[INFO] [1797510846.880529037] [bt_navigator]: Goal succeeded
+[INFO] [1797510846.881122908] [bt_navigator]: Begin navigating from current location (1.91, -0.45) to (2.36, -0.93)
+[WARN] [1797510856.191296470] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[ERROR] [1797510856.191437168] [bt_navigator]: Goal failed

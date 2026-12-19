@@ -1,0 +1,34 @@
+[INFO] [1797561361.211662975] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797561361.214939313] [amcl]: Creating
+[INFO] [1797561362.663398369] [amcl]: Configuring
+[INFO] [1797561362.663512194] [amcl]: initTransforms
+[INFO] [1797561362.674314509] [amcl]: initPubSub
+[INFO] [1797561362.683535112] [amcl]: Subscribed to map topic.
+[INFO] [1797561362.689160383] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797561362.795694655] [amcl]: Activating
+[INFO] [1797561362.795733038] [amcl]: initialPoseReceived
+[INFO] [1797561362.795814021] [amcl]: Setting pose (1797561362.795814): 0.000 0.000 0.000
+[INFO] [1797561362.796391333] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797561362.849312374] [amcl]: createLaserObject
+[INFO] [1797561363.749240799] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561363.093 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561653.157792872] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561652.037 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561655.755324448] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561654.635 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561658.352982922] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561657.232 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561660.951768218] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561659.827 for reason 'discarding message because the queue is full'
+[INFO] [1797561663.549282855] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561662.428 for reason 'discarding message because the queue is full'
+[INFO] [1797561666.142348882] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561665.025 for reason 'discarding message because the queue is full'
+[INFO] [1797561668.739669280] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561667.623 for reason 'discarding message because the queue is full'
+[INFO] [1797561671.340107702] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561670.218 for reason 'discarding message because the queue is full'
+[INFO] [1797561673.934978265] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561672.818 for reason 'discarding message because the queue is full'
+[INFO] [1797561676.530038663] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561675.416 for reason 'discarding message because the queue is full'
+[INFO] [1797561679.130334082] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561678.013 for reason 'discarding message because the queue is full'
+[INFO] [1797561681.631336500] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561680.508 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561682.921724931] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797561682.921804149] [amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[INFO] [1797561682.921852870] [amcl]: Deactivating
+[INFO] [1797561682.921877506] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[INFO] [1797561682.932147301] [amcl]: Cleaning up
+[INFO] [1797561682.942632528] [amcl]: Destroying bond (amcl) to lifecycle manager.

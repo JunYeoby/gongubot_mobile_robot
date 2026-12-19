@@ -1,0 +1,22 @@
+[INFO] [1797572805.388511429] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797572805.389993335] [amcl]: Creating
+[INFO] [1797572807.102432030] [amcl]: Configuring
+[INFO] [1797572807.102519147] [amcl]: initTransforms
+[INFO] [1797572807.115352408] [amcl]: initPubSub
+[INFO] [1797572807.125112007] [amcl]: Subscribed to map topic.
+[INFO] [1797572807.131181554] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797572807.237167279] [amcl]: Activating
+[INFO] [1797572807.237198369] [amcl]: initialPoseReceived
+[INFO] [1797572807.237268012] [amcl]: Setting pose (1797572807.237268): 0.000 0.000 0.000
+[INFO] [1797572807.237728363] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797572807.320138016] [amcl]: createLaserObject
+[INFO] [1797572808.130406453] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797572807.026 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797572808.814434107] [amcl]: initialPoseReceived
+[WARN] [1797572808.814508138] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797572808.814478 but the latest data is at time 1797572808.777014, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797572808.814516935] [amcl]: Setting pose (1797572808.814517): 0.185 0.000 0.000
+[INFO] [1797572809.814457240] [amcl]: initialPoseReceived
+[WARN] [1797572809.814518276] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797572809.814495 but the latest data is at time 1797572809.774861, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797572809.814526352] [amcl]: Setting pose (1797572809.814526): 0.185 0.000 0.000

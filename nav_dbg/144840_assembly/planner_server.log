@@ -1,0 +1,30 @@
+[INFO] [1797572805.387971325] [planner_server]: 
+	planner_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797572805.393683298] [planner_server]: Creating
+[INFO] [1797572805.413877328] [global_costmap.global_costmap]: 
+	global_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797572805.414909443] [global_costmap.global_costmap]: Creating Costmap
+[INFO] [1797572806.171835178] [planner_server]: Configuring
+[INFO] [1797572806.171874353] [global_costmap.global_costmap]: Configuring
+[INFO] [1797572806.183901522] [global_costmap.global_costmap]: Using plugin "static_layer"
+[INFO] [1797572806.188507417] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[INFO] [1797572806.191395274] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[INFO] [1797572806.191467001] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[INFO] [1797572806.192437288] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797572806.224866465] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlannerHybrid
+[INFO] [1797572806.224936379] [planner_server]: Configuring GridBased of type SmacPlannerHybrid
+[INFO] [1797572806.228434113] [planner_server]: Even sized heuristic lookup table size set 400.000000, increasing size by 1 to make odd
+[INFO] [1797572807.131215579] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 236 X 325 at 0.050000 m/pix
+[INFO] [1797572807.572352579] [planner_server]: Configured plugin GridBased of type SmacPlannerHybrid with maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal. Tolerance 0.10.Using motion model: Dubin.
+[INFO] [1797572807.572390181] [planner_server]: Planner Server has GridBased  planners available.
+[INFO] [1797572808.035160073] [planner_server]: Activating
+[INFO] [1797572808.035191954] [global_costmap.global_costmap]: Activating
+[INFO] [1797572808.035200661] [global_costmap.global_costmap]: Checking transform
+[INFO] [1797572808.035273340] [global_costmap.global_costmap]: Timed out waiting for transform from base_footprint to map to become available, tf error: Lookup would require extrapolation into the past.  Requested time 1797572808.010694 but the earliest data is at time 1797572808.227237, when looking up transform from frame [base_footprint] to frame [map]
+[INFO] [1797572808.535460075] [global_costmap.global_costmap]: start
+[INFO] [1797572808.585662416] [planner_server]: Activating plugin GridBased of type SmacPlannerHybrid
+[INFO] [1797572808.589205627] [planner_server]: Creating bond (planner_server) to lifecycle manager.

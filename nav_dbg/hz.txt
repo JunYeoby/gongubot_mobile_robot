@@ -1,0 +1,9 @@
+== /cmd_vel
+== /cmd_vel_dock
+WARNING: topic [/cmd_vel_dock] does not appear to be published yet
+== /cmd_vel_nav
+WARNING: topic [/cmd_vel_nav] does not appear to be published yet
+== /cmd_vel_nav_raw
+WARNING: topic [/cmd_vel_nav_raw] does not appear to be published yet
+== /cmd_vel_teleop
+WARNING: topic [/cmd_vel_teleop] does not appear to be published yet
