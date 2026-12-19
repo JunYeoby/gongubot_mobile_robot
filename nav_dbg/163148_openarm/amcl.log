@@ -1,0 +1,28 @@
+[INFO] [1797579095.532328406] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797579095.533584031] [amcl]: Creating
+[INFO] [1797579096.375454845] [amcl]: Configuring
+[INFO] [1797579096.375527734] [amcl]: initTransforms
+[INFO] [1797579096.384909639] [amcl]: initPubSub
+[INFO] [1797579096.395559683] [amcl]: Subscribed to map topic.
+[INFO] [1797579096.403294036] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[WARN] [1797579096.484656226] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[INFO] [1797579096.508732790] [amcl]: Activating
+[INFO] [1797579096.508766885] [amcl]: initialPoseReceived
+[INFO] [1797579096.508866335] [amcl]: Setting pose (1797579096.508866): 0.000 0.000 0.000
+[INFO] [1797579096.509377550] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797579096.519365691] [amcl]: createLaserObject
+[INFO] [1797579097.419072938] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797579096.801 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797579097.948842904] [amcl]: initialPoseReceived
+[INFO] [1797579097.948896436] [amcl]: Setting pose (1797579097.948896): 0.185 0.000 0.000
+[INFO] [1797579098.948505740] [amcl]: initialPoseReceived
+[INFO] [1797579098.948553261] [amcl]: Setting pose (1797579098.948553): 0.185 0.000 0.000
+[INFO] [1797579110.809093325] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797579110.191 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797579123.605615271] [amcl]: Requesting no-motion update
+[INFO] [1797579123.806142217] [amcl]: Requesting no-motion update
+[INFO] [1797579124.006815501] [amcl]: Requesting no-motion update
+[INFO] [1797579124.207463665] [amcl]: Requesting no-motion update
+[INFO] [1797579130.077666744] [amcl]: Requesting no-motion update
+[INFO] [1797579130.278252991] [amcl]: Requesting no-motion update

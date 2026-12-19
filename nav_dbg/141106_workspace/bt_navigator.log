@@ -1,0 +1,20 @@
+[INFO] [1797570646.618772465] [bt_navigator]: 
+	bt_navigator lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797570646.622120105] [bt_navigator]: Creating
+[INFO] [1797570648.879831807] [bt_navigator]: Configuring
+[INFO] [1797570648.886594213] [bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[INFO] [1797570648.958102074] [bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[INFO] [1797570649.549138341] [bt_navigator]: Activating
+[INFO] [1797570649.637088110] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[INFO] [1797570675.478944724] [bt_navigator]: Begin navigating from current location (0.07, -0.00) to (-0.55, -0.15)
+[ERROR] [1797570677.939778233] [bt_navigator_navigate_to_pose_rclcpp_node]: Failed to get result for follow_path in node halt!
+[INFO] [1797570677.939972450] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[INFO] [1797570677.940220418] [bt_navigator]: Goal canceled
+[INFO] [1797570694.553779399] [bt_navigator]: Begin navigating from current location (-2.17, -0.41) to (-2.00, -7.76)
+[INFO] [1797570726.976003528] [bt_navigator]: [navigate_to_pose] [ActionServer] Client requested to cancel the goal. Cancelling.
+[INFO] [1797570726.976125298] [bt_navigator]: Goal canceled
+[INFO] [1797570750.270622455] [bt_navigator]: Begin navigating from current location (0.70, -7.94) to (0.97, -8.86)
+[WARN] [1797570753.430841466] [bt_navigator]: [navigate_to_pose] [ActionServer] Aborting handle.
+[ERROR] [1797570753.431061261] [bt_navigator]: Goal failed

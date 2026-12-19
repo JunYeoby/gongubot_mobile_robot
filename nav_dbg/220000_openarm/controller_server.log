@@ -1,0 +1,46 @@
+[INFO] [1797512394.701738638] [controller_server]: 
+	controller_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512394.723679232] [controller_server]: Creating controller server
+[INFO] [1797512394.784471348] [local_costmap.local_costmap]: 
+	local_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512394.785998212] [local_costmap.local_costmap]: Creating Costmap
+[INFO] [1797512395.090543962] [controller_server]: Configuring controller interface
+[INFO] [1797512395.090695958] [controller_server]: getting progress checker plugins..
+[INFO] [1797512395.091070233] [controller_server]: getting goal checker plugins..
+[INFO] [1797512395.091700850] [controller_server]: Controller frequency set to 20.0000Hz
+[INFO] [1797512395.091761514] [local_costmap.local_costmap]: Configuring
+[INFO] [1797512395.103314664] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[INFO] [1797512395.108932189] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[INFO] [1797512395.126166615] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[INFO] [1797512395.126209926] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[INFO] [1797512395.127258671] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797512395.145643412] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[INFO] [1797512395.146150156] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[INFO] [1797512395.146883536] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[INFO] [1797512395.147476863] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[INFO] [1797512395.150885731] [controller_server]: Created controller : FollowPath of type dwb_core::DWBLocalPlanner
+[INFO] [1797512395.153036600] [controller_server]: Setting transform_tolerance to 1.000000
+[INFO] [1797512395.171438754] [controller_server]: Using critic "RotateToGoal" (dwb_critics::RotateToGoalCritic)
+[INFO] [1797512395.172079620] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.172227439] [controller_server]: Using critic "Oscillation" (dwb_critics::OscillationCritic)
+[INFO] [1797512395.172974926] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.173163711] [controller_server]: Using critic "ObstacleFootprint" (dwb_critics::ObstacleFootprintCritic)
+[INFO] [1797512395.173460830] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.173633405] [controller_server]: Using critic "GoalAlign" (dwb_critics::GoalAlignCritic)
+[INFO] [1797512395.174217234] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.174430115] [controller_server]: Using critic "PathAlign" (dwb_critics::PathAlignCritic)
+[INFO] [1797512395.174974139] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.175178654] [controller_server]: Using critic "PathDist" (dwb_critics::PathDistCritic)
+[INFO] [1797512395.175629002] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.175923537] [controller_server]: Using critic "GoalDist" (dwb_critics::GoalDistCritic)
+[INFO] [1797512395.176390345] [controller_server]: Critic plugin initialized
+[INFO] [1797512395.176416885] [controller_server]: Controller Server has FollowPath  controllers available.
+[INFO] [1797512395.575104832] [controller_server]: Activating
+[INFO] [1797512395.575135350] [local_costmap.local_costmap]: Activating
+[INFO] [1797512395.575144016] [local_costmap.local_costmap]: Checking transform
+[INFO] [1797512395.575273620] [local_costmap.local_costmap]: start
+[INFO] [1797512395.676518553] [controller_server]: Creating bond (controller_server) to lifecycle manager.

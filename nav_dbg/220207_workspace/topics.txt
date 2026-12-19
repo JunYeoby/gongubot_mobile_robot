@@ -1,0 +1,12 @@
+/cmd_vel
+/joint_states
+/mobile/task/command
+/odom
+/parameter_events
+/robot/say
+/robot_description
+/rosout
+/scan
+/scan_filtered
+/tf
+/tf_static

@@ -1,0 +1,29 @@
+[INFO] [1797566749.325281544] [planner_server]: 
+	planner_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797566749.341327398] [planner_server]: Creating
+[INFO] [1797566749.389778996] [global_costmap.global_costmap]: 
+	global_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797566749.391480408] [global_costmap.global_costmap]: Creating Costmap
+[INFO] [1797566749.709350626] [planner_server]: Configuring
+[INFO] [1797566749.709402274] [global_costmap.global_costmap]: Configuring
+[INFO] [1797566749.720795218] [global_costmap.global_costmap]: Using plugin "static_layer"
+[INFO] [1797566749.725792941] [global_costmap.global_costmap]: Subscribing to the map topic (/map) with transient local durability
+[INFO] [1797566749.727922013] [global_costmap.global_costmap]: Initialized plugin "static_layer"
+[INFO] [1797566749.727947180] [global_costmap.global_costmap]: Using plugin "inflation_layer"
+[INFO] [1797566749.728929992] [global_costmap.global_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797566749.760477430] [global_costmap.global_costmap]: StaticLayer: Resizing costmap to 236 X 325 at 0.050000 m/pix
+[INFO] [1797566749.767308164] [planner_server]: Created global planner plugin GridBased of type nav2_smac_planner::SmacPlannerHybrid
+[INFO] [1797566749.767346798] [planner_server]: Configuring GridBased of type SmacPlannerHybrid
+[INFO] [1797566749.771880102] [planner_server]: Even sized heuristic lookup table size set 400.000000, increasing size by 1 to make odd
+[INFO] [1797566751.144343156] [planner_server]: Configured plugin GridBased of type SmacPlannerHybrid with maximum iterations 1000000, max on approach iterations 1000, and not allowing unknown traversal. Tolerance 0.10.Using motion model: Dubin.
+[INFO] [1797566751.144381188] [planner_server]: Planner Server has GridBased  planners available.
+[INFO] [1797566751.608690351] [planner_server]: Activating
+[INFO] [1797566751.608718735] [global_costmap.global_costmap]: Activating
+[INFO] [1797566751.608725808] [global_costmap.global_costmap]: Checking transform
+[INFO] [1797566751.608852087] [global_costmap.global_costmap]: start
+[INFO] [1797566751.658981814] [planner_server]: Activating plugin GridBased of type SmacPlannerHybrid
+[INFO] [1797566751.661998236] [planner_server]: Creating bond (planner_server) to lifecycle manager.

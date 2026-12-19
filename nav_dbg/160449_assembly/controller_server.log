@@ -1,0 +1,32 @@
+[INFO] [1797577477.185484847] [controller_server]: 
+	controller_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797577477.200613165] [controller_server]: Creating controller server
+[INFO] [1797577477.244336178] [local_costmap.local_costmap]: 
+	local_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797577477.247450314] [local_costmap.local_costmap]: Creating Costmap
+[INFO] [1797577478.836181223] [controller_server]: Configuring controller interface
+[INFO] [1797577478.836205208] [controller_server]: getting progress checker plugins..
+[INFO] [1797577478.836457343] [controller_server]: getting goal checker plugins..
+[INFO] [1797577478.836628596] [controller_server]: Controller frequency set to 20.0000Hz
+[INFO] [1797577478.836668321] [local_costmap.local_costmap]: Configuring
+[INFO] [1797577478.845797939] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[INFO] [1797577478.850616646] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[INFO] [1797577478.865765323] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[INFO] [1797577478.865801801] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[INFO] [1797577478.867013083] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797577478.887655408] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[INFO] [1797577478.888051414] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[INFO] [1797577478.888909410] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[INFO] [1797577478.889513959] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[INFO] [1797577478.890817976] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797577478.899886469] [controller_server]: Controller Server has FollowPath  controllers available.
+[INFO] [1797577480.474494738] [controller_server]: Activating
+[INFO] [1797577480.474524043] [local_costmap.local_costmap]: Activating
+[INFO] [1797577480.474530996] [local_costmap.local_costmap]: Checking transform
+[INFO] [1797577480.474641925] [local_costmap.local_costmap]: start
+[INFO] [1797577480.625653766] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797577480.625692439] [controller_server]: Creating bond (controller_server) to lifecycle manager.

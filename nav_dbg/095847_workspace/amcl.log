@@ -1,0 +1,17 @@
+[INFO] [1797555519.595661088] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797555519.600272807] [amcl]: Creating
+[INFO] [1797555520.312664192] [amcl]: Configuring
+[INFO] [1797555520.312768679] [amcl]: initTransforms
+[INFO] [1797555520.335778891] [amcl]: initPubSub
+[INFO] [1797555520.348860161] [amcl]: Subscribed to map topic.
+[INFO] [1797555520.358108255] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797555520.465393299] [amcl]: Activating
+[INFO] [1797555520.465424969] [amcl]: initialPoseReceived
+[INFO] [1797555520.465517363] [amcl]: Setting pose (1797555520.465518): 0.000 0.000 0.000
+[INFO] [1797555520.466079185] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797555520.511921631] [amcl]: createLaserObject
+[INFO] [1797555601.431264048] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797555600.314 for reason 'discarding message because the queue is full'
+[INFO] [1797555604.031996905] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797555602.914 for reason 'discarding message because the queue is full'

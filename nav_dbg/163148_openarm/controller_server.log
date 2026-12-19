@@ -1,0 +1,47 @@
+[INFO] [1797579095.548467450] [controller_server]: 
+	controller_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797579095.564405380] [controller_server]: Creating controller server
+[INFO] [1797579095.584666887] [local_costmap.local_costmap]: 
+	local_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797579095.586138534] [local_costmap.local_costmap]: Creating Costmap
+[INFO] [1797579096.398250917] [controller_server]: Configuring controller interface
+[INFO] [1797579096.398277417] [controller_server]: getting progress checker plugins..
+[INFO] [1797579096.398550608] [controller_server]: getting goal checker plugins..
+[INFO] [1797579096.398717076] [controller_server]: Controller frequency set to 20.0000Hz
+[INFO] [1797579096.398763264] [local_costmap.local_costmap]: Configuring
+[INFO] [1797579096.409464065] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[INFO] [1797579096.413496226] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[INFO] [1797579096.427296599] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[INFO] [1797579096.427342125] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[INFO] [1797579096.428973838] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797579096.448192746] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[INFO] [1797579096.448610733] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[INFO] [1797579096.449395811] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[INFO] [1797579096.450122397] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[INFO] [1797579096.451763346] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797579096.463098928] [controller_server]: Controller Server has FollowPath  controllers available.
+[INFO] [1797579098.106312778] [controller_server]: Activating
+[INFO] [1797579098.106343987] [local_costmap.local_costmap]: Activating
+[INFO] [1797579098.106402088] [local_costmap.local_costmap]: Checking transform
+[INFO] [1797579098.106527177] [local_costmap.local_costmap]: start
+[INFO] [1797579098.257574981] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797579098.257622251] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[INFO] [1797579110.109674066] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser_link' at time 1797579110.191 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797579111.127463889] [controller_server]: Received a goal, begin computing control effort.
+[WARN] [1797579111.127579168] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[WARN] [1797579111.127605368] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[INFO] [1797579112.177806436] [controller_server]: Passing new path to controller.
+[INFO] [1797579113.227780714] [controller_server]: Passing new path to controller.
+[INFO] [1797579114.227764206] [controller_server]: Passing new path to controller.
+[INFO] [1797579115.227751578] [controller_server]: Passing new path to controller.
+[INFO] [1797579116.277807799] [controller_server]: Passing new path to controller.
+[INFO] [1797579117.327773059] [controller_server]: Passing new path to controller.
+[INFO] [1797579118.327749801] [controller_server]: Passing new path to controller.
+[INFO] [1797579119.327738649] [controller_server]: Passing new path to controller.
+[INFO] [1797579120.377782315] [controller_server]: Passing new path to controller.
+[INFO] [1797579121.427761150] [controller_server]: Passing new path to controller.
+[INFO] [1797579122.377803712] [controller_server]: Reached the goal!

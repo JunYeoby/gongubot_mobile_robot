@@ -1,0 +1,23 @@
+[INFO] [1797555180.962136863] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797555180.963245667] [amcl]: Creating
+[INFO] [1797555181.620265793] [amcl]: Configuring
+[INFO] [1797555181.620368587] [amcl]: initTransforms
+[INFO] [1797555181.632942115] [amcl]: initPubSub
+[INFO] [1797555181.648079553] [amcl]: Subscribed to map topic.
+[INFO] [1797555181.656520228] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797555181.763569758] [amcl]: Activating
+[INFO] [1797555181.763614753] [amcl]: initialPoseReceived
+[INFO] [1797555181.763704432] [amcl]: Setting pose (1797555181.763705): 0.000 0.000 0.000
+[INFO] [1797555181.764129245] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797555181.795164116] [amcl]: createLaserObject
+[WARN] [1797555181.816148212] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[INFO] [1797555182.695555293] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797555181.551 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797555227.613211210] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797555227.613289398] [amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[INFO] [1797555227.613338170] [amcl]: Deactivating
+[INFO] [1797555227.613357887] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[INFO] [1797555227.623598716] [amcl]: Cleaning up
+[INFO] [1797555227.633619719] [amcl]: Destroying bond (amcl) to lifecycle manager.

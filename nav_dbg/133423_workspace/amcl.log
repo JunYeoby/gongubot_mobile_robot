@@ -1,0 +1,41 @@
+[INFO] [1797568449.653697118] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797568449.655043618] [amcl]: Creating
+[INFO] [1797568450.927584472] [amcl]: Configuring
+[INFO] [1797568450.927805888] [amcl]: initTransforms
+[INFO] [1797568450.943809663] [amcl]: initPubSub
+[INFO] [1797568450.958630756] [amcl]: Subscribed to map topic.
+[INFO] [1797568450.971972160] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797568451.081528396] [amcl]: Activating
+[INFO] [1797568451.081572989] [amcl]: initialPoseReceived
+[INFO] [1797568451.081687905] [amcl]: Setting pose (1797568451.081688): 0.000 0.000 0.000
+[INFO] [1797568451.082144924] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797568451.139445100] [amcl]: createLaserObject
+[INFO] [1797568453.073566715] [amcl]: initialPoseReceived
+[WARN] [1797568453.073648729] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797568453.073605 but the latest data is at time 1797568453.034938, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797568453.073668627] [amcl]: Setting pose (1797568453.073669): 0.185 0.000 0.000
+[INFO] [1797568454.073619650] [amcl]: initialPoseReceived
+[WARN] [1797568454.073744444] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797568454.073679 but the latest data is at time 1797568454.034914, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797568454.073767488] [amcl]: Setting pose (1797568454.073767): 0.185 0.000 0.000
+[INFO] [1797568482.363237559] [amcl]: Requesting no-motion update
+[INFO] [1797568482.563777430] [amcl]: Requesting no-motion update
+[INFO] [1797568482.764398023] [amcl]: Requesting no-motion update
+[INFO] [1797568482.964935559] [amcl]: Requesting no-motion update
+[INFO] [1797568483.165696499] [amcl]: Requesting no-motion update
+[INFO] [1797568483.366442360] [amcl]: Requesting no-motion update
+[INFO] [1797568483.567273362] [amcl]: Requesting no-motion update
+[INFO] [1797568483.767824949] [amcl]: Requesting no-motion update
+[INFO] [1797568483.968293649] [amcl]: Requesting no-motion update
+[INFO] [1797568484.168917585] [amcl]: Requesting no-motion update
+[INFO] [1797568558.868910792] [amcl]: Requesting no-motion update
+[INFO] [1797568559.069438342] [amcl]: Requesting no-motion update
+[INFO] [1797568559.269985762] [amcl]: Requesting no-motion update
+[INFO] [1797568559.470589307] [amcl]: Requesting no-motion update
+[INFO] [1797568559.671169278] [amcl]: Requesting no-motion update
+[INFO] [1797568559.871755150] [amcl]: Requesting no-motion update
+[INFO] [1797568560.072262826] [amcl]: Requesting no-motion update
+[INFO] [1797568560.272746740] [amcl]: Requesting no-motion update
+[INFO] [1797568560.473148248] [amcl]: Requesting no-motion update
+[INFO] [1797568560.673566438] [amcl]: Requesting no-motion update

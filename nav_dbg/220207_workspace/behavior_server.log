@@ -1,0 +1,35 @@
+[INFO] [1797512394.674158997] [behavior_server]: 
+	behavior_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512395.273021002] [behavior_server]: Configuring
+[INFO] [1797512395.282606257] [behavior_server]: Creating behavior plugin spin of type nav2_behaviors::Spin
+[INFO] [1797512395.284674631] [behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[INFO] [1797512395.287281599] [behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors::DriveOnHeading
+[INFO] [1797512395.291619205] [behavior_server]: Creating behavior plugin assisted_teleop of type nav2_behaviors::AssistedTeleop
+[INFO] [1797512395.295560635] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[INFO] [1797512395.310053649] [behavior_server]: Configuring spin
+[INFO] [1797512395.322289464] [behavior_server]: Configuring backup
+[INFO] [1797512395.330418207] [behavior_server]: Configuring drive_on_heading
+[INFO] [1797512395.339167308] [behavior_server]: Configuring assisted_teleop
+[INFO] [1797512395.352261940] [behavior_server]: Configuring wait
+[INFO] [1797512397.444458685] [behavior_server]: Activating
+[INFO] [1797512397.444481368] [behavior_server]: Activating spin
+[INFO] [1797512397.444491948] [behavior_server]: Activating backup
+[INFO] [1797512397.444499402] [behavior_server]: Activating drive_on_heading
+[INFO] [1797512397.444506475] [behavior_server]: Activating assisted_teleop
+[INFO] [1797512397.444521063] [behavior_server]: Activating wait
+[INFO] [1797512397.444532063] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.
+[INFO] [1797512577.308845963] [behavior_server]: Running spin
+[INFO] [1797512577.309013840] [behavior_server]: Turning 1.57 for spin behavior.
+[INFO] [1797512579.284142106] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797512579.284232807] [behavior_server]: Running Nav2 LifecycleNode rcl preshutdown (behavior_server)
+[INFO] [1797512579.284278634] [behavior_server]: Deactivating
+[WARN] [1797512579.284294133] [behavior_server]: [spin] [ActionServer] Requested to deactivate server but goal is still executing. Should check if action server is running before deactivating.
+[INFO] [1797512579.309175858] [behavior_server]: Canceling spin
+[WARN] [1797512579.309267521] [LifecyclePublisher]: Trying to publish message on the topic '/cmd_vel_nav_raw', but the publisher is not activated
+[INFO] [1797512579.309285094] [behavior_server]: [spin] [ActionServer] Client requested to cancel the goal. Cancelling.
+[WARN] [1797512579.309497775] [behavior_server]: [spin] [ActionServer] Stopping the thread per request.
+[INFO] [1797512579.310264803] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.
+[INFO] [1797512579.322563828] [behavior_server]: Cleaning up
+[INFO] [1797512579.330991438] [behavior_server]: Destroying bond (behavior_server) to lifecycle manager.

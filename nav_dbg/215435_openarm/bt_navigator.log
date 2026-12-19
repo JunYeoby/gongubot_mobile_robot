@@ -1,0 +1,12 @@
+[INFO] [1797512059.810278353] [bt_navigator]: 
+	bt_navigator lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512059.816400431] [bt_navigator]: Creating
+[INFO] [1797512060.736787706] [bt_navigator]: Configuring
+[INFO] [1797512060.745812602] [bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[INFO] [1797512060.819215030] [bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[INFO] [1797512062.866229998] [bt_navigator]: Activating
+[INFO] [1797512062.952353783] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[INFO] [1797512079.190949655] [bt_navigator]: Begin navigating from current location (0.00, 0.00) to (2.34, -0.53)
+[INFO] [1797512090.891342103] [bt_navigator]: Goal succeeded

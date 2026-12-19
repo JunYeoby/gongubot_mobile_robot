@@ -1,0 +1,22 @@
+[INFO] [1797577477.599057675] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797577477.600459316] [amcl]: Creating
+[INFO] [1797577477.913275894] [amcl]: Configuring
+[INFO] [1797577477.913378077] [amcl]: initTransforms
+[INFO] [1797577477.923458546] [amcl]: initPubSub
+[INFO] [1797577477.932078694] [amcl]: Subscribed to map topic.
+[INFO] [1797577477.937259844] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[WARN] [1797577477.996881256] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[INFO] [1797577478.042622632] [amcl]: Activating
+[INFO] [1797577478.042667436] [amcl]: initialPoseReceived
+[INFO] [1797577478.042693756] [amcl]: Setting pose (1797577478.042694): 0.000 0.000 0.000
+[INFO] [1797577478.043199408] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797577478.118639870] [amcl]: createLaserObject
+[INFO] [1797577479.638802500] [amcl]: initialPoseReceived
+[WARN] [1797577479.638905464] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797577479.638842 but the latest data is at time 1797577479.624737, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797577479.638919981] [amcl]: Setting pose (1797577479.638920): 0.185 0.000 0.000
+[INFO] [1797577480.638494074] [amcl]: initialPoseReceived
+[WARN] [1797577480.638565669] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797577480.638529 but the latest data is at time 1797577480.624650, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797577480.638574406] [amcl]: Setting pose (1797577480.638574): 0.185 0.000 0.000

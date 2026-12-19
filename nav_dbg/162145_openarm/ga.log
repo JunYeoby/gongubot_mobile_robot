@@ -1,0 +1,2148 @@
+Waiting for an action server to become available...
+Sending goal:
+     area: openarm
+skip_dock: false
+Goal accepted with ID: 6d7c32b311d34c468f8c11f0d789c19b
+    stage: 경로
+message: openarm 경로 계획
+distance_remaining: -1.0
+    stage: 이동
+message: 지금 → openarm
+distance_remaining: -1.0
+    stage: 이동
+distance_remaining: 0.0
+    stage: 이동
+distance_remaining: 0.0
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.216745376586914
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.130478858947754
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.096302032470703
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 2.0112669467926025
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.925832748413086
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.8753626346588135
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.788847804069519
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.702332854270935
+    stage: 이동
+distance_remaining: 1.615817904472351
+    stage: 이동
+distance_remaining: 1.615817904472351
+    stage: 이동
+distance_remaining: 1.615817904472351
+    stage: 이동
+distance_remaining: 1.615817904472351
+    stage: 이동
+distance_remaining: 1.615817904472351
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.6599555015563965
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.5746688842773438
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4893789291381836
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.4040943384170532
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3979820013046265
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.3140490055084229
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2295327186584473
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.2104377746582031
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.1292251348495483
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 1.0479921102523804
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.966759204864502
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.9742715358734131
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8993353843688965
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.8243910670280457
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7494463324546814
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.7380976676940918
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.6643051505088806
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5904937386512756
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5166816711425781
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.5121298432350159
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.4390179216861725
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3658476769924164
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.3319704830646515
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.24899885058403015
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.16598506271839142
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 이동
+distance_remaining: 0.17157232761383057
+    stage: 도착
+message: openarm 도착
+distance_remaining: 0.0
+    stage: 도킹
+message: openarm 도킹
+distance_remaining: -1.0
+Result:
+    code: 1
+docked: false
+message: 도킹 실패 (종료 코드 1)
+Goal finished with status: ABORTED

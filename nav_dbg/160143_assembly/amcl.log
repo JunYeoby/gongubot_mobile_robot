@@ -1,0 +1,23 @@
+[INFO] [1797575545.961340073] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797575545.962787874] [amcl]: Creating
+[INFO] [1797575546.563775796] [amcl]: Configuring
+[INFO] [1797575546.563865185] [amcl]: initTransforms
+[INFO] [1797575546.574444225] [amcl]: initPubSub
+[INFO] [1797575546.583933193] [amcl]: Subscribed to map topic.
+[INFO] [1797575546.589777137] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797575546.696028758] [amcl]: Activating
+[INFO] [1797575546.696071880] [amcl]: initialPoseReceived
+[INFO] [1797575546.696151942] [amcl]: Setting pose (1797575546.696152): 0.000 0.000 0.000
+[INFO] [1797575546.696594804] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797575546.738574793] [amcl]: createLaserObject
+[WARN] [1797575546.937535247] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[INFO] [1797575547.638019556] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797575546.529 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797575548.364109015] [amcl]: initialPoseReceived
+[WARN] [1797575548.364177034] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797575548.364144 but the latest data is at time 1797575548.291454, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797575548.364188446] [amcl]: Setting pose (1797575548.364188): 0.185 0.000 0.000
+[INFO] [1797575549.364185876] [amcl]: initialPoseReceived
+[WARN] [1797575549.364262371] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797575549.364225 but the latest data is at time 1797575549.324682, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797575549.364273552] [amcl]: Setting pose (1797575549.364274): 0.185 0.000 0.000

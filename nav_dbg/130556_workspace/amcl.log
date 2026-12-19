@@ -1,0 +1,43 @@
+[INFO] [1797566749.338614952] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797566749.340359625] [amcl]: Creating
+[INFO] [1797566749.585180608] [amcl]: Configuring
+[INFO] [1797566749.585299503] [amcl]: initTransforms
+[INFO] [1797566749.597736764] [amcl]: initPubSub
+[INFO] [1797566749.612848750] [amcl]: Subscribed to map topic.
+[INFO] [1797566749.625367165] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797566749.739450623] [amcl]: Activating
+[INFO] [1797566749.739493214] [amcl]: initialPoseReceived
+[INFO] [1797566749.739583635] [amcl]: Setting pose (1797566749.739583): 0.000 0.000 0.000
+[INFO] [1797566749.740040631] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797566749.754880171] [amcl]: createLaserObject
+[WARN] [1797566749.906286053] [amcl]: New subscription discovered on topic '/particle_cloud', requesting incompatible QoS. No messages will be sent to it. Last incompatible policy: RELIABILITY_QOS_POLICY
+[INFO] [1797566750.654316036] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797566749.551 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797566751.432338999] [amcl]: initialPoseReceived
+[WARN] [1797566751.432415174] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797566751.432383 but the latest data is at time 1797566751.368202, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797566751.432426345] [amcl]: Setting pose (1797566751.432426): 0.185 0.000 0.000
+[INFO] [1797566752.432223229] [amcl]: initialPoseReceived
+[WARN] [1797566752.432300114] [amcl]: Failed to transform initial pose in time (Lookup would require extrapolation into the future.  Requested time 1797566752.432266 but the latest data is at time 1797566752.367601, when looking up transform from frame [base_footprint] to frame [odom])
+[INFO] [1797566752.432309833] [amcl]: Setting pose (1797566752.432310): 0.185 0.000 0.000
+[INFO] [1797566776.455660069] [amcl]: Requesting no-motion update
+[INFO] [1797566776.656240682] [amcl]: Requesting no-motion update
+[INFO] [1797566776.856816346] [amcl]: Requesting no-motion update
+[INFO] [1797566777.057328820] [amcl]: Requesting no-motion update
+[INFO] [1797566777.257810588] [amcl]: Requesting no-motion update
+[INFO] [1797566777.458290442] [amcl]: Requesting no-motion update
+[INFO] [1797566777.658881817] [amcl]: Requesting no-motion update
+[INFO] [1797566777.859433757] [amcl]: Requesting no-motion update
+[INFO] [1797566778.059972152] [amcl]: Requesting no-motion update
+[INFO] [1797566778.260500289] [amcl]: Requesting no-motion update
+[INFO] [1797566851.799220622] [amcl]: Requesting no-motion update
+[INFO] [1797566851.999950869] [amcl]: Requesting no-motion update
+[INFO] [1797566852.200564246] [amcl]: Requesting no-motion update
+[INFO] [1797566852.401840810] [amcl]: Requesting no-motion update
+[INFO] [1797566852.602644357] [amcl]: Requesting no-motion update
+[INFO] [1797566852.803137267] [amcl]: Requesting no-motion update
+[INFO] [1797566853.003621218] [amcl]: Requesting no-motion update
+[INFO] [1797566853.204079072] [amcl]: Requesting no-motion update
+[INFO] [1797566853.404486892] [amcl]: Requesting no-motion update
+[INFO] [1797566853.604997946] [amcl]: Requesting no-motion update

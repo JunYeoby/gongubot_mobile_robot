@@ -1,0 +1,70 @@
+[INFO] [1797512852.325991211] [controller_server]: 
+	controller_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512852.343565488] [controller_server]: Creating controller server
+[INFO] [1797512852.372058098] [local_costmap.local_costmap]: 
+	local_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797512852.373559476] [local_costmap.local_costmap]: Creating Costmap
+[INFO] [1797512852.990128775] [controller_server]: Configuring controller interface
+[INFO] [1797512852.990164433] [controller_server]: getting progress checker plugins..
+[INFO] [1797512852.990484267] [controller_server]: getting goal checker plugins..
+[INFO] [1797512852.990702320] [controller_server]: Controller frequency set to 20.0000Hz
+[INFO] [1797512852.990746694] [local_costmap.local_costmap]: Configuring
+[INFO] [1797512853.003289598] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[INFO] [1797512853.008331451] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[INFO] [1797512853.025190706] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[INFO] [1797512853.025221564] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[INFO] [1797512853.026581746] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797512853.062108546] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[INFO] [1797512853.062531045] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[INFO] [1797512853.063221861] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[INFO] [1797512853.064098368] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[INFO] [1797512853.068642089] [controller_server]: Created controller : FollowPath of type dwb_core::DWBLocalPlanner
+[INFO] [1797512853.071550227] [controller_server]: Setting transform_tolerance to 1.000000
+[INFO] [1797512853.088606184] [controller_server]: Using critic "RotateToGoal" (dwb_critics::RotateToGoalCritic)
+[INFO] [1797512853.089582530] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.089801514] [controller_server]: Using critic "Oscillation" (dwb_critics::OscillationCritic)
+[INFO] [1797512853.090899420] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.091152248] [controller_server]: Using critic "ObstacleFootprint" (dwb_critics::ObstacleFootprintCritic)
+[INFO] [1797512853.091548117] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.091791297] [controller_server]: Using critic "GoalAlign" (dwb_critics::GoalAlignCritic)
+[INFO] [1797512853.092564058] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.092832455] [controller_server]: Using critic "PathAlign" (dwb_critics::PathAlignCritic)
+[INFO] [1797512853.093605056] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.093891688] [controller_server]: Using critic "PathDist" (dwb_critics::PathDistCritic)
+[INFO] [1797512853.094405499] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.094640884] [controller_server]: Using critic "GoalDist" (dwb_critics::GoalDistCritic)
+[INFO] [1797512853.095113337] [controller_server]: Critic plugin initialized
+[INFO] [1797512853.095142673] [controller_server]: Controller Server has FollowPath  controllers available.
+[INFO] [1797512853.378808945] [controller_server]: Activating
+[INFO] [1797512853.378841887] [local_costmap.local_costmap]: Activating
+[INFO] [1797512853.378850273] [local_costmap.local_costmap]: Checking transform
+[INFO] [1797512853.379022228] [local_costmap.local_costmap]: start
+[INFO] [1797512853.480353814] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[INFO] [1797512880.080970890] [controller_server]: Received a goal, begin computing control effort.
+[WARN] [1797512880.081020604] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[WARN] [1797512880.081038768] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[INFO] [1797512883.131544911] [controller_server]: Passing new path to controller.
+[INFO] [1797512886.181534303] [controller_server]: Passing new path to controller.
+[INFO] [1797512889.181550458] [controller_server]: Passing new path to controller.
+[ERROR] [1797512890.081753366] [controller_server]: Failed to make progress
+[WARN] [1797512890.081946141] [controller_server]: [follow_path] [ActionServer] Aborting handle.
+[INFO] [1797512890.100232762] [local_costmap.local_costmap]: Received request to clear entirely the local_costmap
+[INFO] [1797512890.101002618] [controller_server]: Received a goal, begin computing control effort.
+[WARN] [1797512890.185284220] [controller_server]: Control loop missed its desired rate of 20.0000 Hz. Current loop rate is 11.9011 Hz.
+[INFO] [1797512892.235409305] [controller_server]: Passing new path to controller.
+[INFO] [1797512895.235411268] [controller_server]: Passing new path to controller.
+[INFO] [1797512897.759192648] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797512897.759275525] [controller_server]: Running Nav2 LifecycleNode rcl preshutdown (controller_server)
+[INFO] [1797512897.759326431] [controller_server]: Deactivating
+[WARN] [1797512897.759342611] [controller_server]: [follow_path] [ActionServer] Requested to deactivate server but goal is still executing. Should check if action server is running before deactivating.
+[WARN] [1797512897.785412904] [controller_server]: [follow_path] [ActionServer] Stopping the thread per request.
+[INFO] [1797512897.785463931] [controller_server]: [follow_path] [ActionServer] Client requested to cancel the goal. Cancelling.
+[INFO] [1797512897.785957905] [local_costmap.local_costmap]: Deactivating
+[INFO] [1797512897.879321448] [controller_server]: Destroying bond (controller_server) to lifecycle manager.
+[INFO] [1797512897.889558238] [controller_server]: Cleaning up
+[INFO] [1797512897.890239336] [local_costmap.local_costmap]: Cleaning up
+[INFO] [1797512897.941126490] [controller_server]: Destroying bond (controller_server) to lifecycle manager.

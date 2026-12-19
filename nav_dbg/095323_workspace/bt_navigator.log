@@ -1,0 +1,22 @@
+[INFO] [1797555180.917349168] [bt_navigator]: 
+	bt_navigator lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797555180.922404653] [bt_navigator]: Creating
+[INFO] [1797555181.909751947] [bt_navigator]: Configuring
+[INFO] [1797555181.921643718] [bt_navigator]: Creating navigator id navigate_to_pose of type nav2_bt_navigator::NavigateToPoseNavigator
+[INFO] [1797555182.318732090] [bt_navigator]: Creating navigator id navigate_through_poses of type nav2_bt_navigator::NavigateThroughPosesNavigator
+[INFO] [1797555183.378075593] [bt_navigator]: Activating
+[INFO] [1797555183.506542630] [bt_navigator]: Creating bond (bt_navigator) to lifecycle manager.
+[INFO] [1797555206.147084616] [bt_navigator]: Begin navigating from current location through 2 poses to (-2.00, -7.82)
+[INFO] [1797555227.613810242] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797555227.613905471] [bt_navigator]: Running Nav2 LifecycleNode rcl preshutdown (bt_navigator)
+[INFO] [1797555227.613963752] [bt_navigator]: Deactivating
+[WARN] [1797555227.613990963] [bt_navigator]: [navigate_through_poses] [ActionServer] Requested to deactivate server but goal is still executing. Should check if action server is running before deactivating.
+[WARN] [1797555227.626733536] [bt_navigator]: [navigate_through_poses] [ActionServer] Aborting handle.
+[INFO] [1797555227.627021850] [bt_navigator]: Goal canceled
+[WARN] [1797555227.627050554] [bt_navigator]: [navigate_through_poses] [ActionServer] Stopping the thread per request.
+[INFO] [1797555227.627467321] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.
+[INFO] [1797555227.638094259] [bt_navigator]: Cleaning up
+[INFO] [1797555227.814254115] [bt_navigator]: Completed Cleaning up
+[INFO] [1797555227.814301043] [bt_navigator]: Destroying bond (bt_navigator) to lifecycle manager.

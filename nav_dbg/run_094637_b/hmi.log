@@ -1,0 +1,2 @@
+[INFO] [1797554806.236247298] [mobile_robot_hmi]: 모바일 현장 화면: http://0.0.0.0:8090  (화면 /home/yeob/vicpinky_ws/install/mobile_robot_hmi/share/mobile_robot_hmi/web, 명령 → /mobile/task/command)
+[INFO] [1797554861.166661678] [rclcpp]: signal_handler(SIGINT/SIGTERM)

@@ -1,0 +1,22 @@
+[INFO] [1797561361.228128833] [behavior_server]: 
+	behavior_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797561363.392794346] [behavior_server]: Configuring
+[INFO] [1797561363.400093804] [behavior_server]: Creating behavior plugin spin of type nav2_behaviors::Spin
+[INFO] [1797561363.401975424] [behavior_server]: Creating behavior plugin backup of type nav2_behaviors::BackUp
+[INFO] [1797561363.403777392] [behavior_server]: Creating behavior plugin drive_on_heading of type nav2_behaviors::DriveOnHeading
+[INFO] [1797561363.405053416] [behavior_server]: Creating behavior plugin assisted_teleop of type nav2_behaviors::AssistedTeleop
+[INFO] [1797561363.407177645] [behavior_server]: Creating behavior plugin wait of type nav2_behaviors::Wait
+[INFO] [1797561363.415686090] [behavior_server]: Configuring spin
+[INFO] [1797561363.424221647] [behavior_server]: Configuring backup
+[INFO] [1797561363.430145643] [behavior_server]: Configuring drive_on_heading
+[INFO] [1797561363.436559847] [behavior_server]: Configuring assisted_teleop
+[INFO] [1797561363.447323299] [behavior_server]: Configuring wait
+[INFO] [1797561363.998770898] [behavior_server]: Activating
+[INFO] [1797561363.998803640] [behavior_server]: Activating spin
+[INFO] [1797561363.998814150] [behavior_server]: Activating backup
+[INFO] [1797561363.998823548] [behavior_server]: Activating drive_on_heading
+[INFO] [1797561363.998831964] [behavior_server]: Activating assisted_teleop
+[INFO] [1797561363.998846752] [behavior_server]: Activating wait
+[INFO] [1797561363.998857672] [behavior_server]: Creating bond (behavior_server) to lifecycle manager.

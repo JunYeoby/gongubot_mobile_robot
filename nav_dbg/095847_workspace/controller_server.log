@@ -1,0 +1,66 @@
+[INFO] [1797555519.635227198] [controller_server]: 
+	controller_server lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797555519.653266842] [controller_server]: Creating controller server
+[INFO] [1797555520.011202043] [local_costmap.local_costmap]: 
+	local_costmap lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797555520.012112624] [local_costmap.local_costmap]: Creating Costmap
+[INFO] [1797555520.246142822] [controller_server]: Configuring controller interface
+[INFO] [1797555520.246168050] [controller_server]: getting progress checker plugins..
+[INFO] [1797555520.246513272] [controller_server]: getting goal checker plugins..
+[INFO] [1797555520.246768455] [controller_server]: Controller frequency set to 20.0000Hz
+[INFO] [1797555520.246821375] [local_costmap.local_costmap]: Configuring
+[INFO] [1797555520.258401788] [local_costmap.local_costmap]: Using plugin "voxel_layer"
+[INFO] [1797555520.263669957] [local_costmap.local_costmap]: Subscribed to Topics: scan
+[INFO] [1797555520.278905651] [local_costmap.local_costmap]: Initialized plugin "voxel_layer"
+[INFO] [1797555520.278947480] [local_costmap.local_costmap]: Using plugin "inflation_layer"
+[INFO] [1797555520.279815511] [local_costmap.local_costmap]: Initialized plugin "inflation_layer"
+[INFO] [1797555520.313523376] [controller_server]: Created progress_checker : progress_checker of type nav2_controller::SimpleProgressChecker
+[INFO] [1797555520.314039101] [controller_server]: Controller Server has progress_checker  progress checkers available.
+[INFO] [1797555520.315057867] [controller_server]: Created goal checker : general_goal_checker of type nav2_controller::SimpleGoalChecker
+[INFO] [1797555520.315745357] [controller_server]: Controller Server has general_goal_checker  goal checkers available.
+[INFO] [1797555520.317089368] [controller_server]: Created controller : FollowPath of type nav2_regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797555520.335678070] [controller_server]: Controller Server has FollowPath  controllers available.
+[INFO] [1797555521.931641730] [controller_server]: Activating
+[INFO] [1797555521.931672598] [local_costmap.local_costmap]: Activating
+[INFO] [1797555521.931679692] [local_costmap.local_costmap]: Checking transform
+[INFO] [1797555521.931793026] [local_costmap.local_costmap]: start
+[INFO] [1797555522.032955847] [controller_server]: Activating controller: FollowPath of type regulated_pure_pursuit_controller::RegulatedPurePursuitController
+[INFO] [1797555522.032997536] [controller_server]: Creating bond (controller_server) to lifecycle manager.
+[INFO] [1797555528.577941708] [controller_server]: Received a goal, begin computing control effort.
+[WARN] [1797555528.577985631] [controller_server]: No goal checker was specified in parameter 'current_goal_checker'. Server will use only plugin loaded general_goal_checker . This warning will appear once.
+[WARN] [1797555528.577996682] [controller_server]: No progress checker was specified in parameter 'current_progress_checker'. Server will use only plugin loaded progress_checker . This warning will appear once.
+[INFO] [1797555531.628125187] [controller_server]: Passing new path to controller.
+[INFO] [1797555534.678135717] [controller_server]: Passing new path to controller.
+[INFO] [1797555537.728115459] [controller_server]: Passing new path to controller.
+[INFO] [1797555540.778126478] [controller_server]: Passing new path to controller.
+[INFO] [1797555543.778110623] [controller_server]: Passing new path to controller.
+[INFO] [1797555546.828138109] [controller_server]: Passing new path to controller.
+[INFO] [1797555549.828114593] [controller_server]: Passing new path to controller.
+[INFO] [1797555552.878127085] [controller_server]: Passing new path to controller.
+[INFO] [1797555555.878118720] [controller_server]: Passing new path to controller.
+[INFO] [1797555558.928147847] [controller_server]: Passing new path to controller.
+[INFO] [1797555561.928133142] [controller_server]: Passing new path to controller.
+[INFO] [1797555564.978136342] [controller_server]: Passing new path to controller.
+[INFO] [1797555567.978134752] [controller_server]: Passing new path to controller.
+[INFO] [1797555571.028157060] [controller_server]: Passing new path to controller.
+[INFO] [1797555574.028139348] [controller_server]: Passing new path to controller.
+[INFO] [1797555577.078125779] [controller_server]: Passing new path to controller.
+[INFO] [1797555580.078160385] [controller_server]: Passing new path to controller.
+[INFO] [1797555583.128131446] [controller_server]: Passing new path to controller.
+[INFO] [1797555586.128143566] [controller_server]: Passing new path to controller.
+[INFO] [1797555589.178120997] [controller_server]: Passing new path to controller.
+[INFO] [1797555592.178142922] [controller_server]: Passing new path to controller.
+[INFO] [1797555595.228140628] [controller_server]: Passing new path to controller.
+[INFO] [1797555598.228136349] [controller_server]: Passing new path to controller.
+[INFO] [1797555600.732543203] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser_link' at time 1797555600.314 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797555601.278116418] [controller_server]: Passing new path to controller.
+[INFO] [1797555603.234665596] [local_costmap.local_costmap]: Message Filter dropping message: frame 'laser_link' at time 1797555602.814 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797555604.278115519] [controller_server]: Passing new path to controller.
+[ERROR] [1797555604.278282134] [tf_help]: Transform data too old when converting from map to odom
+[ERROR] [1797555604.278302883] [tf_help]: Data time: 1797555604s 248034728ns, Transform time: 1797555601s 213818779ns
+[ERROR] [1797555604.278345223] [controller_server]: Failed to transform end pose to global frame
+[WARN] [1797555604.278387213] [controller_server]: [follow_path] [ActionServer] Aborting handle.

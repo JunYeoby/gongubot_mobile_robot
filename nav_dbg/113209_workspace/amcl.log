@@ -1,0 +1,25 @@
+[INFO] [1797561123.862738126] [amcl]: 
+	amcl lifecycle node launched. 
+	Waiting on external lifecycle transitions to activate
+	See https://design.ros2.org/articles/node_lifecycle.html for more information.
+[INFO] [1797561123.863570150] [amcl]: Creating
+[INFO] [1797561124.702268970] [amcl]: Configuring
+[INFO] [1797561124.702417180] [amcl]: initTransforms
+[INFO] [1797561124.718201108] [amcl]: initPubSub
+[INFO] [1797561124.731615875] [amcl]: Subscribed to map topic.
+[INFO] [1797561124.746285886] [amcl]: Received a 236 X 325 map @ 0.050 m/pix
+[INFO] [1797561124.854965944] [amcl]: Activating
+[INFO] [1797561124.854996712] [amcl]: initialPoseReceived
+[INFO] [1797561124.855067836] [amcl]: Setting pose (1797561124.855068): 0.000 0.000 0.000
+[INFO] [1797561124.855537535] [amcl]: Creating bond (amcl) to lifecycle manager.
+[INFO] [1797561124.870747978] [amcl]: createLaserObject
+[INFO] [1797561125.770799538] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561125.113 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561236.063919155] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561235.408 for reason 'discarding message because the queue is full'
+[INFO] [1797561238.564074701] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561237.907 for reason 'discarding message because the queue is full'
+[INFO] [1797561241.157816395] [amcl]: Message Filter dropping message: frame 'laser_link' at time 1797561240.503 for reason 'the timestamp on the message is earlier than all the data in the transform cache'
+[INFO] [1797561241.296472901] [rclcpp]: signal_handler(SIGINT/SIGTERM)
+[INFO] [1797561241.296556048] [amcl]: Running Nav2 LifecycleNode rcl preshutdown (amcl)
+[INFO] [1797561241.296622454] [amcl]: Deactivating
+[INFO] [1797561241.296647090] [amcl]: Destroying bond (amcl) to lifecycle manager.
+[INFO] [1797561241.307018089] [amcl]: Cleaning up
+[INFO] [1797561241.312689618] [amcl]: Destroying bond (amcl) to lifecycle manager.
