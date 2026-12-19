@@ -1,1 +1,0 @@
-시작 16:06:09, 끝 16:06:22, 자리 assemblyrm, skip_dock -f

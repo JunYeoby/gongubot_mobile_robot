@@ -1,1 +1,0 @@
-시작 13:34:23, 끝 13:37:02, 자리 workspace, skip_dock false

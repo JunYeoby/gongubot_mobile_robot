@@ -1,4 +1,0 @@
-/mobile/task/command
-/parameter_events
-/robot/say
-/rosout
