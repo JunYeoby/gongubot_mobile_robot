@@ -72,5 +72,7 @@
   </group>
 
   <!-- 팀 서버 연결: /mobile/task/command → go_area 등, 결과 /mobile/task/event · /mobile/state -->
-  <node pkg="mobile_robot_link" exec="link_node" name="mobile_robot_link" output="screen"/>   <!-- go_area 자리는 go_area_server (areas.yaml) 가 정함 -->
+  <node pkg="mobile_robot_link" exec="link_node" name="mobile_robot_link" output="screen"/>
+  <!-- 현장 화면 (12-17 밤): http://<노트북>:8090 -->
+  <node pkg="mobile_robot_hmi" exec="hmi_node" name="mobile_robot_hmi" output="screen"/>   <!-- go_area 자리는 go_area_server (areas.yaml) 가 정함 -->
 </launch>
